@@ -243,6 +243,12 @@ if (!function_exists('ppb_ajax_submit_survey')) {
 function ppb_ajax_submit_survey() {
     check_ajax_referer('ppb_survei_submit_nonce', 'nonce');
 
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('survei_submit', 5, 900)) {
+        wp_send_json_error(array(
+            'message' => 'Batas pengiriman survei sementara tercapai. Silakan tunggu beberapa menit sebelum mengirim kembali.',
+        ), 429);
+    }
+
     $settings = ppb_get_survei_settings();
     if (($settings['is_open'] ?? '1') !== '1') {
         wp_send_json_error(array(
@@ -414,6 +420,9 @@ function ppb_handle_export_survei_csv() {
     if ($out) {
         fwrite($out, "\xEF\xBB\xBF");
         foreach ($rows as $r) {
+            if (function_exists('ppb_neutralize_csv_cell') && is_array($r)) {
+                $r = array_map('ppb_neutralize_csv_cell', $r);
+            }
             fputcsv($out, $r);
         }
         fclose($out);

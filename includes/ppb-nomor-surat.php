@@ -468,8 +468,14 @@ function ppb_surat_lookup_mahasiswa_by_nim($nim_input) {
 if (!function_exists('ppb_ajax_check_dosen_nip')) {
 function ppb_ajax_check_dosen_nip() {
     check_ajax_referer('ppb_nomor_surat_nonce', 'nonce');
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('ns_check_nip', 20, 300)) {
+        wp_send_json_error(['message' => 'Terlalu banyak permintaan verifikasi NIP. Silakan tunggu beberapa menit.'], 429);
+    }
     $nip = isset($_POST['nip']) ? sanitize_text_field(wp_unslash($_POST['nip'])) : '';
     $res = ppb_surat_lookup_dosen_by_nip($nip);
+    if (is_array($res)) {
+        unset($res['email']);
+    }
     wp_send_json_success($res);
 }
 }
@@ -479,6 +485,9 @@ add_action('wp_ajax_nopriv_ppb_check_dosen_nip', 'ppb_ajax_check_dosen_nip');
 if (!function_exists('ppb_ajax_check_mahasiswa_nim')) {
 function ppb_ajax_check_mahasiswa_nim() {
     check_ajax_referer('ppb_nomor_surat_nonce', 'nonce');
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('ns_check_nim', 20, 300)) {
+        wp_send_json_error(['message' => 'Terlalu banyak permintaan verifikasi NIM. Silakan tunggu beberapa menit.'], 429);
+    }
     ppb_surat_maybe_install_table();
     $nim = isset($_POST['nim']) ? sanitize_text_field(wp_unslash($_POST['nim'])) : '';
     $res = ppb_surat_lookup_mahasiswa_by_nim($nim);
@@ -709,6 +718,9 @@ add_action('wp_ajax_nopriv_ppb_submit_nomor_surat', 'ppb_ajax_submit_nomor_surat
 if (!function_exists('ppb_ajax_track_nomor_surat')) {
 function ppb_ajax_track_nomor_surat() {
     check_ajax_referer('ppb_nomor_surat_nonce', 'nonce');
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('ns_track', 30, 300)) {
+        wp_send_json_error(['message' => 'Terlalu banyak permintaan pelacakan surat. Silakan tunggu beberapa menit.'], 429);
+    }
     ppb_surat_maybe_install_table();
 
     global $wpdb;
@@ -716,15 +728,17 @@ function ppb_ajax_track_nomor_surat() {
     $query = isset($_POST['query']) ? trim(sanitize_text_field(wp_unslash($_POST['query']))) : '';
 
     if ($query === '') {
-        wp_send_json_error(['message' => 'Masukkan Kode Tracking (mis. BK-2026-XXXXXX), Nomor Surat, atau NIM/NIP.']);
+        wp_send_json_error(['message' => 'Masukkan Kode Tracking (mis. BK-2026-XXXXXX) atau Nomor Surat resmi.']);
     }
 
+    $matched_by = 'tracking_code';
     $rows = $wpdb->get_results($wpdb->prepare(
         "SELECT * FROM {$table} WHERE tracking_code = %s ORDER BY batch_index ASC, id ASC",
         strtoupper($query)
     ), ARRAY_A);
 
     if (empty($rows)) {
+        $matched_by = 'nomor_surat';
         $norm_num = preg_replace('/\s+/', '', strtoupper($query));
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT * FROM {$table} WHERE REPLACE(UPPER(COALESCE(nomor_surat, '')), ' ', '') = %s ORDER BY batch_index ASC, id ASC",
@@ -733,34 +747,48 @@ function ppb_ajax_track_nomor_surat() {
     }
 
     if (empty($rows)) {
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$table} WHERE pemohon_identitas = %s ORDER BY created_at DESC, batch_index ASC LIMIT 50",
-            $query
-        ), ARRAY_A);
-    }
-
-    if (empty($rows)) {
         wp_send_json_error(['message' => 'Data atau Nomor Surat tidak ditemukan di buku registrasi resmi.']);
     }
+
+    $is_full_detail = ($matched_by === 'tracking_code' || current_user_can('manage_options'));
+    $mask_name = function($name) {
+        $parts = preg_split('/\s+/', trim((string) $name));
+        $out = [];
+        foreach ($parts as $p) {
+            if ($p === '') continue;
+            $len = function_exists('mb_strlen') ? mb_strlen($p) : strlen($p);
+            if ($len <= 2) {
+                $out[] = (function_exists('mb_substr') ? mb_substr($p, 0, 1) : substr($p, 0, 1)) . '*';
+            } else {
+                $out[] = (function_exists('mb_substr') ? mb_substr($p, 0, 2) : substr($p, 0, 2)) . str_repeat('*', min(5, $len - 2));
+            }
+        }
+        return implode(' ', $out);
+    };
 
     $batches = [];
     foreach ($rows as $r) {
         $tc = $r['tracking_code'];
         if (!isset($batches[$tc])) {
+            $raw_arsip = (string) ($r['link_arsip_final'] ?? '');
+            $safe_arsip = $raw_arsip !== ''
+                ? (function_exists('ppb_clean_document_url') ? ppb_clean_document_url($raw_arsip) : esc_url_raw($raw_arsip))
+                : '';
             $batches[$tc] = [
-                'tracking_code'     => $tc,
-                'verify_url'        => add_query_arg('cek', $tc, home_url('/layanan/persuratan/')),
+                'verification_only' => !$is_full_detail,
+                'tracking_code'     => $is_full_detail ? $tc : '',
+                'verify_url'        => $is_full_detail ? add_query_arg('cek', $tc, home_url('/layanan/persuratan/')) : '',
                 'jenis_surat_id'    => $r['jenis_surat_id'],
                 'jenis_surat_nama'  => $r['jenis_surat_nama'],
                 'kode_hal'          => $r['kode_hal'],
                 'pemohon_peran'     => $r['pemohon_peran'],
-                'pemohon_nama'      => $r['pemohon_nama'],
-                'pemohon_identitas' => $r['pemohon_identitas'],
+                'pemohon_nama'      => $is_full_detail ? $r['pemohon_nama'] : $mask_name($r['pemohon_nama']),
+                'pemohon_identitas' => $is_full_detail ? $r['pemohon_identitas'] : '***',
                 'unit_jenjang'      => $r['unit_jenjang'],
-                'perihal_tujuan'    => $r['perihal_tujuan'],
+                'perihal_tujuan'    => $is_full_detail ? $r['perihal_tujuan'] : '',
                 'status'            => $r['status'],
-                'catatan_admin'     => (string) ($r['catatan_admin'] ?? ''),
-                'link_arsip_final'  => (string) ($r['link_arsip_final'] ?? ''),
+                'catatan_admin'     => $is_full_detail ? (string) ($r['catatan_admin'] ?? '') : '',
+                'link_arsip_final'  => $is_full_detail ? $safe_arsip : '',
                 'batch_total'       => (int) $r['batch_total'],
                 'created_at'        => $r['created_at'],
                 'items'             => [],
@@ -932,7 +960,7 @@ function ppb_render_nomor_surat_widget($atts = []) {
         <!-- TAB 2: TRACKING STATUS -->
         <div id="ppb-ns-panel-track" class="ppb-ns-panel" style="display:none;">
             <form id="ppb-ns-track-form" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
-                <input type="text" id="ppb_ns_track_q" placeholder="Masukkan Kode Tracking (BK-2026-...), Nomor Surat (B/...), atau NIM / NIP..." required style="flex:1;min-width:240px;padding:11px 14px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
+                <input type="text" id="ppb_ns_track_q" placeholder="Masukkan Kode Tracking (BK-2026-...) atau Nomor Surat (B/...)..." required style="flex:1;min-width:240px;padding:11px 14px;border:1px solid #CBD5E1;border-radius:10px;font-size:13.5px;">
                 <button type="submit" style="background:#0D3B22;color:#F5B82E;border:none;padding:11px 22px;border-radius:10px;font-size:13.5px;font-weight:700;cursor:pointer;">
                     🔍 Lacak Pengajuan
                 </button>
@@ -1043,6 +1071,22 @@ function ppb_render_nomor_surat_widget($atts = []) {
         var berkasLabel = document.getElementById('ppb-ns-berkas-label');
         var berkasInput = document.getElementById('ppb_ns_berkas');
 
+        function escHtml(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function safeUrl(u) {
+            var s = String(u == null ? '' : u).trim();
+            if (!s) return '';
+            if (s.indexOf('/') === 0 && s.indexOf('//') !== 0) return s;
+            if (/^https?:\/\//i.test(s)) return s;
+            return '';
+        }
+
         function syncJenisUI() {
             var opt = jenisSel.options[jenisSel.selectedIndex];
             if (!opt) return;
@@ -1052,7 +1096,7 @@ function ppb_render_nomor_surat_widget($atts = []) {
             var badge  = (mode === 'auto')
                 ? '<span style="background:#D1FAE5;color:#065F46;padding:2px 7px;border-radius:5px;font-weight:700;">⚡ Terbit Otomatis</span>'
                 : '<span style="background:#FEF3C7;color:#92400E;padding:2px 7px;border-radius:5px;font-weight:700;">⏳ Perlu Verifikasi Admin/TU</span>';
-            jenisInfo.innerHTML = badge + (desc ? ' &mdash; ' + desc : '');
+            jenisInfo.innerHTML = badge + (desc ? ' &mdash; ' + escHtml(desc) : '');
 
             if (berkas === 'hidden') {
                 berkasWrap.style.display = 'none';
@@ -1091,10 +1135,10 @@ function ppb_render_nomor_surat_widget($atts = []) {
             if (!list || !list.length) return '';
             var html = '<div style="margin-top:12px;background:#ffffff;border:1px solid #D4E3D8;border-radius:10px;padding:12px;">';
             html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">';
-            html += '<strong style="font-size:12.5px;color:#0D3B22;">Daftar Nomor Surat Resmi (' + list.length + '):</strong>';
-            html += '<button type="button" class="ppb-ns-copy-all" data-text="' + list.join('\n').replace(/"/g,'&quot;') + '" style="background:#0D3B22;color:#F5B82E;border:none;padding:5px 10px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;">📋 Salin Semua</button>';
+            html += '<strong style="font-size:12.5px;color:#0D3B22;">Daftar Nomor Surat Resmi (' + escHtml(list.length) + '):</strong>';
+            html += '<button type="button" class="ppb-ns-copy-all" data-text="' + escHtml(list.join('\n')) + '" style="background:#0D3B22;color:#F5B82E;border:none;padding:5px 10px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;">📋 Salin Semua</button>';
             html += '</div><ol style="margin:0;padding-left:20px;font-family:monospace;font-size:13.5px;color:#0D3B22;font-weight:700;line-height:1.7;">';
-            list.forEach(function(num){ html += '<li>' + num + '</li>'; });
+            list.forEach(function(num){ html += '<li>' + escHtml(num) + '</li>'; });
             html += '</ol></div>';
             return html;
         }
@@ -1134,10 +1178,10 @@ function ppb_render_nomor_surat_widget($atts = []) {
                     html += '<strong style="font-size:16px;color:#0D3B22;">Bukti Pengajuan Nomor Surat</strong>' + badge + '</div>';
                     html += '<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;">';
                     html += '<div style="flex:1;min-width:220px;font-size:13px;color:#374151;line-height:1.65;">';
-                    html += 'Kode Tracking: <code style="background:#ffffff;padding:3px 8px;border-radius:6px;border:1px solid #D4E3D8;font-weight:800;color:#0D3B22;font-size:14px;">' + d.tracking_code + '</code><br>';
-                    html += 'Pemohon: <strong>' + d.pemohon_nama + '</strong> (' + d.pemohon_identitas + ') &bull; ' + d.jenis_surat_nama + ' (' + d.batch_total + ' nomor)</div>';
+                    html += 'Kode Tracking: <code style="background:#ffffff;padding:3px 8px;border-radius:6px;border:1px solid #D4E3D8;font-weight:800;color:#0D3B22;font-size:14px;">' + escHtml(d.tracking_code) + '</code><br>';
+                    html += 'Pemohon: <strong>' + escHtml(d.pemohon_nama) + '</strong> (' + escHtml(d.pemohon_identitas) + ') &bull; ' + escHtml(d.jenis_surat_nama) + ' (' + escHtml(d.batch_total) + ' nomor)</div>';
                     html += '<div style="text-align:center;background:#ffffff;padding:8px;border-radius:10px;border:1px solid #D4E3D8;">';
-                    html += '<img src="' + qrUrl + '" alt="QR Verifikasi" style="width:96px;height:96px;display:block;margin:0 auto;">';
+                    html += '<img src="' + escHtml(qrUrl) + '" alt="QR Verifikasi" style="width:96px;height:96px;display:block;margin:0 auto;">';
                     html += '<span style="font-size:10px;color:#6B7280;display:block;margin-top:4px;">Scan Verifikasi</span></div></div>';
                     if (isApproved) {
                         html += renderNumbersList(d.nomor_list);
@@ -1176,8 +1220,12 @@ function ppb_render_nomor_surat_widget($atts = []) {
                 if (!card) return;
                 var w = window.open('', '_blank', 'width=720,height=600');
                 if (w) {
-                    w.document.write('<html><head><title>Resi Nomor Surat - BK FIP UNM</title><style>body{font-family:sans-serif;padding:24px;color:#111;}button{display:none!important;}</style></head><body>' + card.innerHTML + '<script>window.onload=function(){window.print();};<\/script></body></html>');
-                    w.document.close();
+                    var doc = w.document;
+                    doc.open();
+                    doc.write('<!doctype html><html><head><title>Resi Nomor Surat - BK FIP UNM</title><style>body{font-family:sans-serif;padding:24px;color:#111;}button{display:none!important;}</style></head><body></body></html>');
+                    doc.close();
+                    doc.body.appendChild(doc.importNode(card, true));
+                    setTimeout(function(){ w.focus(); w.print(); }, 150);
                 }
             }
             if (e.target && e.target.classList.contains('ppb-ns-resubmit-btn')) {
@@ -1209,12 +1257,14 @@ function ppb_render_nomor_surat_widget($atts = []) {
             fd.append('query', q);
             fetch(ajaxUrl, { method: 'POST', body: fd }).then(function(r){ return r.json(); }).then(function(res){
                 if (!res || !res.success) {
-                    trackRes.innerHTML = '<div style="background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:12px;border-radius:10px;font-size:13px;">❌ ' + ((res && res.data && res.data.message) || 'Tidak ditemukan.') + '</div>';
+                    trackRes.innerHTML = '<div style="background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:12px;border-radius:10px;font-size:13px;">❌ ' + escHtml((res && res.data && res.data.message) || 'Tidak ditemukan.') + '</div>';
                     return;
                 }
                 var out = '';
                 res.data.batches.forEach(function(b){
-                    lastTrackedBatches[b.tracking_code] = b;
+                    if (b.tracking_code) {
+                        lastTrackedBatches[b.tracking_code] = b;
+                    }
                     var stBadge = b.status === 'approved'
                         ? '<span style="background:#D1FAE5;color:#065F46;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">✓ Terdaftar / Valid</span>'
                         : (b.status === 'reserved'
@@ -1225,27 +1275,39 @@ function ppb_render_nomor_surat_widget($atts = []) {
                                     ? '<span style="background:#FEE2E2;color:#991B1B;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">Ditolak</span>'
                                     : '<span style="background:#FEF3C7;color:#92400E;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">Menunggu Verifikasi</span>')));
                     var nums = b.items.map(function(it){ return it.nomor_surat; }).filter(Boolean);
-                    var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=' + encodeURIComponent(b.verify_url || '');
+                    var headerLabel = b.tracking_code
+                        ? (escHtml(b.tracking_code) + ' &mdash; ' + escHtml(b.jenis_surat_nama))
+                        : ('Verifikasi Nomor Surat &mdash; ' + escHtml(b.jenis_surat_nama));
                     out += '<div class="ppb-ns-track-card" style="background:#FAF8F5;border:1px solid #D4E3D8;border-radius:12px;padding:16px;margin-bottom:12px;">';
                     out += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">';
-                    out += '<strong style="color:#0D3B22;font-size:14px;">' + b.tracking_code + ' &mdash; ' + b.jenis_surat_nama + '</strong>' + stBadge + '</div>';
+                    out += '<strong style="color:#0D3B22;font-size:14px;">' + headerLabel + '</strong>' + stBadge + '</div>';
                     out += '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;">';
                     out += '<div style="flex:1;min-width:220px;font-size:12.5px;color:#4B5563;line-height:1.6;">';
-                    out += 'Pemohon: <strong>' + b.pemohon_nama + '</strong> (' + b.pemohon_identitas + ') &bull; ' + (b.unit_jenjang || '').toUpperCase() + '<br>';
-                    out += 'Perihal/Tujuan: ' + (b.perihal_tujuan || '-') + '<br>';
-                    out += 'Tanggal Pengajuan: ' + b.created_at + '</div>';
-                    out += '<img src="' + qrUrl + '" alt="QR" style="width:76px;height:76px;border-radius:8px;border:1px solid #D4E3D8;background:#fff;padding:4px;"></div>';
-                    if (b.catatan_admin) {
-                        out += '<div style="font-size:12px;color:#78350F;margin-top:6px;">Catatan Admin: ' + b.catatan_admin + '</div>';
+                    if (b.verification_only) {
+                        out += 'Pemohon: <strong>' + escHtml(b.pemohon_nama) + '</strong> &bull; ' + escHtml((b.unit_jenjang || '').toUpperCase()) + '<br>';
+                        out += 'Tanggal Registrasi: ' + escHtml(b.created_at) + '</div>';
+                    } else {
+                        out += 'Pemohon: <strong>' + escHtml(b.pemohon_nama) + '</strong> (' + escHtml(b.pemohon_identitas) + ') &bull; ' + escHtml((b.unit_jenjang || '').toUpperCase()) + '<br>';
+                        out += 'Perihal/Tujuan: ' + escHtml(b.perihal_tujuan || '-') + '<br>';
+                        out += 'Tanggal Pengajuan: ' + escHtml(b.created_at) + '</div>';
+                    }
+                    if (!b.verification_only && b.verify_url) {
+                        var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=' + encodeURIComponent(b.verify_url);
+                        out += '<img src="' + escHtml(qrUrl) + '" alt="QR" style="width:76px;height:76px;border-radius:8px;border:1px solid #D4E3D8;background:#fff;padding:4px;">';
+                    }
+                    out += '</div>';
+                    if (!b.verification_only && b.catatan_admin) {
+                        out += '<div style="font-size:12px;color:#78350F;margin-top:6px;">Catatan Admin: ' + escHtml(b.catatan_admin) + '</div>';
                     }
                     if (nums.length) out += renderNumbersList(nums);
                     out += '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">';
                     out += '<button type="button" class="ppb-ns-print-btn" style="background:#ffffff;color:#0D3B22;border:1px solid #0D3B22;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Cetak Resi</button>';
-                    if (b.link_arsip_final) {
-                        out += '<a href="' + b.link_arsip_final + '" target="_blank" rel="noopener noreferrer" style="background:#0D3B22;color:#F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">📄 Unduh Surat Final &#8599;</a>';
+                    var arsipUrl = !b.verification_only ? safeUrl(b.link_arsip_final) : '';
+                    if (arsipUrl) {
+                        out += '<a href="' + escHtml(arsipUrl) + '" target="_blank" rel="noopener noreferrer" style="background:#0D3B22;color:#F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">📄 Unduh Surat Final &#8599;</a>';
                     }
-                    if (b.status === 'rejected') {
-                        out += '<button type="button" class="ppb-ns-resubmit-btn" data-tc="' + b.tracking_code + '" style="background:#FEF3C7;color:#92400E;border:1px solid #F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Ajukan Ulang</button>';
+                    if (!b.verification_only && b.status === 'rejected' && b.tracking_code) {
+                        out += '<button type="button" class="ppb-ns-resubmit-btn" data-tc="' + escHtml(b.tracking_code) + '" style="background:#FEF3C7;color:#92400E;border:1px solid #F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Ajukan Ulang</button>';
                     }
                     out += '</div></div>';
                 });
@@ -1366,9 +1428,13 @@ function ppb_surat_handle_admin_export() {
         header('Content-Disposition: attachment; filename="' . $fname . '.csv"');
         $out = fopen('php://output', 'w');
         fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, $headers);
+        $safe_csv = function($row) {
+            if (!function_exists('ppb_neutralize_csv_cell')) return $row;
+            return array_map('ppb_neutralize_csv_cell', $row);
+        };
+        fputcsv($out, $safe_csv($headers));
         foreach ($rows_out as $dr) {
-            fputcsv($out, $dr);
+            fputcsv($out, $safe_csv($dr));
         }
         fclose($out);
         exit;
@@ -1452,9 +1518,13 @@ function ppb_surat_handle_admin_export() {
     header('Content-Disposition: attachment; filename="' . $fname_base . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, $headers);
+    $safe_csv = function($row) {
+        if (!function_exists('ppb_neutralize_csv_cell')) return $row;
+        return array_map('ppb_neutralize_csv_cell', $row);
+    };
+    fputcsv($out, $safe_csv($headers));
     foreach ($data_rows as $dr) {
-        fputcsv($out, $dr);
+        fputcsv($out, $safe_csv($dr));
     }
     fclose($out);
     exit;

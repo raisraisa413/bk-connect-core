@@ -41,6 +41,15 @@ const EXAMPLE_DATA = {
             rtl: "Bagi murid yang masih ragu, akan dijadwalkan sesi bimbingan kelompok atau konseling individual."
         };
 
+        function escHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         class AppEngine {
             constructor() {
                 this.currentView = 'dashboard';
@@ -393,7 +402,7 @@ const EXAMPLE_DATA = {
                             <div class="p-2 bg-emerald-600 text-white rounded-lg"><i data-lucide="user-check" class="w-5 h-5"></i></div>
                             <div>
                                 <h4 class="text-xs font-bold text-emerald-900">PROFIL PENYUSUN TERVERIFIKASI (LOKAL BROWSER)</h4>
-                                <p class="text-xs text-emerald-700">${this.teacherProfile.nama} (${this.teacherProfile.sekolah})</p>
+                                <p class="text-xs text-emerald-700">${escHtml(this.teacherProfile.nama)} (${escHtml(this.teacherProfile.sekolah)})</p>
                             </div>
                         </div>
                         <div class="flex items-center space-x-2 shrink-0">
@@ -486,43 +495,43 @@ const EXAMPLE_DATA = {
                     <div id="print-area-rpl" class="p-8 bg-white text-slate-800 shadow-md border rounded-xl max-w-3xl mx-auto font-sans text-xs space-y-4">
                         <div class="text-center border-b-2 border-slate-900 pb-3">
                             <h2 class="text-base font-black text-slate-900 uppercase">RENCANA PELAKSANAAN LAYANAN (RPL) BK</h2>
-                            <p class="font-bold text-slate-700">${p.sekolah || '[Nama Satuan Pendidikan]'}</p>
-                            <p class="text-[10px] text-slate-500">Tahun Pelajaran: ${p.tahun || '2026/2027'}</p>
+                            <p class="font-bold text-slate-700">${escHtml(p.sekolah || '[Nama Satuan Pendidikan]')}</p>
+                            <p class="text-[10px] text-slate-500">Tahun Pelajaran: ${escHtml(p.tahun || '2026/2027')}</p>
                         </div>
 
                         <!-- IDENTITAS -->
                         <table class="w-full border-collapse border border-slate-300">
                             <tr>
                                 <td class="p-1.5 border border-slate-300 font-bold bg-slate-50 w-1/4">Nama Guru BK</td>
-                                <td class="p-1.5 border border-slate-300">${p.nama || 'DATA PERLU DILENGKAPI'}</td>
+                                <td class="p-1.5 border border-slate-300">${escHtml(p.nama || 'DATA PERLU DILENGKAPI')}</td>
                                 <td class="p-1.5 border border-slate-300 font-bold bg-slate-50 w-1/4">Sasaran Kelas</td>
-                                <td class="p-1.5 border border-slate-300">${d.sasaran || '-'}</td>
+                                <td class="p-1.5 border border-slate-300">${escHtml(d.sasaran || '-')}</td>
                             </tr>
                             <tr>
                                 <td class="p-1.5 border border-slate-300 font-bold bg-slate-50">Bidang Layanan</td>
-                                <td class="p-1.5 border border-slate-300">${d.bidang || '-'}</td>
+                                <td class="p-1.5 border border-slate-300">${escHtml(d.bidang || '-')}</td>
                                 <td class="p-1.5 border border-slate-300 font-bold bg-slate-50">Fase / Jenjang</td>
-                                <td class="p-1.5 border border-slate-300">${d.fase || '-'} (${d.jenjang || '-'})</td>
+                                <td class="p-1.5 border border-slate-300">${escHtml(d.fase || '-')} (${escHtml(d.jenjang || '-')})</td>
                             </tr>
                             <tr>
                                 <td class="p-1.5 border border-slate-300 font-bold bg-slate-50">Topik Layanan</td>
-                                <td class="p-1.5 border border-slate-300" colspan="3"><strong>${d.topik || '-'}</strong></td>
+                                <td class="p-1.5 border border-slate-300" colspan="3"><strong>${escHtml(d.topik || '-')}</strong></td>
                             </tr>
                         </table>
 
                         <!-- RASIONAL -->
                         <div>
                             <h3 class="font-bold text-slate-900 border-b pb-1 mb-1">I. RASIONAL & ANALISIS KEBUTUHAN</h3>
-                            <p class="text-slate-700 leading-relaxed">${d.kondisi || 'Belum diisi.'}</p>
+                            <p class="text-slate-700 leading-relaxed">${escHtml(d.kondisi || 'Belum diisi.')}</p>
                         </div>
 
                         <!-- 7 JURUS & DEEP LEARNING -->
                         <div>
                             <h3 class="font-bold text-slate-900 border-b pb-1 mb-1">II. STRATEGI & KALIBRASI PEMBELAJARAN MENDALAM</h3>
-                            <p><strong>7 Jurus Dipilih:</strong> Jurus ${d.jurusSelected.join(', ')}</p>
-                            <p><strong>Mindful Learning:</strong> ${d.mindful || '-'}</p>
-                            <p><strong>Meaningful Learning:</strong> ${d.meaningful || '-'}</p>
-                            <p><strong>Joyful Learning:</strong> ${d.joyful || '-'}</p>
+                            <p><strong>7 Jurus Dipilih:</strong> Jurus ${escHtml((d.jurusSelected || []).join(', '))}</p>
+                            <p><strong>Mindful Learning:</strong> ${escHtml(d.mindful || '-')}</p>
+                            <p><strong>Meaningful Learning:</strong> ${escHtml(d.meaningful || '-')}</p>
+                            <p><strong>Joyful Learning:</strong> ${escHtml(d.joyful || '-')}</p>
                         </div>
 
                         <!-- LANGKAH ARKA -->
@@ -539,23 +548,23 @@ const EXAMPLE_DATA = {
                                 <tbody>
                                     <tr>
                                         <td class="p-1.5 border border-slate-300 font-bold">Aktivitas (A)</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.a.guru}</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.a.murid}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.a.guru)}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.a.murid)}</td>
                                     </tr>
                                     <tr>
                                         <td class="p-1.5 border border-slate-300 font-bold">Refleksi (R)</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.r.guru}</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.r.murid}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.r.guru)}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.r.murid)}</td>
                                     </tr>
                                     <tr>
                                         <td class="p-1.5 border border-slate-300 font-bold">Konseptualisasi (K)</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.k.guru}</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.k.murid}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.k.guru)}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.k.murid)}</td>
                                     </tr>
                                     <tr>
                                         <td class="p-1.5 border border-slate-300 font-bold">Aplikasi (A)</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.ap.guru}</td>
-                                        <td class="p-1.5 border border-slate-300">${d.arka.ap.murid}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.ap.guru)}</td>
+                                        <td class="p-1.5 border border-slate-300">${escHtml(d.arka.ap.murid)}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -570,11 +579,11 @@ const EXAMPLE_DATA = {
                                 <p class="font-bold text-slate-800">( .................................................. )</p>
                             </div>
                             <div class="text-center">
-                                <p>${p.kota || 'Kota'}, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                                <p>${escHtml(p.kota || 'Kota')}, ${escHtml(new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
                                 <p class="font-bold">Guru Bimbingan dan Konseling</p>
                                 <div class="h-12"></div>
-                                <p class="font-bold text-slate-800">${p.nama || 'DATA PERLU DILENGKAPI'}</p>
-                                <p class="text-[10px]">NIP. ${p.nip || '................................'}</p>
+                                <p class="font-bold text-slate-800">${escHtml(p.nama || 'DATA PERLU DILENGKAPI')}</p>
+                                <p class="text-[10px]">NIP. ${escHtml(p.nip || '................................')}</p>
                             </div>
                         </div>
 
@@ -592,25 +601,25 @@ const EXAMPLE_DATA = {
                         <div class="bg-navy text-white p-4 rounded-xl flex justify-between items-center">
                             <div>
                                 <h2 class="font-black text-base text-gold">UNIVERSAL SERVICE DESIGN CANVAS</h2>
-                                <p class="text-xs">${d.topik || 'Topik Layanan'}</p>
+                                <p class="text-xs">${escHtml(d.topik || 'Topik Layanan')}</p>
                             </div>
                             <div class="text-right text-[10px] text-slate-300">
-                                <p>Disusun oleh: ${this.teacherProfile.nama || '-'}</p>
+                                <p>Disusun oleh: ${escHtml(this.teacherProfile.nama || '-')}</p>
                             </div>
                         </div>
 
                         <div class="grid grid-cols-3 gap-3">
                             <div class="p-3 bg-slate-50 border rounded-lg">
                                 <h4 class="font-bold text-teal mb-1">1. Kebutuhan Murid</h4>
-                                <p class="text-[10px]">${d.kebutuhan || '-'}</p>
+                                <p class="text-[10px]">${escHtml(d.kebutuhan || '-')}</p>
                             </div>
                             <div class="p-3 bg-slate-50 border rounded-lg">
                                 <h4 class="font-bold text-teal mb-1">2. Kurikulum</h4>
-                                <p class="text-[10px]">Fase: ${d.fase || '-'}<br>Jalur: ${d.jalur}</p>
+                                <p class="text-[10px]">Fase: ${escHtml(d.fase || '-')}<br>Jalur: ${escHtml(d.jalur)}</p>
                             </div>
                             <div class="p-3 bg-slate-50 border rounded-lg">
                                 <h4 class="font-bold text-teal mb-1">3. 7 Jurus Dipilih</h4>
-                                <p class="text-[10px]">Jurus ${d.jurusSelected.join(', ')}</p>
+                                <p class="text-[10px]">Jurus ${escHtml((d.jurusSelected || []).join(', '))}</p>
                             </div>
                         </div>
                     </div>
@@ -623,7 +632,7 @@ const EXAMPLE_DATA = {
                     <div id="print-area-lkpd" class="p-8 bg-white text-slate-800 border rounded-xl max-w-3xl mx-auto text-xs space-y-4">
                         <div class="text-center border-b pb-3">
                             <h2 class="text-base font-black text-navy uppercase">LEMBAR KERJA PESERTA DIDIK (LKPD)</h2>
-                            <p class="font-bold text-slate-700">${d.topik || 'Topik Layanan'}</p>
+                            <p class="font-bold text-slate-700">${escHtml(d.topik || 'Topik Layanan')}</p>
                         </div>
                         <div class="p-3 bg-slate-50 rounded-lg space-y-1">
                             <p>Nama Murid : .....................................................</p>
@@ -645,10 +654,10 @@ const EXAMPLE_DATA = {
                     <div id="print-area-eval" class="p-8 bg-white border rounded-xl max-w-3xl mx-auto text-xs space-y-4">
                         <div class="text-center border-b pb-3">
                             <h2 class="text-base font-black text-navy uppercase">INSTRUMEN EVALUASI LAYANAN BK</h2>
-                            <p class="font-bold text-slate-700">${d.topik || 'Topik Layanan'}</p>
+                            <p class="font-bold text-slate-700">${escHtml(d.topik || 'Topik Layanan')}</p>
                         </div>
-                        <p><strong>Evaluasi Proses:</strong> ${d.evalProses || '-'}</p>
-                        <p><strong>Evaluasi Hasil:</strong> ${d.evalHasil || '-'}</p>
+                        <p><strong>Evaluasi Proses:</strong> ${escHtml(d.evalProses || '-')}</p>
+                        <p><strong>Evaluasi Hasil:</strong> ${escHtml(d.evalHasil || '-')}</p>
                     </div>
                 `;
             }

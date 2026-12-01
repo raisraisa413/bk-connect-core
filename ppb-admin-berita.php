@@ -59,6 +59,12 @@ add_action('init', 'ppb_change_post_labels');
 /* ========================================================================== */
 /* 2. AUTO-ENSURE 6 KATEGORI RESMI PRODI BK                                   */
 /* ========================================================================== */
+if (!function_exists('ppb_get_official_berita_category_slugs')) {
+function ppb_get_official_berita_category_slugs() {
+    return ['pengumuman', 'berita', 'opini', 'prestasi', 'psikologi_bk', 'ilmiah_populer'];
+}
+}
+
 if (!function_exists('ppb_ensure_berita_categories')) {
 function ppb_ensure_berita_categories() {
     $categories = [
@@ -99,6 +105,234 @@ function ppb_ensure_berita_categories() {
 }
 }
 add_action('init', 'ppb_ensure_berita_categories');
+
+/**
+ * Filter daftar kategori di editor Classic (post.php / post-new.php) agar hanya
+ * menampilkan 6 kategori resmi BK FIP (+ kategori yang sudah terpasang pada post terkait).
+ */
+if (!function_exists('ppb_filter_post_editor_categories')) {
+function ppb_filter_post_editor_categories($terms, $taxonomies, $query_vars, $term_query = null) {
+    static $filtering = false;
+    if ($filtering || !is_admin() || wp_doing_ajax() || wp_doing_cron()) {
+        return $terms;
+    }
+    if (!is_array($terms) || empty($terms)) {
+        return $terms;
+    }
+    $tax_list = array_values((array) $taxonomies);
+    if ($tax_list !== ['category']) {
+        return $terms;
+    }
+
+    global $pagenow;
+    if (!in_array($pagenow, ['post.php', 'post-new.php'], true)) {
+        return $terms;
+    }
+
+    $post_id = isset($_GET['post']) ? absint($_GET['post']) : 0;
+    $post_type = '';
+    if ($post_id > 0) {
+        $post_type = (string) get_post_type($post_id);
+    } elseif (!empty($_GET['post_type'])) {
+        $post_type = sanitize_key(wp_unslash($_GET['post_type']));
+    } elseif (!empty($GLOBALS['typenow'])) {
+        $post_type = (string) $GLOBALS['typenow'];
+    } else {
+        $post_type = 'post';
+    }
+    if ($post_type !== 'post') {
+        return $terms;
+    }
+
+    $filtering = true;
+    $official = ppb_get_official_berita_category_slugs();
+    $assigned_ids = $post_id > 0
+        ? array_map('intval', (array) wp_get_post_terms($post_id, 'category', ['fields' => 'ids']))
+        : [];
+
+    $is_allowed_term = function($term_obj) use ($official, $assigned_ids) {
+        if (!$term_obj || is_wp_error($term_obj)) {
+            return false;
+        }
+        return in_array($term_obj->slug, $official, true)
+            || in_array((int) $term_obj->term_id, $assigned_ids, true);
+    };
+
+    $filtered = [];
+    foreach ($terms as $k => $t) {
+        if (is_object($t) && isset($t->slug)) {
+            if ($is_allowed_term($t)) {
+                $filtered[$k] = $t;
+            }
+        } elseif (is_int($t) || (is_string($t) && ctype_digit($t))) {
+            $term_obj = get_term((int) $t, 'category');
+            if ($is_allowed_term($term_obj)) {
+                $filtered[$k] = $t;
+            }
+        } elseif (is_int($k) && $k > 0) {
+            $term_obj = get_term($k, 'category');
+            if ($is_allowed_term($term_obj)) {
+                $filtered[$k] = $t;
+            }
+        } else {
+            $filtered[$k] = $t;
+        }
+    }
+
+    $filtering = false;
+    return is_int(array_key_first($terms)) ? array_values($filtered) : $filtered;
+}
+}
+add_filter('get_terms', 'ppb_filter_post_editor_categories', 20, 4);
+
+/**
+ * Filter endpoint Gutenberg REST API (context=edit) agar hanya menampilkan
+ * 6 kategori resmi BK FIP (+ kategori yang sudah terpasang pada post terkait).
+ */
+if (!function_exists('ppb_filter_rest_editor_categories')) {
+function ppb_filter_rest_editor_categories($prepared_args, $request) {
+    if (!$request || $request->get_param('context') !== 'edit' || !current_user_can('edit_posts')) {
+        return $prepared_args;
+    }
+    if (!empty($prepared_args['slug'])) {
+        return $prepared_args;
+    }
+
+    $post_id = absint($request->get_param('post'));
+    if ($post_id > 0 && get_post_type($post_id) !== 'post') {
+        return $prepared_args;
+    }
+
+    $official_ids = get_terms([
+        'taxonomy'   => 'category',
+        'slug'       => ppb_get_official_berita_category_slugs(),
+        'hide_empty' => false,
+        'fields'     => 'ids',
+    ]);
+    if (is_wp_error($official_ids)) {
+        return $prepared_args;
+    }
+    $allowed_ids = array_map('intval', (array) $official_ids);
+
+    if ($post_id > 0) {
+        $assigned = wp_get_post_terms($post_id, 'category', ['fields' => 'ids']);
+        if (!is_wp_error($assigned) && is_array($assigned)) {
+            $allowed_ids = array_values(array_unique(array_merge($allowed_ids, array_map('intval', $assigned))));
+        }
+    }
+
+    if (!empty($prepared_args['include'])) {
+        $allowed_ids = array_values(array_intersect(array_map('intval', (array) $prepared_args['include']), $allowed_ids));
+    }
+
+    $prepared_args['include'] = !empty($allowed_ids) ? $allowed_ids : [0];
+    return $prepared_args;
+}
+}
+add_filter('rest_category_query', 'ppb_filter_rest_editor_categories', 20, 2);
+
+/**
+ * Admin Notice + Pembersih Kategori Non-Resmi / Bawaan Template Lama dari Database.
+ */
+if (!function_exists('ppb_berita_categories_cleanup_notice')) {
+function ppb_berita_categories_cleanup_notice() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    global $pagenow;
+    $is_posts_list = ($pagenow === 'edit.php' && (empty($_GET['post_type']) || $_GET['post_type'] === 'post'));
+    $is_cats_page  = ($pagenow === 'edit-tags.php' && isset($_GET['taxonomy']) && $_GET['taxonomy'] === 'category');
+    if (!$is_posts_list && !$is_cats_page) {
+        return;
+    }
+
+    if (isset($_GET['ppb_cats_cleaned'])) {
+        $cleaned = absint($_GET['ppb_cats_cleaned']);
+        echo '<div class="notice notice-success is-dismissible"><p><strong>Pembersihan Kategori Selesai:</strong> ' . esc_html((string) $cleaned) . ' kategori non-resmi berhasil dihapus dan berita terkait dialihkan aman ke kategori <em>Berita &amp; Kegiatan</em>.</p></div>';
+        return;
+    }
+
+    $all_cats = get_terms([
+        'taxonomy'   => 'category',
+        'hide_empty' => false,
+    ]);
+    if (is_wp_error($all_cats) || empty($all_cats)) {
+        return;
+    }
+
+    $official = ppb_get_official_berita_category_slugs();
+    $extra = [];
+    foreach ($all_cats as $cat) {
+        if (!in_array($cat->slug, $official, true)) {
+            $extra[] = $cat->name . ' (' . $cat->slug . ')';
+        }
+    }
+    if (empty($extra)) {
+        return;
+    }
+
+    $preview = array_slice($extra, 0, 10);
+    $remaining = count($extra) - count($preview);
+    ?>
+    <div class="notice notice-warning">
+        <p><strong>Ditemukan <?php echo esc_html((string) count($extra)); ?> kategori non-resmi / bawaan template di database:</strong>
+            <code><?php echo esc_html(implode(', ', $preview)); ?></code><?php echo $remaining > 0 ? ' <em>(+ ' . esc_html((string) $remaining) . ' lainnya)</em>' : ''; ?>.
+            Editor Berita sudah menyaring tampilan menjadi 6 kategori resmi Prodi BK, namun Anda disarankan menghapus kategori sisa ini dari database.
+        </p>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin:0 0 10px;" onsubmit="return confirm('Hapus seluruh kategori non-resmi dari database? Berita yang memakai kategori tersebut akan dipindahkan aman ke Berita & Kegiatan.');">
+            <?php wp_nonce_field('ppb_cleanup_berita_cats_action'); ?>
+            <input type="hidden" name="action" value="ppb_cleanup_berita_categories" />
+            <button type="submit" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;">
+                🧹 Bersihkan Kategori Non-Resmi Sekarang
+            </button>
+        </form>
+    </div>
+    <?php
+}
+}
+add_action('admin_notices', 'ppb_berita_categories_cleanup_notice');
+
+if (!function_exists('ppb_handle_cleanup_berita_categories')) {
+function ppb_handle_cleanup_berita_categories() {
+    if (!current_user_can('manage_options')) {
+        wp_die('Akses ditolak.', 403);
+    }
+    check_admin_referer('ppb_cleanup_berita_cats_action');
+
+    ppb_ensure_berita_categories();
+    $berita_term = get_term_by('slug', 'berita', 'category');
+    $default_id  = ($berita_term && !is_wp_error($berita_term)) ? (int) $berita_term->term_id : 0;
+    if ($default_id > 0) {
+        update_option('default_category', $default_id);
+    }
+
+    $all_cats = get_terms([
+        'taxonomy'   => 'category',
+        'hide_empty' => false,
+    ]);
+    $official = ppb_get_official_berita_category_slugs();
+    $deleted  = 0;
+
+    if (!is_wp_error($all_cats) && is_array($all_cats)) {
+        foreach ($all_cats as $cat) {
+            if (!in_array($cat->slug, $official, true)) {
+                $args = $default_id > 0 ? ['default' => $default_id, 'force_default' => true] : [];
+                $res  = wp_delete_term((int) $cat->term_id, 'category', $args);
+                if ($res === true) {
+                    $deleted++;
+                }
+            }
+        }
+    }
+
+    $fallback = admin_url('edit-tags.php?taxonomy=category');
+    $referer  = wp_get_referer();
+    $redirect = $referer ? $referer : $fallback;
+    wp_safe_redirect(add_query_arg('ppb_cats_cleaned', $deleted, remove_query_arg('ppb_cats_cleaned', $redirect)));
+    exit;
+}
+}
+add_action('admin_post_ppb_cleanup_berita_categories', 'ppb_handle_cleanup_berita_categories');
 
 /* ========================================================================== */
 /* 3. META BOX REDAKSI BERITA & INFORMASI                                     */
@@ -203,7 +437,12 @@ function ppb_berita_render_meta_box($post) {
                 var attachment = frame.state().get('selection').first().toJSON();
                 var url = attachment.sizes && attachment.sizes.medium ? attachment.sizes.medium.url : attachment.url;
                 $('#ppb_berita_thumb_id').val(attachment.id);
-                $('#ppb-thumb-preview').html('<img src="' + url + '" style="width:100%;height:100%;object-fit:cover;">');
+                $('#ppb-thumb-preview').empty().append(
+                    $('<img>', {
+                        src: url,
+                        style: 'width:100%;height:100%;object-fit:cover;'
+                    })
+                );
                 $('#ppb_btn_select_thumb').text('📷 Ganti Foto Sampul');
                 $('#ppb_btn_remove_thumb').show();
             });

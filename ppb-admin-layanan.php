@@ -3323,14 +3323,19 @@ if (!function_exists('ppb_ajax_submit_elibrary')) {
 function ppb_ajax_submit_elibrary() {
     check_ajax_referer('ppb_elibrary_submit_nonce', 'nonce');
 
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('elibrary_submit', 5, 900)) {
+        wp_send_json_error(array('message' => 'Batas pengajuan sementara tercapai. Silakan coba beberapa menit lagi.'), 429);
+    }
+
     $title    = isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '';
     $category = isset($_POST['category']) ? sanitize_text_field(wp_unslash($_POST['category'])) : 'Modul Praktikum';
     $author   = isset($_POST['author']) ? sanitize_text_field(wp_unslash($_POST['author'])) : '';
-    $file_url = isset($_POST['file_url']) ? esc_url_raw(wp_unslash($_POST['file_url'])) : '';
+    $raw_url  = isset($_POST['file_url']) ? wp_unslash($_POST['file_url']) : '';
+    $file_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($raw_url) : esc_url_raw($raw_url, array('http', 'https'));
     $notes    = isset($_POST['notes']) ? sanitize_textarea_field(wp_unslash($_POST['notes'])) : '';
 
     if (empty($title) || empty($author) || empty($file_url)) {
-        wp_send_json_error(array('message' => 'Mohon lengkapi judul, pengusul, dan tautan naskah.'));
+        wp_send_json_error(array('message' => 'Mohon lengkapi judul, pengusul, dan tautan naskah yang valid (http/https).'));
     }
 
     $ticket = 'ELB-' . substr((string) round(microtime(true) * 1000), -4);
@@ -4485,6 +4490,9 @@ if (!function_exists('ppb_ajax_submit_lab_pendaftaran')) {
 function ppb_ajax_submit_lab_pendaftaran() {
     if (!check_ajax_referer('ppb_lab_pendaftaran_public_nonce', 'nonce', false)) {
         wp_send_json_error(['message' => 'Sesi formulir tidak valid. Silakan muat ulang halaman.']);
+    }
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('lab_pendaftaran', 5, 900)) {
+        wp_send_json_error(['message' => 'Batas pengiriman pendaftaran sementara tercapai. Silakan coba beberapa menit lagi.'], 429);
     }
     $nama    = sanitize_text_field(wp_unslash($_POST['nama'] ?? ''));
     $nim     = sanitize_text_field(wp_unslash($_POST['nim'] ?? ''));

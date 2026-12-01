@@ -179,16 +179,49 @@ function ppb_render_media_url_control($args = array()) {
 if (!function_exists('ppb_clean_document_url')) {
 function ppb_clean_document_url($url) {
     $url = trim((string) $url);
+    $url = preg_replace('/[\x00-\x1F\x7F]/', '', $url);
     if ($url === '' || $url === '#') {
         return '';
     }
-    if (stripos($url, 'javascript:') === 0) {
-        return '';
-    }
     if (strpos($url, '/') === 0 && strpos($url, '//') !== 0) {
+        if (strpos($url, '..') !== false) {
+            return '';
+        }
         return '/' . ltrim(sanitize_text_field($url), '/');
     }
-    return esc_url_raw($url);
+    $parsed_scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
+    if (!in_array($parsed_scheme, array('http', 'https'), true)) {
+        return '';
+    }
+    return esc_url_raw($url, array('http', 'https'));
+}
+}
+
+if (!function_exists('ppb_neutralize_csv_cell')) {
+function ppb_neutralize_csv_cell($val) {
+    if (is_int($val) || is_float($val)) {
+        return $val;
+    }
+    $str = (string) $val;
+    if ($str !== '' && preg_match('/^[\s\x00-\x1F]*[=+\-@\t\r]/', $str)) {
+        return "'" . $str;
+    }
+    return $str;
+}
+}
+
+if (!function_exists('ppb_check_public_rate_limit')) {
+function ppb_check_public_rate_limit($scope, $limit = 10, $window_seconds = 600) {
+    $ip_raw  = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+    $salt    = function_exists('wp_salt') ? wp_salt('nonce') : 'ppb-rl-salt';
+    $ip_hash = substr(hash('sha256', $ip_raw . '|' . $salt . '|' . $scope), 0, 20);
+    $key     = 'ppb_rl_' . sanitize_key($scope) . '_' . $ip_hash;
+    $cnt     = (int) get_transient($key);
+    if ($cnt >= (int) $limit) {
+        return false;
+    }
+    set_transient($key, $cnt + 1, (int) $window_seconds);
+    return true;
 }
 }
 
@@ -213,11 +246,6 @@ function ppb_get_current_page_slug_path() {
         }
     } else {
         $clean = trim($path, '/');
-    }
-    if ($clean === 'yamato') {
-        $clean = '';
-    } elseif (strpos($clean, 'yamato/') === 0) {
-        $clean = substr($clean, 7);
     }
     $clean = trim($clean, '/');
 

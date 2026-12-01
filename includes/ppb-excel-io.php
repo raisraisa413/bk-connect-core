@@ -155,12 +155,19 @@ function ppb_io_zip_read_entries($bytes) {
     $cd_offset = (int) $eocd['cd_offset'];
     $cd_size   = (int) $eocd['cd_size'];
     $total     = (int) $eocd['total_entries'];
+    if ($total < 0 || $total > 200) {
+        return new WP_Error('invalid_zip', 'Jumlah entri arsip .xlsx melebihi batas aman (maks. 200 entri).');
+    }
     if ($cd_offset < 0 || $cd_offset + $cd_size > $len) {
         return new WP_Error('invalid_zip', 'Offset Central Directory melebihi ukuran berkas.');
     }
 
     $entries = array();
     $pos = $cd_offset;
+    $max_entry_bytes = 20 * 1024 * 1024;
+    $max_total_bytes = 50 * 1024 * 1024;
+    $cum_bytes       = 0;
+
     for ($i = 0; $i < $total && ($pos + 46) <= $len; $i++) {
         if (substr($bytes, $pos, 4) !== "\x50\x4b\x01\x02") {
             break;
@@ -181,6 +188,9 @@ function ppb_io_zip_read_entries($bytes) {
         if (((int) $hdr['flags'] & 0x0001) !== 0) {
             return new WP_Error('encrypted_zip', 'File Excel terenkripsi password tidak dapat diimpor. Simpan ulang tanpa proteksi password.');
         }
+        if ((int) $hdr['uncomp_size'] > $max_entry_bytes) {
+            return new WP_Error('zip_too_large', 'Ukuran entri dalam .xlsx melebihi batas aman 20 MB.');
+        }
 
         $loc = (int) $hdr['local_offset'];
         if ($loc + 30 > $len || substr($bytes, $loc, 4) !== "\x50\x4b\x03\x04") {
@@ -196,19 +206,24 @@ function ppb_io_zip_read_entries($bytes) {
         $raw = substr($bytes, $data_start, $comp_size);
         $method = (int) $hdr['method'];
         if ($method === 0) {
-            $entries[$name] = $raw;
+            $dec = $raw;
         } elseif ($method === 8) {
             if (!function_exists('gzinflate')) {
                 return new WP_Error('no_zlib', 'Ekstensi PHP zlib tidak aktif untuk mendekompresi .xlsx.');
             }
-            $dec = ($comp_size === 0 && (int) $hdr['uncomp_size'] === 0) ? '' : @gzinflate($raw);
-            if ($dec === false) {
-                return new WP_Error('corrupt_zip', 'Gagal mendekompresi entri XML dalam .xlsx: ' . $name);
+            $dec = ($comp_size === 0 && (int) $hdr['uncomp_size'] === 0) ? '' : @gzinflate($raw, $max_entry_bytes + 1);
+            if ($dec === false || strlen($dec) > $max_entry_bytes) {
+                return new WP_Error('corrupt_zip', 'Gagal mendekompresi atau ukuran entri melebihi batas aman pada: ' . $name);
             }
-            $entries[$name] = $dec;
         } else {
             return new WP_Error('unsupported_zip_method', 'Metode kompresi ZIP (' . $method . ') tidak didukung pada: ' . $name);
         }
+
+        $cum_bytes += strlen($dec);
+        if ($cum_bytes > $max_total_bytes) {
+            return new WP_Error('zip_too_large', 'Total ukuran terdekompresi arsip .xlsx melebihi batas aman 50 MB.');
+        }
+        $entries[$name] = $dec;
     }
 
     return $entries;
@@ -880,11 +895,18 @@ function ppb_io_csv_build($headers, $rows, $delimiter = ',') {
     if (!$fp) return '';
     // UTF-8 BOM agar Excel Windows membuka karakter UTF-8 dengan benar
     fwrite($fp, "\xEF\xBB\xBF");
+    $safe_row = function($r) {
+        if (!is_array($r)) return array();
+        if (function_exists('ppb_neutralize_csv_cell')) {
+            return array_map('ppb_neutralize_csv_cell', $r);
+        }
+        return $r;
+    };
     if (!empty($headers)) {
-        fputcsv($fp, $headers, $delimiter);
+        fputcsv($fp, $safe_row($headers), $delimiter);
     }
     foreach ($rows as $row) {
-        fputcsv($fp, is_array($row) ? $row : array(), $delimiter);
+        fputcsv($fp, $safe_row($row), $delimiter);
     }
     rewind($fp);
     $out = stream_get_contents($fp);

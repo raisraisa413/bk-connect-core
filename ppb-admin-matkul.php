@@ -1035,12 +1035,12 @@ var drwB = document.getElementById("bk-kur-drw-body");
 var drwX = document.getElementById("bk-kur-drw-close");
 var activeDeg = "s1";
 var activeSem = "1";
-var bp = window.location.pathname.indexOf("/yamato/") === 0 ? "/yamato" : "";
+var bp = "";
 var qMatch = (window.location.search || "").match(/[?&]jenjang=(s1|s2|s3)/i);
 var hMatch = (window.location.hash || "").match(/#(s1|s2|s3)/i);
 if (qMatch && qMatch[1]) activeDeg = qMatch[1].toLowerCase();
 else if (hMatch && hMatch[1]) activeDeg = hMatch[1].toLowerCase();
-function routeUrl(p) { return (bp && p.indexOf("/") === 0 && p.indexOf(bp + "/") !== 0) ? (bp + p) : p; }
+function routeUrl(p) { return p; }
 function esc(s) {
     return String(s == null ? "" : s)
         .replace(/&/g, "&amp;")
