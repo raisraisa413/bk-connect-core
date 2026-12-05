@@ -2803,7 +2803,7 @@ function ppb_render_master_mahasiswa_admin_page() {
         <style>
             .ppb-mhs-card-wrap { background: var(--shadcn-card, #ffffff); border: 1px solid var(--shadcn-border, #e2e8f0); border-radius: var(--shadcn-radius, 10px); box-shadow: var(--shadcn-shadow-sm); overflow: clip; }
             .ppb-mhs-scroll-wrap { overflow-x: auto; overflow-y: visible; position: relative; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; }
-            .ppb-mhs-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; border: none; table-layout: auto; }
+            .ppb-mhs-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; border: none; table-layout: auto; overflow: visible !important; }
             .ppb-mhs-table th, .ppb-mhs-table td { box-sizing: border-box; padding: 10px 12px; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid #e2e8f0; font-size: 12.5px; }
             .ppb-mhs-table thead th { background: #f8fafc; font-weight: 600; color: #334155; border-bottom: 1px solid #cbd5e1; }
             .ppb-mhs-table tbody tr { background: #ffffff; }
@@ -2979,7 +2979,7 @@ function ppb_render_master_mahasiswa_admin_page() {
         <div class="ppb-mhs-card-wrap">
             <!-- Desktop Table with Frozen NIM & Nama -->
             <div class="ppb-mhs-scroll-wrap ppb-mhs-desktop-only">
-                <table class="wp-list-table widefat ppb-mhs-table">
+                <table class="ppb-mhs-table">
                     <thead>
                         <tr>
                             <th class="ppb-mhs-sticky-1">NIM</th>
