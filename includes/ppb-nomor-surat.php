@@ -2738,7 +2738,14 @@ function ppb_render_master_mahasiswa_admin_page() {
 
     $m_jenjang   = isset($_GET['m_jenjang']) ? sanitize_key(wp_unslash($_GET['m_jenjang'])) : '';
     $m_status    = isset($_GET['m_status']) ? sanitize_key(wp_unslash($_GET['m_status'])) : '';
+    $m_angkatan  = isset($_GET['m_angkatan']) && $_GET['m_angkatan'] !== '' ? (int) $_GET['m_angkatan'] : 0;
     $m_search    = isset($_GET['m_s']) ? sanitize_text_field(wp_unslash($_GET['m_s'])) : '';
+    $m_per_page  = isset($_GET['m_per_page']) ? (int) $_GET['m_per_page'] : 25;
+    if (!in_array($m_per_page, [25, 50, 100], true)) {
+        $m_per_page = 25;
+    }
+    $m_page      = isset($_GET['m_page']) ? max(1, (int) $_GET['m_page']) : 1;
+
     $m_where     = ['1=1'];
     $m_params    = [];
     if (in_array($m_jenjang, ['s1', 's2', 's3'], true)) {
@@ -2749,24 +2756,90 @@ function ppb_render_master_mahasiswa_admin_page() {
         $m_where[]  = 'status = %s';
         $m_params[] = $m_status;
     }
+    if ($m_angkatan > 0) {
+        $m_where[]  = 'angkatan = %d';
+        $m_params[] = $m_angkatan;
+    }
     if ($m_search !== '') {
         $mlike      = '%' . $wpdb->esc_like($m_search) . '%';
-        $m_where[]  = '(nim LIKE %s OR nama LIKE %s)';
+        $m_where[]  = '(nim LIKE %s OR nama LIKE %s OR email LIKE %s OR nama_sekolah LIKE %s)';
+        $m_params[] = $mlike;
+        $m_params[] = $mlike;
         $m_params[] = $mlike;
         $m_params[] = $mlike;
     }
-    $m_sql_where = empty($m_params) ? implode(' AND ', $m_where) : $wpdb->prepare(implode(' AND ', $m_where), $m_params);
-    $m_total_all = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$mhs_table}");
-    $m_total_act = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$mhs_table} WHERE status = 'aktif'");
-    $m_rows      = $wpdb->get_results("SELECT * FROM {$mhs_table} WHERE {$m_sql_where} ORDER BY angkatan DESC, nim ASC LIMIT 300", ARRAY_A);
-    $m_exp_url   = wp_nonce_url(admin_url('admin.php?page=ppb-master-mahasiswa'), 'ppb_mhs_export_nonce');
+    $m_sql_where      = empty($m_params) ? implode(' AND ', $m_where) : $wpdb->prepare(implode(' AND ', $m_where), $m_params);
+    $m_total_all      = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$mhs_table}");
+    $m_total_act      = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$mhs_table} WHERE status = 'aktif'");
+    $m_total_filtered = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$mhs_table} WHERE {$m_sql_where}");
+    $m_total_pages    = max(1, (int) ceil($m_total_filtered / $m_per_page));
+    if ($m_page > $m_total_pages) {
+        $m_page = $m_total_pages;
+    }
+    $m_offset         = ($m_page - 1) * $m_per_page;
+    $m_rows           = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT * FROM {$mhs_table} WHERE {$m_sql_where} ORDER BY angkatan DESC, nim ASC LIMIT %d OFFSET %d",
+            $m_per_page,
+            $m_offset
+        ),
+        ARRAY_A
+    );
+    $m_angkatan_opts  = $wpdb->get_col("SELECT DISTINCT angkatan FROM {$mhs_table} WHERE angkatan IS NOT NULL AND angkatan > 0 ORDER BY angkatan DESC");
+    $m_exp_url        = wp_nonce_url(admin_url('admin.php?page=ppb-master-mahasiswa'), 'ppb_mhs_export_nonce');
+    $m_base_page_url  = add_query_arg(
+        array_filter([
+            'page'       => 'ppb-master-mahasiswa',
+            'm_jenjang'  => $m_jenjang,
+            'm_status'   => $m_status,
+            'm_angkatan' => $m_angkatan > 0 ? $m_angkatan : '',
+            'm_s'        => $m_search,
+            'm_per_page' => $m_per_page !== 25 ? $m_per_page : '',
+        ], function($v) { return $v !== '' && $v !== null; }),
+        admin_url('admin.php')
+    );
     ?>
     <div class="wrap ppb-sc-wrap">
+        <style>
+            .ppb-mhs-scroll-wrap { overflow-x: auto; position: relative; max-width: 100%; }
+            .ppb-mhs-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; border: none; }
+            .ppb-mhs-table th, .ppb-mhs-table td { padding: 10px 12px; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid #e2e8f0; font-size: 12.5px; }
+            .ppb-mhs-table thead th { background: #f8fafc; font-weight: 600; color: #334155; border-bottom: 1px solid #cbd5e1; }
+            .ppb-mhs-table tbody tr { background: #ffffff; }
+            .ppb-mhs-table tbody tr:nth-child(even) { background: #f8fafc; }
+            .ppb-mhs-table tbody tr:hover { background: #f1f5f9; }
+            .ppb-mhs-sticky-1 { position: sticky; left: 0; z-index: 3; min-width: 136px; width: 136px; background: inherit; }
+            .ppb-mhs-sticky-2 { position: sticky; left: 136px; z-index: 3; min-width: 210px; max-width: 240px; width: 210px; overflow: hidden; text-overflow: ellipsis; background: inherit; box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.10); }
+            .ppb-mhs-table thead th.ppb-mhs-sticky-1,
+            .ppb-mhs-table thead th.ppb-mhs-sticky-2 { z-index: 5; background: #f8fafc; }
+            .ppb-mhs-cell-wrap { white-space: normal; min-width: 180px; max-width: 260px; line-height: 1.35; }
+            .ppb-mhs-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+            .ppb-mhs-page-info { font-size: 12.5px; color: #475569; }
+            .ppb-mhs-page-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+            .ppb-mhs-page-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 12.5px; font-weight: 500; text-decoration: none; }
+            .ppb-mhs-page-btn:hover { background: #f1f5f9; color: #0f172a; }
+            .ppb-mhs-page-btn.is-active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+            .ppb-mhs-page-btn.is-disabled { opacity: 0.45; pointer-events: none; }
+            .ppb-mhs-mobile-cards { display: none; }
+            .ppb-mhs-mcard { border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+            .ppb-mhs-mcard-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; }
+            .ppb-mhs-mcard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 12px; }
+            .ppb-mhs-mcard-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+            .ppb-mhs-mcard-item.is-full { grid-column: 1 / -1; }
+            .ppb-mhs-mcard-lbl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
+            .ppb-mhs-mcard-val { color: #0f172a; word-break: break-word; }
+            .ppb-mhs-mcard-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+            @media (max-width: 782px) {
+                .ppb-mhs-desktop-only { display: none !important; }
+                .ppb-mhs-mobile-cards { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+            }
+        </style>
+
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">Direktori Persuratan Mahasiswa</span>
                 <h1 class="ppb-sc-page-title">🎓 Master Data Mahasiswa (NIM)</h1>
-                <p class="ppb-sc-page-desc">Kelola basis data NIM mahasiswa aktif untuk validasi otomatis pengajuan nomor surat.</p>
+                <p class="ppb-sc-page-desc">Kelola basis data NIM mahasiswa untuk validasi persuratan, demografi survey, dan tracking kelulusan.</p>
             </div>
             <div class="ppb-sc-page-actions">
                 <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat')); ?>" class="ppb-sc-btn ppb-sc-btn-gold">📨 Buka Permintaan Nomor Surat &rarr;</a>
@@ -2873,6 +2946,12 @@ function ppb_render_master_mahasiswa_admin_page() {
                 <option value="s2" <?php selected($m_jenjang, 's2'); ?>>S2</option>
                 <option value="s3" <?php selected($m_jenjang, 's3'); ?>>S3</option>
             </select>
+            <select name="m_angkatan" class="ppb-sc-select" style="width:auto;">
+                <option value="">Semua Angkatan</option>
+                <?php foreach ($m_angkatan_opts as $ang_opt) : ?>
+                    <option value="<?php echo (int) $ang_opt; ?>" <?php selected($m_angkatan, (int) $ang_opt); ?>><?php echo (int) $ang_opt; ?></option>
+                <?php endforeach; ?>
+            </select>
             <select name="m_status" class="ppb-sc-select" style="width:auto;">
                 <option value="">Semua Status</option>
                 <option value="aktif" <?php selected($m_status, 'aktif'); ?>>Aktif</option>
@@ -2880,40 +2959,78 @@ function ppb_render_master_mahasiswa_admin_page() {
                 <option value="lulus" <?php selected($m_status, 'lulus'); ?>>Lulus</option>
                 <option value="nonaktif" <?php selected($m_status, 'nonaktif'); ?>>Nonaktif</option>
             </select>
-            <input type="search" name="m_s" value="<?php echo esc_attr($m_search); ?>" placeholder="Cari NIM atau Nama Mahasiswa..." class="ppb-sc-input" style="flex:1;min-width:220px;">
+            <select name="m_per_page" class="ppb-sc-select" style="width:auto;">
+                <option value="25" <?php selected($m_per_page, 25); ?>>25 / hal</option>
+                <option value="50" <?php selected($m_per_page, 50); ?>>50 / hal</option>
+                <option value="100" <?php selected($m_per_page, 100); ?>>100 / hal</option>
+            </select>
+            <input type="search" name="m_s" value="<?php echo esc_attr($m_search); ?>" placeholder="Cari NIM, Nama, Email, atau Sekolah..." class="ppb-sc-input" style="flex:1;min-width:220px;">
             <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">Filter</button>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">Reset</a>
         </form>
 
         <div class="ppb-sc-card ppb-sc-table-wrap">
-            <div style="overflow-x:auto;">
-                <table class="wp-list-table widefat fixed striped" style="border:none;">
+            <!-- Desktop Table with Frozen NIM & Nama -->
+            <div class="ppb-mhs-scroll-wrap ppb-mhs-desktop-only">
+                <table class="wp-list-table widefat ppb-mhs-table">
                     <thead>
                         <tr>
-                            <th style="width:155px;">NIM</th>
-                            <th>Nama Lengkap</th>
-                            <th style="width:90px;">Jenjang</th>
-                            <th style="width:95px;">Angkatan</th>
-                            <th style="width:110px;">Status</th>
-                            <th style="width:115px;">Aksi</th>
+                            <th class="ppb-mhs-sticky-1">NIM</th>
+                            <th class="ppb-mhs-sticky-2">Nama Lengkap</th>
+                            <th>Jenjang</th>
+                            <th>Angkatan</th>
+                            <th>Status</th>
+                            <th>JK</th>
+                            <th>Tempat Lahir</th>
+                            <th>Tanggal Lahir</th>
+                            <th>Agama</th>
+                            <th>Email</th>
+                            <th>No HP</th>
+                            <th>Alamat</th>
+                            <th>Asal Sekolah</th>
+                            <th>Jurusan Sekolah</th>
+                            <th>Thn Lulus SMA</th>
+                            <th>Jalur Masuk</th>
+                            <th>Sem. Awal</th>
+                            <th>Batas Studi</th>
+                            <th>Tgl Lulus</th>
+                            <th>No. SK Kelulusan</th>
+                            <th>No. Seri Ijazah</th>
+                            <th>Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (empty($m_rows)) : ?>
-                        <tr><td colspan="6"><div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div></td></tr>
+                        <tr><td colspan="22"><div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div></td></tr>
                     <?php else : foreach ($m_rows as $mr) : ?>
                         <tr>
-                            <td><code class="ppb-sc-mono"><?php echo esc_html($mr['nim']); ?></code></td>
-                            <td><strong><?php echo esc_html($mr['nama']); ?></strong></td>
-                            <td><span class="ppb-sc-badge"><?php echo esc_html(strtoupper($mr['jenjang'])); ?></span></td>
-                            <td><?php echo $mr['angkatan'] ? (int) $mr['angkatan'] : '-'; ?></td>
+                            <td class="ppb-mhs-sticky-1"><code class="ppb-sc-mono"><?php echo esc_html($mr['nim']); ?></code></td>
+                            <td class="ppb-mhs-sticky-2" title="<?php echo esc_attr($mr['nama']); ?>"><strong><?php echo esc_html($mr['nama']); ?></strong></td>
+                            <td><span class="ppb-sc-badge"><?php echo esc_html(strtoupper((string) $mr['jenjang'])); ?></span></td>
+                            <td><?php echo !empty($mr['angkatan']) ? (int) $mr['angkatan'] : '-'; ?></td>
                             <td>
                                 <?php if ($mr['status'] === 'aktif') : ?>
                                     <span class="ppb-sc-badge-success">Aktif</span>
                                 <?php else : ?>
-                                    <span class="ppb-sc-badge"><?php echo esc_html(ucfirst($mr['status'])); ?></span>
+                                    <span class="ppb-sc-badge"><?php echo esc_html(ucfirst((string) $mr['status'])); ?></span>
                                 <?php endif; ?>
                             </td>
+                            <td><?php echo !empty($mr['jenis_kelamin']) ? esc_html($mr['jenis_kelamin']) : '-'; ?></td>
+                            <td><?php echo !empty($mr['tempat_lahir']) ? esc_html($mr['tempat_lahir']) : '-'; ?></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['tgl_lahir']) ? esc_html($mr['tgl_lahir']) : '-'; ?></span></td>
+                            <td><?php echo !empty($mr['agama']) ? esc_html($mr['agama']) : '-'; ?></td>
+                            <td><?php echo !empty($mr['email']) ? esc_html($mr['email']) : '-'; ?></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['no_hp']) ? esc_html($mr['no_hp']) : '-'; ?></span></td>
+                            <td class="ppb-mhs-cell-wrap"><?php echo !empty($mr['alamat']) ? esc_html($mr['alamat']) : '-'; ?></td>
+                            <td class="ppb-mhs-cell-wrap"><?php echo !empty($mr['nama_sekolah']) ? esc_html($mr['nama_sekolah']) : '-'; ?></td>
+                            <td><?php echo !empty($mr['jurusan_sekolah']) ? esc_html($mr['jurusan_sekolah']) : '-'; ?></td>
+                            <td><?php echo !empty($mr['tahun_lulus_sekolah']) ? (int) $mr['tahun_lulus_sekolah'] : '-'; ?></td>
+                            <td><?php echo !empty($mr['jalur_penerimaan']) ? esc_html($mr['jalur_penerimaan']) : '-'; ?></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['semester_awal']) ? esc_html($mr['semester_awal']) : '-'; ?></span></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['batas_studi']) ? esc_html($mr['batas_studi']) : '-'; ?></span></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['tgl_lulus']) ? esc_html($mr['tgl_lulus']) : '-'; ?></span></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['nomor_sk_kelulusan']) ? esc_html($mr['nomor_sk_kelulusan']) : '-'; ?></span></td>
+                            <td><span class="ppb-sc-mono"><?php echo !empty($mr['nomor_seri_ijazah']) ? esc_html($mr['nomor_seri_ijazah']) : '-'; ?></span></td>
                             <td>
                                 <form method="post" style="display:inline;">
                                     <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
@@ -2925,6 +3042,134 @@ function ppb_render_master_mahasiswa_admin_page() {
                     <?php endforeach; endif; ?>
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Mobile Card View -->
+            <div class="ppb-mhs-mobile-cards">
+                <?php if (empty($m_rows)) : ?>
+                    <div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div>
+                <?php else : foreach ($m_rows as $mr) : ?>
+                    <div class="ppb-mhs-mcard">
+                        <div class="ppb-mhs-mcard-head">
+                            <div>
+                                <code class="ppb-sc-mono" style="font-size:12px;"><?php echo esc_html($mr['nim']); ?></code>
+                                <div style="font-weight:700;font-size:14.5px;color:#0f172a;margin-top:2px;"><?php echo esc_html($mr['nama']); ?></div>
+                                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+                                    <?php echo esc_html(strtoupper((string) $mr['jenjang'])); ?>
+                                    <?php echo !empty($mr['angkatan']) ? ' • Angkatan ' . (int) $mr['angkatan'] : ''; ?>
+                                    <?php echo !empty($mr['jenis_kelamin']) ? ' • ' . esc_html($mr['jenis_kelamin']) : ''; ?>
+                                </div>
+                            </div>
+                            <div>
+                                <?php if ($mr['status'] === 'aktif') : ?>
+                                    <span class="ppb-sc-badge-success">Aktif</span>
+                                <?php else : ?>
+                                    <span class="ppb-sc-badge"><?php echo esc_html(ucfirst((string) $mr['status'])); ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="ppb-mhs-mcard-grid">
+                            <div class="ppb-mhs-mcard-item">
+                                <span class="ppb-mhs-mcard-lbl">Tempat / Tgl Lahir</span>
+                                <span class="ppb-mhs-mcard-val"><?php echo esc_html(trim(($mr['tempat_lahir'] ?? '') . (!empty($mr['tgl_lahir']) ? ', ' . $mr['tgl_lahir'] : '')) ?: '-'); ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item">
+                                <span class="ppb-mhs-mcard-lbl">Agama</span>
+                                <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['agama']) ? esc_html($mr['agama']) : '-'; ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item">
+                                <span class="ppb-mhs-mcard-lbl">No HP</span>
+                                <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['no_hp']) ? esc_html($mr['no_hp']) : '-'; ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item">
+                                <span class="ppb-mhs-mcard-lbl">Jalur Masuk</span>
+                                <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['jalur_penerimaan']) ? esc_html($mr['jalur_penerimaan']) : '-'; ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item is-full">
+                                <span class="ppb-mhs-mcard-lbl">Email</span>
+                                <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['email']) ? esc_html($mr['email']) : '-'; ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item is-full">
+                                <span class="ppb-mhs-mcard-lbl">Alamat</span>
+                                <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['alamat']) ? esc_html($mr['alamat']) : '-'; ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item is-full">
+                                <span class="ppb-mhs-mcard-lbl">Asal Sekolah</span>
+                                <span class="ppb-mhs-mcard-val">
+                                    <?php
+                                    $sek_parts = array_filter([
+                                        $mr['nama_sekolah'] ?? '',
+                                        $mr['jurusan_sekolah'] ?? '',
+                                        !empty($mr['tahun_lulus_sekolah']) ? 'Lulus ' . (int) $mr['tahun_lulus_sekolah'] : '',
+                                    ]);
+                                    echo !empty($sek_parts) ? esc_html(implode(' • ', $sek_parts)) : '-';
+                                    ?>
+                                </span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item">
+                                <span class="ppb-mhs-mcard-lbl">Sem. Awal</span>
+                                <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['semester_awal']) ? esc_html($mr['semester_awal']) : '-'; ?></span>
+                            </div>
+                            <div class="ppb-mhs-mcard-item">
+                                <span class="ppb-mhs-mcard-lbl">Batas Studi</span>
+                                <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['batas_studi']) ? esc_html($mr['batas_studi']) : '-'; ?></span>
+                            </div>
+                            <?php if (!empty($mr['tgl_lulus']) || !empty($mr['nomor_sk_kelulusan']) || !empty($mr['nomor_seri_ijazah'])) : ?>
+                                <div class="ppb-mhs-mcard-item is-full" style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+                                    <span class="ppb-mhs-mcard-lbl">Data Kelulusan</span>
+                                    <span class="ppb-mhs-mcard-val" style="font-size:11.5px;">
+                                        Tgl Lulus: <strong><?php echo esc_html($mr['tgl_lulus'] ?: '-'); ?></strong><br>
+                                        No. SK: <?php echo esc_html($mr['nomor_sk_kelulusan'] ?: '-'); ?><br>
+                                        No. Seri Ijazah: <?php echo esc_html($mr['nomor_seri_ijazah'] ?: '-'); ?>
+                                    </span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="ppb-mhs-mcard-foot">
+                            <form method="post" style="display:inline;">
+                                <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                                <input type="hidden" name="m_id" value="<?php echo (int) $mr['id']; ?>">
+                                <button type="submit" name="ppb_mhs_action" value="delete_mhs_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Hapus mahasiswa <?php echo esc_js($mr['nim']); ?>?');">🗑️ Hapus</button>
+                            </form>
+                        </div>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+
+            <!-- Pagination Bar -->
+            <?php
+            $m_show_from = $m_total_filtered > 0 ? ($m_offset + 1) : 0;
+            $m_show_to   = min($m_offset + count($m_rows), $m_total_filtered);
+            ?>
+            <div class="ppb-mhs-pagination">
+                <div class="ppb-mhs-page-info">
+                    Menampilkan <strong><?php echo (int) $m_show_from; ?>–<?php echo (int) $m_show_to; ?></strong> dari <strong><?php echo number_format_i18n($m_total_filtered); ?></strong> mahasiswa
+                    (Halaman <?php echo (int) $m_page; ?> / <?php echo (int) $m_total_pages; ?>)
+                </div>
+                <?php if ($m_total_pages > 1) : ?>
+                    <div class="ppb-mhs-page-links">
+                        <a href="<?php echo esc_url(add_query_arg('m_page', max(1, $m_page - 1), $m_base_page_url)); ?>" class="ppb-mhs-page-btn <?php echo $m_page <= 1 ? 'is-disabled' : ''; ?>">&lsaquo; Prev</a>
+                        <?php
+                        $start_p = max(1, $m_page - 2);
+                        $end_p   = min($m_total_pages, $m_page + 2);
+                        if ($start_p > 1) {
+                            echo '<a href="' . esc_url(add_query_arg('m_page', 1, $m_base_page_url)) . '" class="ppb-mhs-page-btn">1</a>';
+                            if ($start_p > 2) echo '<span style="padding:0 4px;color:#64748b;">&hellip;</span>';
+                        }
+                        for ($p_i = $start_p; $p_i <= $end_p; $p_i++) {
+                            $cls = $p_i === $m_page ? 'is-active' : '';
+                            echo '<a href="' . esc_url(add_query_arg('m_page', $p_i, $m_base_page_url)) . '" class="ppb-mhs-page-btn ' . esc_attr($cls) . '">' . (int) $p_i . '</a>';
+                        }
+                        if ($end_p < $m_total_pages) {
+                            if ($end_p < $m_total_pages - 1) echo '<span style="padding:0 4px;color:#64748b;">&hellip;</span>';
+                            echo '<a href="' . esc_url(add_query_arg('m_page', $m_total_pages, $m_base_page_url)) . '" class="ppb-mhs-page-btn">' . (int) $m_total_pages . '</a>';
+                        }
+                        ?>
+                        <a href="<?php echo esc_url(add_query_arg('m_page', min($m_total_pages, $m_page + 1), $m_base_page_url)); ?>" class="ppb-mhs-page-btn <?php echo $m_page >= $m_total_pages ? 'is-disabled' : ''; ?>">Next &rsaquo;</a>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
