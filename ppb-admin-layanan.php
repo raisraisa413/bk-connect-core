@@ -1703,7 +1703,7 @@ function ppb_render_layanan_settings_page() {
         $active_tab = 'lab_bidang';
     }
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1200px;">
+    <div class="wrap ppb-sc-wrap">
         <style>
             .ppb-layanan-umum-grid { display:grid; grid-template-columns:2fr 1fr; gap:18px; align-items:start; }
             @media (max-width: 960px) { .ppb-layanan-umum-grid { grid-template-columns:1fr; } }
@@ -3749,7 +3749,7 @@ function ppb_render_elibrary_admin_page() {
         }
     }
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1240px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div style="max-width:740px;">
                 <span class="ppb-sc-page-kicker">Repositori Digital Prodi BK</span>

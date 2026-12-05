@@ -515,7 +515,7 @@ function ppb_render_survei_admin_page() {
     );
     $default_sc_tab = isset($_POST['ppb_save_survei_settings']) ? 'pengaturan' : 'responden';
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1240px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">SPMI &amp; Evaluasi GPM FIP UNM</span>
@@ -697,7 +697,7 @@ function ppb_render_survei_admin_page() {
 
             <!-- TAB 2: PENGATURAN PERIODE SURVEI -->
             <div class="ppb-sc-tab-panel <?php echo $default_sc_tab === 'pengaturan' ? 'is-active' : ''; ?>" data-sc-tab-panel="pengaturan">
-                <form method="post" class="ppb-sc-card" style="max-width:860px;">
+                <form method="post" class="ppb-sc-card">
                     <?php wp_nonce_field('ppb_survei_admin_action', 'ppb_survei_nonce'); ?>
                     <div class="ppb-sc-card-header">
                         <div>

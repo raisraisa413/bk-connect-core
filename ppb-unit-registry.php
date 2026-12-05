@@ -423,7 +423,7 @@ function ppb_render_unit_registry_admin_page() {
     $prodi = $units['prodi'];
     $core  = array('s1', 's2', 's3');
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1180px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">Fondasi Arsitektur Jurusan PPB &middot; <?php echo count($prodi); ?> Program Studi</span>

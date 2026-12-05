@@ -810,6 +810,7 @@ add_action('admin_head', function() {
             --shadcn-radius: 0.5rem;
             --shadcn-radius-sm: 0.375rem;
             --shadcn-radius-md: 0.5rem;
+            --shadcn-container-max: 1280px;
             --shadcn-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
         }
 
@@ -819,6 +820,41 @@ add_action('admin_head', function() {
             background-color: var(--shadcn-surface);
             font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             -webkit-font-smoothing: antialiased;
+        }
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content {
+            padding-right: 20px;
+            box-sizing: border-box;
+        }
+        @media screen and (max-width: 782px) {
+            body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content {
+                padding-right: 10px;
+            }
+        }
+        body.ppb-shadcn-admin:not(.block-editor-page) #screen-meta-links {
+            margin-right: 0;
+        }
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .wrap {
+            width: 100%;
+            max-width: var(--shadcn-container-max);
+            margin: 14px auto 28px;
+            box-sizing: border-box;
+        }
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .notice,
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .updated,
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .error,
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .ppb-cpt-excel-banner {
+            width: 100%;
+            max-width: var(--shadcn-container-max);
+            margin-left: auto;
+            margin-right: auto;
+            box-sizing: border-box;
+        }
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content .wrap > .notice,
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content .wrap > .updated,
+        body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content .wrap > .error {
+            margin-left: 0;
+            margin-right: 0;
+            box-sizing: border-box;
         }
         body.ppb-shadcn-admin #wpbody-content .wrap {
             color: var(--shadcn-fg);
@@ -1027,9 +1063,12 @@ add_action('admin_head', function() {
         }
 
         /* Scoped shadcn/ui Admin Primitives */
+        .wrap.ppb-sc-wrap,
         .ppb-sc-wrap {
-            max-width: 1160px;
-            margin-top: 20px;
+            width: 100%;
+            max-width: var(--shadcn-container-max, 1280px);
+            margin: 16px auto 28px;
+            box-sizing: border-box;
             color: var(--shadcn-fg);
             font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             -webkit-font-smoothing: antialiased;
@@ -2006,8 +2045,11 @@ add_action('admin_head', function() {
             background: var(--shadcn-card, #ffffff);
             border: 1px solid var(--shadcn-border, #e4e4e7);
             border-radius: var(--shadcn-radius, 0.5rem);
-            margin: 16px 20px 10px 2px;
+            width: 100%;
+            max-width: var(--shadcn-container-max, 1280px);
+            margin: 16px auto 14px;
             padding: 12px 16px;
+            box-sizing: border-box;
             box-shadow: var(--shadcn-shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05));
             font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
@@ -2593,7 +2635,7 @@ function ppb_render_portal_hub_dashboard() {
     $count_survei     = is_array($survei_subs) ? count($survei_subs) : 0;
     $survei_summary   = function_exists('ppb_calculate_survei_summary') ? ppb_calculate_survei_summary($survei_subs) : array('ikm_pct' => 0);
     ?>
-    <div class="wrap ppb-sc-wrap ppb-hub-wrap" style="max-width:1200px;margin:16px auto;">
+    <div class="wrap ppb-sc-wrap ppb-hub-wrap">
         <style>
             .ppb-hub-wrap { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--shadcn-fg, #09090b); }
             .ppb-header-card {

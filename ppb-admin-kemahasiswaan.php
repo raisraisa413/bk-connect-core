@@ -1273,7 +1273,7 @@ function ppb_render_kemahasiswaan_settings_page() {
     }
     $active_stat_sub = ($force_stat_sub !== '') ? $force_stat_sub : 'demografi';
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1160px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">Kemahasiswaan, Alumni &amp; Kriteria 3 LAMDIK</span>

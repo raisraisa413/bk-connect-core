@@ -572,7 +572,7 @@ function ppb_render_mata_kuliah_admin_page() {
         $filtered[] = $c;
     }
     ?>
-    <div class="wrap ppb-sc-wrap ppb-mk-wrap" style="max-width:1280px;">
+    <div class="wrap ppb-sc-wrap ppb-mk-wrap">
         <style>
             .ppb-mk-dosen-chip { display:inline-flex; align-items:center; gap:4px; background:var(--shadcn-secondary); color:var(--shadcn-secondary-foreground); border:1px solid var(--shadcn-border); padding:2px 8px; border-radius:var(--shadcn-radius-sm); font-size:11px; font-weight:600; margin:2px 4px 2px 0; text-decoration:none; transition:border-color .15s ease; }
             .ppb-mk-dosen-chip:hover { border-color:var(--shadcn-primary); color:var(--shadcn-primary); }

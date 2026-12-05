@@ -1948,7 +1948,7 @@ function ppb_render_nomor_surat_admin_page() {
     $stats_approved = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE status = 'approved' AND tahun = %d", $cur_year));
     $last_seq       = ppb_surat_get_current_last_seq($cur_year);
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1280px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">Administrasi Persuratan Prodi BK</span>
@@ -2388,7 +2388,7 @@ function ppb_render_nomor_surat_admin_page() {
         <?php else :
             $cur_offset = isset($settings['offsets'][(string) $cur_year]) ? (int) $settings['offsets'][(string) $cur_year] : 0;
         ?>
-            <form method="post" class="ppb-sc-card" style="max-width:860px;">
+            <form method="post" class="ppb-sc-card">
                 <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
                 <input type="hidden" name="ppb_surat_action" value="save_settings">
                 <div class="ppb-sc-card-header">
@@ -2612,7 +2612,7 @@ function ppb_render_master_mahasiswa_admin_page() {
     $m_rows      = $wpdb->get_results("SELECT * FROM {$mhs_table} WHERE {$m_sql_where} ORDER BY angkatan DESC, nim ASC LIMIT 300", ARRAY_A);
     $m_exp_url   = wp_nonce_url(admin_url('admin.php?page=ppb-master-mahasiswa'), 'ppb_mhs_export_nonce');
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1240px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">Direktori Persuratan Mahasiswa</span>

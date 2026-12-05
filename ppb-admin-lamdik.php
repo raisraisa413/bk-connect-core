@@ -789,7 +789,7 @@ function ppb_render_lamdik_admin_page() {
     };
     $force_lam_sub = isset($_POST['ppb_save_lamdik_submit']) ? '' : '';
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1220px;">
+    <div class="wrap ppb-sc-wrap">
         <style>
             .ppb-eviden-row { display: grid; grid-template-columns: 230px 1fr auto; gap: 10px; align-items: center; background: var(--shadcn-surface, #fafafa); border: 1px solid var(--shadcn-border, #e4e4e7); border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px); padding: 8px 10px; margin-bottom: 8px; }
             @media (max-width: 860px) { .ppb-eviden-row { grid-template-columns: 1fr; } }

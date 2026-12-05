@@ -922,7 +922,7 @@ function ppb_akademik_render_settings_page() {
         'jurnal' => '📰 Jurnal & Pengabdian Prodi BK',
     ];
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1160px;">
+    <div class="wrap ppb-sc-wrap">
         <div class="ppb-sc-page-header">
             <div>
                 <span class="ppb-sc-page-kicker">Akademik, Riset &amp; Publikasi Prodi</span>

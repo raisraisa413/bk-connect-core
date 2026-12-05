@@ -336,7 +336,7 @@ function ppb_excel_render_cpt_list_banner() {
 
     $hub_url = admin_url('admin.php?page=ppb-excel-import&dataset=' . rawurlencode($ds_key));
     ?>
-    <div class="ppb-sc-card" style="padding:14px 18px;margin:12px 20px 12px 2px;border-left:3px solid var(--shadcn-primary,#0D3B22);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+    <div class="ppb-sc-card ppb-cpt-excel-banner" style="padding:14px 18px;width:100%;max-width:var(--shadcn-container-max,1280px);margin:12px auto;box-sizing:border-box;border-left:3px solid var(--shadcn-primary,#0D3B22);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
         <div>
             <strong style="color:var(--shadcn-fg,#09090b);font-size:13.5px;"><?php echo esc_html($schema['icon'] . ' Impor / Ekspor Massal — ' . $schema['label']); ?></strong>
             <div class="ppb-sc-hint" style="margin-top:2px;">Tambah atau perbarui puluhan data sekaligus memakai Excel (<code>.xlsx</code> / <code>.csv</code>) atau <code>.json</code> tanpa input satu per satu.</div>
@@ -408,7 +408,7 @@ function ppb_render_excel_import_admin_page() {
         );
     }
     ?>
-    <div class="wrap ppb-sc-wrap" style="max-width:1240px;">
+    <div class="wrap ppb-sc-wrap">
         <style>
             .ppb-xl-card.is-selected {
                 border-color: var(--shadcn-primary, #0D3B22) !important;
