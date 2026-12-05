@@ -786,10 +786,14 @@ add_action('admin_head', function() {
             --shadcn-bg: #ffffff;
             --shadcn-surface: #fafafa;
             --shadcn-fg: #09090b;
+            --shadcn-foreground: #09090b;
             --shadcn-card: #ffffff;
             --shadcn-card-fg: #09090b;
             --shadcn-muted: #f4f4f5;
             --shadcn-muted-fg: #71717a;
+            --shadcn-muted-foreground: #71717a;
+            --shadcn-secondary: #f4f4f5;
+            --shadcn-secondary-foreground: #18181b;
             --shadcn-border: #e4e4e7;
             --shadcn-input: #e4e4e7;
             --shadcn-primary: #0D3B22;
@@ -799,8 +803,13 @@ add_action('admin_head', function() {
             --shadcn-gold: #F5B82E;
             --shadcn-destructive: #dc2626;
             --shadcn-destructive-fg: #ffffff;
+            --shadcn-success: #15803d;
+            --shadcn-warning: #d97706;
+            --shadcn-info: #0284c7;
             --shadcn-ring: #0D3B22;
             --shadcn-radius: 0.5rem;
+            --shadcn-radius-sm: 0.375rem;
+            --shadcn-radius-md: 0.5rem;
             --shadcn-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
         }
 
@@ -1073,17 +1082,56 @@ add_action('admin_head', function() {
             flex-direction: column;
             gap: 6px;
         }
-        .ppb-sc-label {
+        .ppb-sc-label,
+        .ppb-sc-field-label {
             font-size: 12.5px;
             font-weight: 600;
             line-height: 1.3;
             color: var(--shadcn-fg);
         }
-        .ppb-sc-hint {
+        .ppb-sc-hint,
+        .ppb-sc-field-desc {
             font-size: 12px;
             line-height: 1.45;
             color: var(--shadcn-muted-fg);
             margin: 0;
+        }
+        .ppb-sc-muted {
+            color: var(--shadcn-muted-fg);
+        }
+        .ppb-sc-divider {
+            height: 1px;
+            background: var(--shadcn-border);
+            margin: 4px 0;
+            border: 0;
+        }
+        .ppb-sc-subcard {
+            background: var(--shadcn-surface);
+            border: 1px solid var(--shadcn-border);
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            padding: 14px 16px;
+        }
+        .ppb-sc-chip-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .ppb-sc-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 12px;
+            border: 1px solid var(--shadcn-border);
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            background: var(--shadcn-surface);
+            color: var(--shadcn-fg);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ppb-sc-chip input:checked + span {
+            color: var(--shadcn-primary);
+            font-weight: 700;
         }
         .ppb-sc-input,
         .ppb-sc-select,
@@ -1179,16 +1227,36 @@ add_action('admin_head', function() {
             background: var(--shadcn-accent);
             color: var(--shadcn-fg) !important;
         }
-        .ppb-sc-btn-destructive {
+        .ppb-sc-btn-secondary {
+            background: var(--shadcn-secondary);
+            color: var(--shadcn-secondary-foreground) !important;
+            border-color: var(--shadcn-border);
+        }
+        .ppb-sc-btn-secondary:hover {
+            background: var(--shadcn-muted);
+            color: var(--shadcn-fg) !important;
+        }
+        .ppb-sc-btn-destructive,
+        .ppb-sc-btn-danger {
             background: #fef2f2;
             color: var(--shadcn-destructive) !important;
             border-color: #fecaca;
         }
-        .ppb-sc-btn-destructive:hover {
+        .ppb-sc-btn-destructive:hover,
+        .ppb-sc-btn-danger:hover {
             background: var(--shadcn-destructive);
             color: var(--shadcn-destructive-fg) !important;
         }
-        .ppb-sc-badge {
+        .ppb-sc-badge,
+        .ppb-sc-badge-default,
+        .ppb-sc-badge-secondary,
+        .ppb-sc-badge-outline,
+        .ppb-sc-badge-success,
+        .ppb-sc-badge-warning,
+        .ppb-sc-badge-destructive,
+        .ppb-sc-badge-danger,
+        .ppb-sc-badge-info,
+        .ppb-sc-badge-purple {
             display: inline-flex;
             align-items: center;
             gap: 4px;
@@ -1225,7 +1293,8 @@ add_action('admin_head', function() {
             color: #92400e;
             border-color: #fde68a;
         }
-        .ppb-sc-badge-destructive {
+        .ppb-sc-badge-destructive,
+        .ppb-sc-badge-danger {
             background: #fee2e2;
             color: #991b1b;
             border-color: #fecaca;
@@ -1595,6 +1664,10 @@ add_action('admin_head', function() {
         details.ppb-sc-sub-accordion[open] > summary::after {
             transform: rotate(90deg);
         }
+        .ppb-sc-sub-accordion-body {
+            padding: 14px 16px;
+            background: var(--shadcn-bg);
+        }
         /* Dialogs / Modals */
         .ppb-sc-dialog-backdrop {
             display: none;
@@ -1630,6 +1703,19 @@ add_action('admin_head', function() {
             position: sticky;
             top: 0;
             z-index: 10;
+        }
+        .ppb-sc-dialog-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.3;
+            color: var(--shadcn-fg);
+        }
+        .ppb-sc-dialog-desc {
+            margin: 4px 0 0;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: var(--shadcn-muted-fg);
         }
         .ppb-sc-dialog-body {
             padding: 20px 22px;
@@ -1723,6 +1809,12 @@ add_action('admin_head', function() {
             border: 1px solid var(--shadcn-border);
             border-radius: calc(var(--shadcn-radius) - 2px);
             cursor: pointer;
+        }
+        .ppb-sc-switch-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--shadcn-fg);
+            line-height: 1.4;
         }
         /* Sortable helpers */
         .ppb-sc-sortable-placeholder {
