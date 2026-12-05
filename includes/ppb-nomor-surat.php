@@ -551,7 +551,8 @@ function ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now) {
         return $r[$col_map[$field]] ?? null;
     };
 
-    $cnt_ok = 0;
+    $cnt_inserted = 0;
+    $cnt_updated  = 0;
     $row_list = array_values($parsed_rows);
     for ($i = $start_idx; $i < count($row_list); $i++) {
         $r = $row_list[$i];
@@ -594,7 +595,7 @@ function ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now) {
         $tls_raw = $clean_str($get_val($r, 'tahun_lulus_sekolah'));
         $tls_val = ($tls_raw !== null && (int) $tls_raw > 0) ? (int) $tls_raw : null;
 
-        $wpdb->replace($mhs_table, [
+        $payload = [
             'nim'                 => $nim_val,
             'nama'                => $nm_val,
             'jenjang'             => $j_val,
@@ -617,10 +618,29 @@ function ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now) {
             'nomor_sk_kelulusan'  => $clean_str($get_val($r, 'nomor_sk_kelulusan')),
             'nomor_seri_ijazah'   => $clean_str($get_val($r, 'nomor_seri_ijazah')),
             'updated_at'          => $now,
-        ]);
-        $cnt_ok++;
+        ];
+
+        $existing_id = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$mhs_table} WHERE nim = %s LIMIT 1", $nim_val));
+        if ($existing_id > 0) {
+            $update_data = ['updated_at' => $now];
+            foreach ($payload as $k => $v) {
+                if ($k === 'nim' || $k === 'updated_at') continue;
+                if ($v !== null) {
+                    $update_data[$k] = $v;
+                }
+            }
+            $wpdb->update($mhs_table, $update_data, ['id' => $existing_id]);
+            $cnt_updated++;
+        } else {
+            $wpdb->insert($mhs_table, $payload);
+            $cnt_inserted++;
+        }
     }
-    return $cnt_ok;
+    return [
+        'total'    => $cnt_inserted + $cnt_updated,
+        'inserted' => $cnt_inserted,
+        'updated'  => $cnt_updated,
+    ];
 }
 }
 
@@ -2083,12 +2103,15 @@ function ppb_render_nomor_surat_admin_page() {
                     }
                 }
 
-                $cnt_ok = ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now);
+                $imp_res = ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now);
+                $cnt_ok  = is_array($imp_res) ? (int) ($imp_res['total'] ?? 0) : (int) $imp_res;
 
                 if ($cnt_ok > 0) {
-                    $notice = sprintf('Impor selesai: %d data mahasiswa berhasil ditambahkan/diperbarui.', $cnt_ok);
+                    $cnt_ins = is_array($imp_res) ? (int) ($imp_res['inserted'] ?? 0) : $cnt_ok;
+                    $cnt_upd = is_array($imp_res) ? (int) ($imp_res['updated'] ?? 0) : 0;
+                    $notice = sprintf('Impor selesai: %d mahasiswa baru ditambahkan, %d data mahasiswa (NIM sama) diperbarui.', $cnt_ins, $cnt_upd);
                 } else {
-                    $notice = 'Tidak ada baris mahasiswa yang valid ditemukan di file. Pastikan kolom berurutan: NIM, Nama Lengkap, Jenjang, Angkatan, Status.';
+                    $notice = 'Tidak ada baris mahasiswa yang valid ditemukan di file. Pastikan minimal terdapat kolom NIM dan Nama Lengkap.';
                     $notice_type = 'error';
                 }
             }
@@ -2724,12 +2747,15 @@ function ppb_render_master_mahasiswa_admin_page() {
                     }
                 }
 
-                $cnt_ok = ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now);
+                $imp_res = ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now);
+                $cnt_ok  = is_array($imp_res) ? (int) ($imp_res['total'] ?? 0) : (int) $imp_res;
 
                 if ($cnt_ok > 0) {
-                    $notice = sprintf('Impor selesai: %d data mahasiswa berhasil ditambahkan/diperbarui.', $cnt_ok);
+                    $cnt_ins = is_array($imp_res) ? (int) ($imp_res['inserted'] ?? 0) : $cnt_ok;
+                    $cnt_upd = is_array($imp_res) ? (int) ($imp_res['updated'] ?? 0) : 0;
+                    $notice = sprintf('Impor selesai: %d mahasiswa baru ditambahkan, %d data mahasiswa (NIM sama) diperbarui.', $cnt_ins, $cnt_upd);
                 } else {
-                    $notice = 'Tidak ada baris mahasiswa yang valid ditemukan di file. Pastikan kolom berurutan: NIM, Nama Lengkap, Jenjang, Angkatan, Status.';
+                    $notice = 'Tidak ada baris mahasiswa yang valid ditemukan di file. Pastikan minimal terdapat kolom NIM dan Nama Lengkap.';
                     $notice_type = 'error';
                 }
             }
@@ -2872,77 +2898,101 @@ function ppb_render_master_mahasiswa_admin_page() {
             </div>
         </div>
 
-        <div class="ppb-sc-grid-2" style="margin-bottom:18px;align-items:stretch;">
-            <!-- Import Excel -->
-            <div class="ppb-sc-card">
-                <div class="ppb-sc-card-header">
-                    <div>
-                        <h3 class="ppb-sc-card-title">📥 Import Massal Data Mahasiswa (.xlsx / .csv)</h3>
-                        <p class="ppb-sc-card-desc">Mendukung file Master 21 kolom (<code>NIM</code>, <code>Nama Lengkap</code>, <code>Jenjang</code>, <code>Angkatan</code>, <code>Status</code>, demografi, kontak, &amp; kelulusan) maupun template ringkas 5 kolom (dicocokkan otomatis lewat nama header).</p>
-                    </div>
-                </div>
-                <div class="ppb-sc-card-body ppb-sc-stack">
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'template', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">⬇️ Unduh Template .xlsx</a>
-                        <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'xlsx', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">📤 Export Semua (.xlsx)</a>
-                    </div>
-                    <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                        <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                        <input type="hidden" name="ppb_mhs_action" value="import_mhs_excel">
-                        <input type="file" name="mhs_excel_file" accept=".xlsx,.csv" required class="ppb-sc-input" style="flex:1;min-width:180px;">
-                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">⬆️ Upload &amp; Import</button>
-                    </form>
-                </div>
-            </div>
+        <!-- Action Buttons: Import, Tambah, Export -->
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center;">
+            <button type="button" id="ppb-mhs-btn-import" class="ppb-sc-btn ppb-sc-btn-primary" onclick="ppbMhsTogglePanel('import')">📥 Import Massal (.xlsx / .csv)</button>
+            <button type="button" id="ppb-mhs-btn-single" class="ppb-sc-btn ppb-sc-btn-outline" onclick="ppbMhsTogglePanel('single')">➕ Tambah / Edit 1 Mahasiswa</button>
+            <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'xlsx', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline">📤 Export Semua (.xlsx)</a>
+        </div>
 
-            <!-- Tambah / Edit Satuan -->
-            <div class="ppb-sc-card">
-                <div class="ppb-sc-card-header">
-                    <div>
-                        <h3 class="ppb-sc-card-title">➕ Tambah / Perbarui 1 Mahasiswa</h3>
-                        <p class="ppb-sc-card-desc">Jika NIM sudah ada, data nama/jenjang/status akan diperbarui.</p>
-                    </div>
+        <!-- Panel Import (tersembunyi secara default) -->
+        <div id="ppb-mhs-panel-import" class="ppb-sc-card" style="display:none;margin-bottom:18px;">
+            <div class="ppb-sc-card-header">
+                <div>
+                    <h3 class="ppb-sc-card-title">📥 Import Massal Data Mahasiswa (.xlsx / .csv)</h3>
+                    <p class="ppb-sc-card-desc">Mendukung file Master 21 kolom (<code>NIM</code>, <code>Nama Lengkap</code>, <code>Jenjang</code>, <code>Angkatan</code>, <code>Status</code>, demografi, kontak, &amp; kelulusan) maupun template ringkas 5 kolom. Jika ditemukan <strong>NIM yang sama</strong>, data lama otomatis diperbarui tanpa membuat duplikat.</p>
                 </div>
-                <div class="ppb-sc-card-body">
-                    <form method="post" class="ppb-sc-grid-2">
-                        <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                        <input type="hidden" name="ppb_mhs_action" value="save_mhs_single">
-                        <div class="ppb-sc-field">
-                            <label class="ppb-sc-field-label">NIM *</label>
-                            <input type="text" name="m_nim" required placeholder="NIM *" class="ppb-sc-input ppb-sc-mono">
-                        </div>
-                        <div class="ppb-sc-field">
-                            <label class="ppb-sc-field-label">Nama Lengkap *</label>
-                            <input type="text" name="m_nama" required placeholder="Nama Lengkap *" class="ppb-sc-input">
-                        </div>
-                        <div class="ppb-sc-field">
-                            <label class="ppb-sc-field-label">Jenjang</label>
-                            <select name="m_jenjang" class="ppb-sc-select">
-                                <option value="s1">S1</option>
-                                <option value="s2">S2</option>
-                                <option value="s3">S3</option>
-                            </select>
-                        </div>
-                        <div class="ppb-sc-field">
-                            <label class="ppb-sc-field-label">Angkatan</label>
-                            <input type="number" name="m_angkatan" placeholder="mis. 2023" class="ppb-sc-input">
-                        </div>
-                        <div class="ppb-sc-field">
-                            <label class="ppb-sc-field-label">Status</label>
-                            <select name="m_status" class="ppb-sc-select">
-                                <option value="aktif">Aktif</option>
-                                <option value="cuti">Cuti</option>
-                                <option value="lulus">Lulus</option>
-                                <option value="nonaktif">Nonaktif</option>
-                            </select>
-                        </div>
-                        <div class="ppb-sc-field" style="justify-content:flex-end;">
-                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary" style="width:100%;">💾 Simpan</button>
-                        </div>
-                    </form>
+                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" onclick="ppbMhsTogglePanel('import')">✕ Tutup</button>
+            </div>
+            <div class="ppb-sc-card-body ppb-sc-stack">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'template', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">⬇️ Unduh Template .xlsx</a>
+                    <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'xlsx', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">📤 Export Semua (.xlsx)</a>
                 </div>
+                <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                    <input type="hidden" name="ppb_mhs_action" value="import_mhs_excel">
+                    <input type="file" name="mhs_excel_file" accept=".xlsx,.csv" required class="ppb-sc-input" style="flex:1;min-width:220px;">
+                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">⬆️ Upload &amp; Import</button>
+                </form>
             </div>
         </div>
+
+        <!-- Panel Tambah / Edit Satuan (tersembunyi secara default) -->
+        <div id="ppb-mhs-panel-single" class="ppb-sc-card" style="display:none;margin-bottom:18px;">
+            <div class="ppb-sc-card-header">
+                <div>
+                    <h3 class="ppb-sc-card-title">➕ Tambah / Perbarui 1 Mahasiswa</h3>
+                    <p class="ppb-sc-card-desc">Jika NIM sudah ada, data nama/jenjang/angkatan/status akan diperbarui.</p>
+                </div>
+                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" onclick="ppbMhsTogglePanel('single')">✕ Tutup</button>
+            </div>
+            <div class="ppb-sc-card-body">
+                <form method="post" class="ppb-sc-grid-2">
+                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                    <input type="hidden" name="ppb_mhs_action" value="save_mhs_single">
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">NIM *</label>
+                        <input type="text" name="m_nim" required placeholder="NIM *" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Nama Lengkap *</label>
+                        <input type="text" name="m_nama" required placeholder="Nama Lengkap *" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Jenjang</label>
+                        <select name="m_jenjang" class="ppb-sc-select">
+                            <option value="s1">S1</option>
+                            <option value="s2">S2</option>
+                            <option value="s3">S3</option>
+                        </select>
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Angkatan</label>
+                        <input type="number" name="m_angkatan" placeholder="mis. 2023" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Status</label>
+                        <select name="m_status" class="ppb-sc-select">
+                            <option value="aktif">Aktif</option>
+                            <option value="cuti">Cuti</option>
+                            <option value="lulus">Lulus</option>
+                            <option value="nonaktif">Nonaktif</option>
+                        </select>
+                    </div>
+                    <div class="ppb-sc-field" style="justify-content:flex-end;">
+                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary" style="width:100%;">💾 Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+        function ppbMhsTogglePanel(which) {
+            var pImp = document.getElementById('ppb-mhs-panel-import');
+            var pSng = document.getElementById('ppb-mhs-panel-single');
+            if (!pImp || !pSng) return;
+            if (which === 'import') {
+                var show = (pImp.style.display === 'none' || pImp.style.display === '');
+                pImp.style.display = show ? 'block' : 'none';
+                pSng.style.display = 'none';
+            } else if (which === 'single') {
+                var showS = (pSng.style.display === 'none' || pSng.style.display === '');
+                pSng.style.display = showS ? 'block' : 'none';
+                pImp.style.display = 'none';
+            }
+        }
+        </script>
 
         <!-- Filter Mahasiswa -->
         <form method="get" class="ppb-sc-toolbar">
