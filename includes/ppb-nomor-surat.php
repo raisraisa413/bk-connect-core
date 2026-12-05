@@ -242,11 +242,16 @@ function ppb_surat_get_current_last_seq($year) {
     $settings = ppb_surat_get_settings();
     $year     = (int) $year;
 
-    $max_db      = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(nomor_urut), 0) FROM {$table} WHERE tahun = %d AND nomor_urut IS NOT NULL", $year));
-    $opt_counter = (int) get_option('ppb_surat_counter_' . $year, 0);
-    $offset      = isset($settings['offsets'][(string) $year]) ? (int) $settings['offsets'][(string) $year] : 0;
+    $max_db = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(nomor_urut), 0) FROM {$table} WHERE tahun = %d AND nomor_urut IS NOT NULL", $year));
+    $offset = isset($settings['offsets'][(string) $year]) ? max(0, (int) $settings['offsets'][(string) $year]) : 0;
 
-    return max($max_db, $opt_counter, $offset);
+    return max($max_db, $offset);
+}
+}
+
+if (!function_exists('ppb_surat_get_next_available_seq')) {
+function ppb_surat_get_next_available_seq($year) {
+    return ppb_surat_get_current_last_seq($year) + 1;
 }
 }
 
@@ -1913,13 +1918,26 @@ function ppb_render_nomor_surat_admin_page() {
         } elseif ($act === 'delete_row') {
             $row_id = isset($_POST['row_id']) ? (int) $_POST['row_id'] : 0;
             if ($row_id > 0) {
+                $row_year = (int) $wpdb->get_var($wpdb->prepare("SELECT tahun FROM {$table} WHERE id = %d", $row_id));
                 $wpdb->delete($table, ['id' => $row_id]);
+                if ($row_year > 0) {
+                    update_option('ppb_surat_counter_' . $row_year, ppb_surat_get_current_last_seq($row_year), false);
+                }
                 $notice = 'Data pengajuan nomor surat berhasil dihapus.';
             }
         } elseif ($act === 'delete_batch') {
             $tc = isset($_POST['tracking_code']) ? sanitize_text_field(wp_unslash($_POST['tracking_code'])) : '';
             if ($tc !== '') {
+                $batch_years = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT tahun FROM {$table} WHERE tracking_code = %s", $tc));
                 $deleted_cnt = (int) $wpdb->delete($table, ['tracking_code' => $tc]);
+                if (!empty($batch_years)) {
+                    foreach ($batch_years as $by) {
+                        $by = (int) $by;
+                        if ($by > 0) {
+                            update_option('ppb_surat_counter_' . $by, ppb_surat_get_current_last_seq($by), false);
+                        }
+                    }
+                }
                 $notice = sprintf('Berhasil menghapus seluruh batch %s (%d baris).', $tc, $deleted_cnt);
             }
         } elseif ($act === 'reserve_numbers') {
@@ -2162,7 +2180,10 @@ function ppb_render_nomor_surat_admin_page() {
         <?php endif; ?>
 
         <!-- Ringkasan Statistik -->
-        <?php $next_preview = ppb_surat_format_number($last_seq + 1, 'XX', $cur_year, $settings); ?>
+        <?php
+        $next_seq     = ppb_surat_get_next_available_seq($cur_year);
+        $next_preview = ppb_surat_format_number($next_seq, 'XX', $cur_year, $settings);
+        ?>
         <div class="ppb-sc-kpi-grid">
             <div class="ppb-sc-kpi-card">
                 <div class="ppb-sc-kpi-label">Antrean Menunggu Approval</div>
@@ -2349,15 +2370,25 @@ function ppb_render_nomor_surat_admin_page() {
                         <?php if (empty($rows)) : ?>
                             <tr><td colspan="6"><div class="ppb-sc-empty-state">Belum ada data pengajuan nomor surat.</div></td></tr>
                         <?php else :
+                            $max_seq_rows = $wpdb->get_results("SELECT tahun, MAX(nomor_urut) AS max_urut FROM {$table} WHERE nomor_urut IS NOT NULL GROUP BY tahun", ARRAY_A);
+                            $max_seq_by_year = [];
+                            if (!empty($max_seq_rows)) {
+                                foreach ($max_seq_rows as $msr) {
+                                    $max_seq_by_year[(int) $msr['tahun']] = (int) $msr['max_urut'];
+                                }
+                            }
                             $rendered_pending_batches = [];
                             foreach ($rows as $r) :
                                 $tc = $r['tracking_code'];
-                                $is_pending  = ($r['status'] === 'pending');
-                                $is_frozen   = ($r['status'] === 'frozen');
-                                $is_reserved = ($r['status'] === 'reserved');
-                                $b_total     = (int) $r['batch_total'];
-                                $wa_raw      = trim((string) ($r['pemohon_wa'] ?? ''));
-                                $wa_digits   = preg_replace('/[^0-9]/', '', $wa_raw);
+                                $is_pending    = ($r['status'] === 'pending');
+                                $is_frozen     = ($r['status'] === 'frozen');
+                                $is_reserved   = ($r['status'] === 'reserved');
+                                $b_total       = (int) $r['batch_total'];
+                                $row_seq       = !empty($r['nomor_urut']) ? (int) $r['nomor_urut'] : 0;
+                                $row_year_max  = $max_seq_by_year[(int) $r['tahun']] ?? 0;
+                                $is_middle_seq = ($row_seq > 0 && $row_seq < $row_year_max);
+                                $wa_raw        = trim((string) ($r['pemohon_wa'] ?? ''));
+                                $wa_digits     = preg_replace('/[^0-9]/', '', $wa_raw);
                                 if (strpos($wa_digits, '0') === 0) {
                                     $wa_digits = '62' . substr($wa_digits, 1);
                                 }
@@ -2468,7 +2499,7 @@ function ppb_render_nomor_surat_admin_page() {
                                         </form>
                                     </details>
 
-                                    <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;" class="ppb-sc-row-action-form">
                                         <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
                                         <input type="hidden" name="row_id" value="<?php echo (int) $r['id']; ?>">
                                         <input type="hidden" name="tracking_code" value="<?php echo esc_attr($tc); ?>">
@@ -2476,11 +2507,23 @@ function ppb_render_nomor_surat_admin_page() {
                                             <button type="submit" name="ppb_surat_action" value="unfreeze_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">✓ Aktifkan</button>
                                         <?php endif; ?>
                                         <?php if (!$is_frozen) : ?>
-                                            <button type="submit" name="ppb_surat_action" value="freeze_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">❄️ Freeze</button>
+                                            <button type="submit" name="ppb_surat_action" value="freeze_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline" title="Tandai nomor sebagai batal/nonaktif tanpa menghapus riwayat urutan">❄️ Freeze</button>
                                         <?php endif; ?>
-                                        <button type="submit" name="ppb_surat_action" value="delete_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Yakin hapus data nomor surat ini?');">🗑️ Hapus</button>
+                                        <button type="submit" name="ppb_surat_action" value="delete_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger"
+                                            <?php if ($is_middle_seq) : ?>
+                                                data-middle-seq="1" data-nomor="<?php echo esc_attr($r['nomor_surat']); ?>" data-frozen="<?php echo $is_frozen ? '1' : '0'; ?>" onclick="return ppbSuratOpenMiddleDeleteModal(this, 'delete_row');"
+                                            <?php else : ?>
+                                                onclick="return confirm('Yakin hapus data nomor surat ini?');"
+                                            <?php endif; ?>
+                                        >🗑️ Hapus</button>
                                         <?php if ($b_total > 1) : ?>
-                                            <button type="submit" name="ppb_surat_action" value="delete_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Yakin hapus SELURUH batch <?php echo esc_js($tc); ?> (<?php echo $b_total; ?> nomor)?');">🗑️ Batch (<?php echo $b_total; ?>)</button>
+                                            <button type="submit" name="ppb_surat_action" value="delete_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger"
+                                                <?php if ($is_middle_seq) : ?>
+                                                    data-middle-seq="1" data-nomor="<?php echo esc_attr($tc . ' (' . $b_total . ' nomor)'); ?>" data-frozen="<?php echo $is_frozen ? '1' : '0'; ?>" onclick="return ppbSuratOpenMiddleDeleteModal(this, 'delete_batch');"
+                                                <?php else : ?>
+                                                    onclick="return confirm('Yakin hapus SELURUH batch <?php echo esc_js($tc); ?> (<?php echo $b_total; ?> nomor)?');"
+                                                <?php endif; ?>
+                                            >🗑️ Batch (<?php echo $b_total; ?>)</button>
                                         <?php endif; ?>
                                     </form>
                                 </td>
@@ -2490,6 +2533,69 @@ function ppb_render_nomor_surat_admin_page() {
                     </table>
                 </div>
             </div>
+
+            <!-- Modal Peringatan Hapus Nomor Surat di Tengah Urutan -->
+            <div id="ppb-sc-middle-delete-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(2px);z-index:100000;align-items:center;justify-content:center;padding:16px;" role="dialog" aria-modal="true" aria-labelledby="ppb-sc-md-title">
+                <div style="background:#fff;border-radius:12px;max-width:480px;width:100%;padding:22px 24px;box-shadow:0 20px 50px rgba(15,23,42,0.25);border:1px solid #e2e8f0;">
+                    <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:12px;">
+                        <span style="font-size:24px;line-height:1;">⚠️</span>
+                        <div>
+                            <h3 id="ppb-sc-md-title" style="margin:0 0 6px;font-size:16px;font-weight:700;color:#0f172a;">Nomor Surat Berada di Tengah Urutan</h3>
+                            <p id="ppb-sc-md-msg" style="margin:0;font-size:13px;color:#475569;line-height:1.55;"></p>
+                        </div>
+                    </div>
+                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#334155;line-height:1.5;margin-bottom:16px;">
+                        <strong>💡 Disarankan:</strong> Gunakan <strong>❄️ Freeze</strong> untuk menandai surat ini sebagai batal/nonaktif tanpa menghapus riwayat nomor, sehingga urutan arsip tetap utuh dan tidak membingungkan saat audit.
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-outline" onclick="ppbSuratCloseMiddleDeleteModal();">Batal</button>
+                        <button type="button" id="ppb-sc-md-freeze-btn" class="ppb-sc-btn ppb-sc-btn-primary" onclick="ppbSuratConfirmMiddleAction('freeze_row');">❄️ Tandai Freeze (Disarankan)</button>
+                        <button type="button" id="ppb-sc-md-delete-btn" class="ppb-sc-btn ppb-sc-btn-danger" onclick="ppbSuratConfirmMiddleAction(null);">🗑️ Tetap Hapus Permanen</button>
+                    </div>
+                </div>
+            </div>
+            <script>
+            (function(){
+                var activeForm = null;
+                var activeDeleteAction = 'delete_row';
+                window.ppbSuratOpenMiddleDeleteModal = function(btn, actionName) {
+                    activeForm = btn.closest('form');
+                    activeDeleteAction = actionName || 'delete_row';
+                    var nomor = btn.getAttribute('data-nomor') || 'ini';
+                    var isFrozen = btn.getAttribute('data-frozen') === '1';
+                    var msgEl = document.getElementById('ppb-sc-md-msg');
+                    var freezeBtn = document.getElementById('ppb-sc-md-freeze-btn');
+                    msgEl.innerHTML = 'Nomor surat <strong class="ppb-sc-mono">' + nomor.replace(/</g, '&lt;') + '</strong> berada di <strong>tengah urutan</strong> (sudah ada nomor lebih tinggi di tahun yang sama). Jika dihapus, nomor ini akan hilang permanen dan nomor baru tetap melanjutkan urutan terakhir agar tanggal tetap kronologis.';
+                    if (freezeBtn) {
+                        freezeBtn.style.display = isFrozen ? 'none' : 'inline-flex';
+                    }
+                    var modal = document.getElementById('ppb-sc-middle-delete-modal');
+                    modal.style.display = 'flex';
+                    return false;
+                };
+                window.ppbSuratCloseMiddleDeleteModal = function() {
+                    var modal = document.getElementById('ppb-sc-middle-delete-modal');
+                    if (modal) modal.style.display = 'none';
+                    activeForm = null;
+                };
+                window.ppbSuratConfirmMiddleAction = function(overrideAction) {
+                    if (!activeForm) return;
+                    var act = overrideAction || activeDeleteAction;
+                    var hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'ppb_surat_action';
+                    hidden.value = act;
+                    activeForm.appendChild(hidden);
+                    activeForm.submit();
+                };
+                var modalEl = document.getElementById('ppb-sc-middle-delete-modal');
+                if (modalEl) {
+                    modalEl.addEventListener('click', function(e) {
+                        if (e.target === modalEl) window.ppbSuratCloseMiddleDeleteModal();
+                    });
+                }
+            })();
+            </script>
 
         <?php elseif ($tab === 'jenis') :
             $jenis_list = ppb_surat_get_jenis_list(false);
