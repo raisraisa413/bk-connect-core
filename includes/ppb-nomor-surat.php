@@ -833,9 +833,14 @@ function ppb_ajax_send_surat_otp() {
             $mail_err = $wp_err->get_error_message();
         }
     };
+    $from_name_cb = function () {
+        return 'Bimbingan dan Konseling UNM';
+    };
+    add_filter('wp_mail_from_name', $from_name_cb, 999);
     add_action('wp_mail_failed', $on_mail_failed);
     $sent = wp_mail($target_email, $subject, $body, ['Content-Type: text/plain; charset=UTF-8']);
     remove_action('wp_mail_failed', $on_mail_failed);
+    remove_filter('wp_mail_from_name', $from_name_cb, 999);
     if (!$sent) {
         delete_transient($key);
         $err_detail = $mail_err !== '' ? (' (' . $mail_err . ')') : '';
