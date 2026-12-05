@@ -827,10 +827,19 @@ function ppb_ajax_send_surat_otp() {
         . "Kode ini berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.\n"
         . "Jika Anda tidak merasa mengajukan nomor surat, abaikan email ini.\n";
 
+    $mail_err = '';
+    $on_mail_failed = function ($wp_err) use (&$mail_err) {
+        if (is_wp_error($wp_err)) {
+            $mail_err = $wp_err->get_error_message();
+        }
+    };
+    add_action('wp_mail_failed', $on_mail_failed);
     $sent = wp_mail($target_email, $subject, $body, ['Content-Type: text/plain; charset=UTF-8']);
+    remove_action('wp_mail_failed', $on_mail_failed);
     if (!$sent) {
         delete_transient($key);
-        wp_send_json_error(['message' => 'Gagal mengirim email OTP dari server. Pastikan konfigurasi SMTP WordPress aktif atau hubungi Admin/TU.']);
+        $err_detail = $mail_err !== '' ? (' (' . $mail_err . ')') : '';
+        wp_send_json_error(['message' => 'Gagal mengirim email OTP dari server. Pastikan plugin SMTP (mis. WP Mail SMTP) sudah aktif.' . $err_detail]);
     }
 
     set_transient($rl_key, $rl_cnt + 1, HOUR_IN_SECONDS);
@@ -838,7 +847,7 @@ function ppb_ajax_send_surat_otp() {
     wp_send_json_success([
         'masked_email' => $masked,
         'cooldown'     => 60,
-        'message'      => sprintf('Kode OTP 6 digit telah dikirim ke %s (berlaku 10 menit).', $masked),
+        'message'      => sprintf('Kode OTP 6 digit telah dikirim ke %s (berlaku 10 menit). Cek Inbox atau folder Spam.', $masked),
     ]);
 }
 }
@@ -1459,7 +1468,34 @@ function ppb_render_nomor_surat_widget($atts = []) {
             if (otpInput) otpInput.required = needOtp;
             resetOtpState();
         }
-        roleInputs.forEach(function(r){ r.addEventListener('change', syncRoleUI); });
+        function clearIdentityFields() {
+            var namaEl  = document.getElementById('ppb_ns_nama');
+            var emailEl = document.getElementById('ppb_ns_email');
+            if (idInput) idInput.value = '';
+            if (namaEl) {
+                namaEl.value = '';
+                delete namaEl.dataset.autofilled;
+            }
+            if (emailEl && emailEl.dataset.autofilled === '1') {
+                emailEl.value = '';
+                delete emailEl.dataset.autofilled;
+            }
+            if (otpTimer) {
+                clearInterval(otpTimer);
+                otpTimer = null;
+            }
+            if (sendOtpBtn) {
+                sendOtpBtn.disabled = false;
+                sendOtpBtn.textContent = '📩 Kirim Kode OTP';
+            }
+        }
+
+        roleInputs.forEach(function(r){
+            r.addEventListener('change', function(){
+                clearIdentityFields();
+                syncRoleUI();
+            });
+        });
         if (idInput) idInput.addEventListener('input', resetOtpState);
         syncRoleUI();
 
@@ -1535,25 +1571,38 @@ function ppb_render_nomor_surat_widget($atts = []) {
             fd.append('nonce', nonce);
             fd.append(isDosen ? 'nip' : 'nim', val);
             fetch(ajaxUrl, { method: 'POST', body: fd }).then(function(r){ return r.json(); }).then(function(res){
+                var namaEl  = document.getElementById('ppb_ns_nama');
+                var emailEl = document.getElementById('ppb_ns_email');
+                var unitEl  = document.getElementById('ppb_ns_unit');
                 if (res && res.success && res.data && res.data.found) {
-                    var namaEl  = document.getElementById('ppb_ns_nama');
-                    var emailEl = document.getElementById('ppb_ns_email');
-                    var unitEl  = document.getElementById('ppb_ns_unit');
                     if (isDosen) {
                         nipStatus.style.color = '#059669';
                         nipStatus.textContent = '✓ Terverifikasi: ' + res.data.name;
-                        if (namaEl && !namaEl.value.trim() && res.data.name) namaEl.value = res.data.name;
-                        if (emailEl && !emailEl.value.trim() && res.data.email) emailEl.value = res.data.email;
+                        if (namaEl && res.data.name) {
+                            namaEl.value = res.data.name;
+                            namaEl.dataset.autofilled = '1';
+                        }
+                        if (emailEl && !emailEl.value.trim() && res.data.email) {
+                            emailEl.value = res.data.email;
+                            emailEl.dataset.autofilled = '1';
+                        }
                     } else {
                         var st = (res.data.status || 'aktif').toLowerCase();
                         nipStatus.style.color = (st === 'aktif') ? '#059669' : '#DC2626';
                         nipStatus.textContent = (st === 'aktif')
                             ? ('✓ Terdata: ' + res.data.nama + ' (' + (res.data.jenjang || 'S1').toUpperCase() + ' - Aktif)')
                             : ('⚠️ Status: ' + res.data.nama + ' (' + st.toUpperCase() + ')');
-                        if (namaEl && !namaEl.value.trim() && res.data.nama) namaEl.value = res.data.nama;
+                        if (namaEl && res.data.nama) {
+                            namaEl.value = res.data.nama;
+                            namaEl.dataset.autofilled = '1';
+                        }
                         if (unitEl && res.data.jenjang) unitEl.value = res.data.jenjang;
                     }
                 } else {
+                    if (namaEl && namaEl.dataset.autofilled === '1') {
+                        namaEl.value = '';
+                        delete namaEl.dataset.autofilled;
+                    }
                     nipStatus.style.color = '#B45309';
                     nipStatus.textContent = isDosen ? 'NIP belum terdaftar di direktori Dosen.' : 'NIM belum terdaftar di Master Data Mahasiswa.';
                 }
