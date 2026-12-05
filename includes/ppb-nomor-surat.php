@@ -2701,14 +2701,50 @@ function ppb_render_master_mahasiswa_admin_page() {
                 $notice = 'NIM dan Nama Lengkap mahasiswa wajib diisi.';
                 $notice_type = 'error';
             } else {
-                $wpdb->replace($mhs_table, [
+                $data = [
                     'nim'        => $m_nim,
                     'nama'       => $m_nama,
                     'jenjang'    => $m_jenjang,
                     'angkatan'   => $m_angk,
                     'status'     => $m_status,
                     'updated_at' => $now,
-                ]);
+                ];
+                $opt_text_fields = [
+                    'm_jenis_kelamin'      => 'jenis_kelamin',
+                    'm_tempat_lahir'       => 'tempat_lahir',
+                    'm_tgl_lahir'          => 'tgl_lahir',
+                    'm_agama'              => 'agama',
+                    'm_email'              => 'email',
+                    'm_no_hp'              => 'no_hp',
+                    'm_alamat'             => 'alamat',
+                    'm_nama_sekolah'       => 'nama_sekolah',
+                    'm_jurusan_sekolah'    => 'jurusan_sekolah',
+                    'm_jalur_penerimaan'   => 'jalur_penerimaan',
+                    'm_semester_awal'      => 'semester_awal',
+                    'm_batas_studi'        => 'batas_studi',
+                    'm_tgl_lulus'          => 'tgl_lulus',
+                    'm_nomor_sk_kelulusan' => 'nomor_sk_kelulusan',
+                    'm_nomor_seri_ijazah'  => 'nomor_seri_ijazah',
+                ];
+                foreach ($opt_text_fields as $post_k => $db_col) {
+                    if (array_key_exists($post_k, $_POST)) {
+                        $val = trim(sanitize_text_field(wp_unslash($_POST[$post_k])));
+                        $data[$db_col] = ($val !== '') ? $val : null;
+                    }
+                }
+                if (array_key_exists('m_tahun_lulus_sekolah', $_POST)) {
+                    $tls = trim((string) wp_unslash($_POST['m_tahun_lulus_sekolah']));
+                    $data['tahun_lulus_sekolah'] = ($tls !== '' && (int) $tls > 0) ? (int) $tls : null;
+                }
+
+                $existing_id = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$mhs_table} WHERE nim = %s LIMIT 1", $m_nim));
+                if ($existing_id > 0) {
+                    $update_data = $data;
+                    unset($update_data['nim']);
+                    $wpdb->update($mhs_table, $update_data, ['id' => $existing_id]);
+                } else {
+                    $wpdb->insert($mhs_table, $data);
+                }
                 $notice = sprintf('Data mahasiswa %s (%s) berhasil disimpan.', $m_nama, $m_nim);
             }
         } elseif ($act === 'delete_mhs_row') {
@@ -2862,6 +2898,26 @@ function ppb_render_master_mahasiswa_admin_page() {
             .ppb-mhs-mcard-lbl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
             .ppb-mhs-mcard-val { color: #0f172a; word-break: break-word; }
             .ppb-mhs-mcard-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+            .ppb-mhs-table tbody tr.ppb-mhs-row { cursor: pointer; transition: background-color 0.15s ease; }
+            .ppb-mhs-table tbody tr.ppb-mhs-row.is-selected td,
+            .ppb-mhs-table tbody tr.ppb-mhs-row.is-selected td.ppb-mhs-sticky-1,
+            .ppb-mhs-table tbody tr.ppb-mhs-row.is-selected td.ppb-mhs-sticky-2 { background: #eff6ff !important; }
+            .ppb-mhs-mcard.ppb-mhs-row { cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+            .ppb-mhs-mcard.ppb-mhs-row.is-selected { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+            .ppb-mhs-drawer-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(2px); z-index: 99990; opacity: 0; visibility: hidden; transition: opacity 0.22s ease, visibility 0.22s ease; }
+            .ppb-mhs-drawer-backdrop.is-open { opacity: 1; visibility: visible; }
+            .ppb-mhs-drawer { position: fixed; top: 32px; right: 0; bottom: 0; width: 460px; max-width: 100vw; background: #ffffff; border-left: 1px solid #e2e8f0; box-shadow: -12px 0 32px rgba(15, 23, 42, 0.16); z-index: 99991; display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
+            .ppb-mhs-drawer.is-open { transform: translateX(0); }
+            @media (max-width: 782px) { .ppb-mhs-drawer { top: 46px; width: 100vw; } }
+            .ppb-mhs-drawer-head { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; background: #f8fafc; }
+            .ppb-mhs-drawer-actions { padding: 12px 20px; border-bottom: 1px solid #e2e8f0; display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #ffffff; }
+            .ppb-mhs-drawer-body { padding: 16px 20px 24px; overflow-y: auto; flex: 1; }
+            .ppb-mhs-drawer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+            .ppb-mhs-drawer-grid .is-full { grid-column: 1 / -1; }
+            .ppb-mhs-modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0.18s ease; }
+            .ppb-mhs-modal-backdrop.is-open { opacity: 1; visibility: visible; }
+            .ppb-mhs-modal { width: 100%; max-width: 420px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25); padding: 20px; transform: scale(0.95); transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+            .ppb-mhs-modal-backdrop.is-open .ppb-mhs-modal { transform: scale(1); }
             @media (max-width: 782px) {
                 .ppb-mhs-desktop-only { display: none !important; }
                 .ppb-mhs-mobile-cards { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
@@ -3026,6 +3082,10 @@ function ppb_render_master_mahasiswa_admin_page() {
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">Reset</a>
         </form>
 
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#64748b;">
+            <span>💡 Klik nama atau bagian mana saja pada baris mahasiswa untuk membuka panel <strong>Edit / Hapus</strong> di sebelah kanan.</span>
+        </div>
+
         <div class="ppb-mhs-card-wrap">
             <!-- Desktop Table with Frozen NIM & Nama -->
             <div class="ppb-mhs-scroll-wrap ppb-mhs-desktop-only">
@@ -3053,14 +3113,38 @@ function ppb_render_master_mahasiswa_admin_page() {
                             <th>Tgl Lulus</th>
                             <th>No. SK Kelulusan</th>
                             <th>No. Seri Ijazah</th>
-                            <th>Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (empty($m_rows)) : ?>
-                        <tr><td colspan="22"><div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div></td></tr>
-                    <?php else : foreach ($m_rows as $mr) : ?>
-                        <tr>
+                        <tr><td colspan="21"><div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div></td></tr>
+                    <?php else : foreach ($m_rows as $mr) :
+                        $mr_json = wp_json_encode([
+                            'id'                  => (int) $mr['id'],
+                            'nim'                 => (string) $mr['nim'],
+                            'nama'                => (string) $mr['nama'],
+                            'jenjang'             => (string) ($mr['jenjang'] ?: 's1'),
+                            'angkatan'            => !empty($mr['angkatan']) ? (string) (int) $mr['angkatan'] : '',
+                            'status'              => (string) ($mr['status'] ?: 'aktif'),
+                            'jenis_kelamin'       => (string) ($mr['jenis_kelamin'] ?? ''),
+                            'tempat_lahir'        => (string) ($mr['tempat_lahir'] ?? ''),
+                            'tgl_lahir'           => (string) ($mr['tgl_lahir'] ?? ''),
+                            'agama'               => (string) ($mr['agama'] ?? ''),
+                            'email'               => (string) ($mr['email'] ?? ''),
+                            'no_hp'               => (string) ($mr['no_hp'] ?? ''),
+                            'alamat'              => (string) ($mr['alamat'] ?? ''),
+                            'nama_sekolah'        => (string) ($mr['nama_sekolah'] ?? ''),
+                            'jurusan_sekolah'     => (string) ($mr['jurusan_sekolah'] ?? ''),
+                            'tahun_lulus_sekolah' => !empty($mr['tahun_lulus_sekolah']) ? (string) (int) $mr['tahun_lulus_sekolah'] : '',
+                            'jalur_penerimaan'    => (string) ($mr['jalur_penerimaan'] ?? ''),
+                            'semester_awal'       => (string) ($mr['semester_awal'] ?? ''),
+                            'batas_studi'         => (string) ($mr['batas_studi'] ?? ''),
+                            'tgl_lulus'           => (string) ($mr['tgl_lulus'] ?? ''),
+                            'nomor_sk_kelulusan'  => (string) ($mr['nomor_sk_kelulusan'] ?? ''),
+                            'nomor_seri_ijazah'   => (string) ($mr['nomor_seri_ijazah'] ?? ''),
+                        ]);
+                    ?>
+                        <tr class="ppb-mhs-row" data-mhs="<?php echo esc_attr($mr_json); ?>" onclick="ppbMhsOpenDrawer(this)">
                             <td class="ppb-mhs-sticky-1"><code class="ppb-sc-mono"><?php echo esc_html($mr['nim']); ?></code></td>
                             <td class="ppb-mhs-sticky-2" title="<?php echo esc_attr($mr['nama']); ?>"><strong><?php echo esc_html($mr['nama']); ?></strong></td>
                             <td><span class="ppb-sc-badge"><?php echo esc_html(strtoupper((string) $mr['jenjang'])); ?></span></td>
@@ -3088,13 +3172,6 @@ function ppb_render_master_mahasiswa_admin_page() {
                             <td><span class="ppb-sc-mono"><?php echo !empty($mr['tgl_lulus']) ? esc_html($mr['tgl_lulus']) : '-'; ?></span></td>
                             <td><span class="ppb-sc-mono"><?php echo !empty($mr['nomor_sk_kelulusan']) ? esc_html($mr['nomor_sk_kelulusan']) : '-'; ?></span></td>
                             <td><span class="ppb-sc-mono"><?php echo !empty($mr['nomor_seri_ijazah']) ? esc_html($mr['nomor_seri_ijazah']) : '-'; ?></span></td>
-                            <td>
-                                <form method="post" style="display:inline;">
-                                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                                    <input type="hidden" name="m_id" value="<?php echo (int) $mr['id']; ?>">
-                                    <button type="submit" name="ppb_mhs_action" value="delete_mhs_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Hapus mahasiswa <?php echo esc_js($mr['nim']); ?>?');">🗑️ Hapus</button>
-                                </form>
-                            </td>
                         </tr>
                     <?php endforeach; endif; ?>
                     </tbody>
@@ -3105,8 +3182,33 @@ function ppb_render_master_mahasiswa_admin_page() {
             <div class="ppb-mhs-mobile-cards">
                 <?php if (empty($m_rows)) : ?>
                     <div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div>
-                <?php else : foreach ($m_rows as $mr) : ?>
-                    <div class="ppb-mhs-mcard">
+                <?php else : foreach ($m_rows as $mr) :
+                    $mr_json = wp_json_encode([
+                        'id'                  => (int) $mr['id'],
+                        'nim'                 => (string) $mr['nim'],
+                        'nama'                => (string) $mr['nama'],
+                        'jenjang'             => (string) ($mr['jenjang'] ?: 's1'),
+                        'angkatan'            => !empty($mr['angkatan']) ? (string) (int) $mr['angkatan'] : '',
+                        'status'              => (string) ($mr['status'] ?: 'aktif'),
+                        'jenis_kelamin'       => (string) ($mr['jenis_kelamin'] ?? ''),
+                        'tempat_lahir'        => (string) ($mr['tempat_lahir'] ?? ''),
+                        'tgl_lahir'           => (string) ($mr['tgl_lahir'] ?? ''),
+                        'agama'               => (string) ($mr['agama'] ?? ''),
+                        'email'               => (string) ($mr['email'] ?? ''),
+                        'no_hp'               => (string) ($mr['no_hp'] ?? ''),
+                        'alamat'              => (string) ($mr['alamat'] ?? ''),
+                        'nama_sekolah'        => (string) ($mr['nama_sekolah'] ?? ''),
+                        'jurusan_sekolah'     => (string) ($mr['jurusan_sekolah'] ?? ''),
+                        'tahun_lulus_sekolah' => !empty($mr['tahun_lulus_sekolah']) ? (string) (int) $mr['tahun_lulus_sekolah'] : '',
+                        'jalur_penerimaan'    => (string) ($mr['jalur_penerimaan'] ?? ''),
+                        'semester_awal'       => (string) ($mr['semester_awal'] ?? ''),
+                        'batas_studi'         => (string) ($mr['batas_studi'] ?? ''),
+                        'tgl_lulus'           => (string) ($mr['tgl_lulus'] ?? ''),
+                        'nomor_sk_kelulusan'  => (string) ($mr['nomor_sk_kelulusan'] ?? ''),
+                        'nomor_seri_ijazah'   => (string) ($mr['nomor_seri_ijazah'] ?? ''),
+                    ]);
+                ?>
+                    <div class="ppb-mhs-mcard ppb-mhs-row" data-mhs="<?php echo esc_attr($mr_json); ?>" onclick="ppbMhsOpenDrawer(this)">
                         <div class="ppb-mhs-mcard-head">
                             <div>
                                 <code class="ppb-sc-mono" style="font-size:12px;"><?php echo esc_html($mr['nim']); ?></code>
@@ -3183,14 +3285,7 @@ function ppb_render_master_mahasiswa_admin_page() {
                                 </div>
                             <?php endif; ?>
                         </div>
-
-                        <div class="ppb-mhs-mcard-foot">
-                            <form method="post" style="display:inline;">
-                                <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                                <input type="hidden" name="m_id" value="<?php echo (int) $mr['id']; ?>">
-                                <button type="submit" name="ppb_mhs_action" value="delete_mhs_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Hapus mahasiswa <?php echo esc_js($mr['nim']); ?>?');">🗑️ Hapus</button>
-                            </form>
-                        </div>
+                        <div style="font-size:11px;color:#2563eb;font-weight:500;text-align:right;">Ketuk kartu untuk Edit / Hapus &rarr;</div>
                     </div>
                 <?php endforeach; endif; ?>
             </div>
@@ -3229,6 +3324,225 @@ function ppb_render_master_mahasiswa_admin_page() {
                 <?php endif; ?>
             </div>
         </div>
+
+        <!-- Slide-over Drawer (kanan) untuk Edit & Hapus Mahasiswa -->
+        <div id="ppb-mhs-drawer-backdrop" class="ppb-mhs-drawer-backdrop" onclick="ppbMhsCloseDrawer()"></div>
+        <aside id="ppb-mhs-drawer" class="ppb-mhs-drawer" aria-hidden="true">
+            <div class="ppb-mhs-drawer-head">
+                <div>
+                    <code id="ppb-drw-nim-badge" class="ppb-sc-mono" style="font-size:12px;">-</code>
+                    <h3 id="ppb-drw-title" style="margin:4px 0 2px;font-size:16px;font-weight:700;color:#0f172a;">Detail Mahasiswa</h3>
+                    <div id="ppb-drw-subtitle" style="font-size:12px;color:#64748b;">-</div>
+                </div>
+                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" onclick="ppbMhsCloseDrawer()" aria-label="Tutup panel">✕</button>
+            </div>
+            <div class="ppb-mhs-drawer-actions">
+                <span style="font-size:12px;font-weight:600;color:#334155;">✏️ Edit Data Mahasiswa</span>
+                <button type="button" class="ppb-sc-btn ppb-sc-btn-danger ppb-sc-btn-sm" onclick="ppbMhsOpenDeleteModal()">🗑️ Hapus Mahasiswa</button>
+            </div>
+            <div class="ppb-mhs-drawer-body">
+                <form id="ppb-drw-edit-form" method="post" class="ppb-mhs-drawer-grid">
+                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                    <input type="hidden" name="ppb_mhs_action" value="save_mhs_single">
+                    <input type="hidden" name="m_nim" id="ppb-drw-nim">
+
+                    <div class="ppb-sc-field is-full">
+                        <label class="ppb-sc-field-label">Nama Lengkap *</label>
+                        <input type="text" name="m_nama" id="ppb-drw-nama" required class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Jenjang</label>
+                        <select name="m_jenjang" id="ppb-drw-jenjang" class="ppb-sc-select">
+                            <option value="s1">S1</option>
+                            <option value="s2">S2</option>
+                            <option value="s3">S3</option>
+                        </select>
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Angkatan</label>
+                        <input type="number" name="m_angkatan" id="ppb-drw-angkatan" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Status</label>
+                        <select name="m_status" id="ppb-drw-status" class="ppb-sc-select">
+                            <option value="aktif">Aktif</option>
+                            <option value="cuti">Cuti</option>
+                            <option value="lulus">Lulus</option>
+                            <option value="nonaktif">Nonaktif</option>
+                        </select>
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Jenis Kelamin</label>
+                        <select name="m_jenis_kelamin" id="ppb-drw-jk" class="ppb-sc-select">
+                            <option value="">-</option>
+                            <option value="L">L (Laki-laki)</option>
+                            <option value="P">P (Perempuan)</option>
+                        </select>
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Tempat Lahir</label>
+                        <input type="text" name="m_tempat_lahir" id="ppb-drw-tmp" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Tanggal Lahir</label>
+                        <input type="text" name="m_tgl_lahir" id="ppb-drw-tgl" placeholder="YYYY-MM-DD" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Agama</label>
+                        <input type="text" name="m_agama" id="ppb-drw-agama" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">No HP</label>
+                        <input type="text" name="m_no_hp" id="ppb-drw-hp" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field is-full">
+                        <label class="ppb-sc-field-label">Email</label>
+                        <input type="email" name="m_email" id="ppb-drw-email" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field is-full">
+                        <label class="ppb-sc-field-label">Alamat</label>
+                        <textarea name="m_alamat" id="ppb-drw-alamat" rows="2" class="ppb-sc-input"></textarea>
+                    </div>
+                    <div class="ppb-sc-field is-full">
+                        <label class="ppb-sc-field-label">Asal Sekolah</label>
+                        <input type="text" name="m_nama_sekolah" id="ppb-drw-sekolah" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Jurusan Sekolah</label>
+                        <input type="text" name="m_jurusan_sekolah" id="ppb-drw-jurusan" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Thn Lulus SMA</label>
+                        <input type="number" name="m_tahun_lulus_sekolah" id="ppb-drw-thn-sma" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Jalur Masuk</label>
+                        <input type="text" name="m_jalur_penerimaan" id="ppb-drw-jalur" class="ppb-sc-input">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Semester Awal</label>
+                        <input type="text" name="m_semester_awal" id="ppb-drw-sem" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Batas Studi</label>
+                        <input type="text" name="m_batas_studi" id="ppb-drw-batas" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Tanggal Lulus</label>
+                        <input type="text" name="m_tgl_lulus" id="ppb-drw-tgl-lulus" placeholder="YYYY-MM-DD" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field is-full">
+                        <label class="ppb-sc-field-label">Nomor SK Kelulusan</label>
+                        <input type="text" name="m_nomor_sk_kelulusan" id="ppb-drw-sk" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+                    <div class="ppb-sc-field is-full">
+                        <label class="ppb-sc-field-label">Nomor Seri Ijazah</label>
+                        <input type="text" name="m_nomor_seri_ijazah" id="ppb-drw-ijazah" class="ppb-sc-input ppb-sc-mono">
+                    </div>
+
+                    <div class="is-full" style="display:flex;gap:8px;margin-top:6px;">
+                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary" style="flex:1;">💾 Simpan Perubahan</button>
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-outline" onclick="ppbMhsCloseDrawer()">Batal</button>
+                    </div>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Popup Alert Konfirmasi Hapus -->
+        <div id="ppb-mhs-delete-modal" class="ppb-mhs-modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+            <div class="ppb-mhs-modal">
+                <div style="display:flex;align-items:flex-start;gap:12px;">
+                    <div style="width:38px;height:38px;border-radius:999px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">⚠️</div>
+                    <div>
+                        <h4 style="margin:0 0 4px;font-size:15.5px;font-weight:700;color:#0f172a;">Hapus Data Mahasiswa?</h4>
+                        <p id="ppb-del-msg" style="margin:0;font-size:13px;color:#475569;line-height:1.5;">Data mahasiswa yang dihapus tidak dapat dikembalikan.</p>
+                    </div>
+                </div>
+                <form id="ppb-del-form" method="post" style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
+                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                    <input type="hidden" name="ppb_mhs_action" value="delete_mhs_row">
+                    <input type="hidden" name="m_id" id="ppb-del-id" value="">
+                    <button type="button" class="ppb-sc-btn ppb-sc-btn-outline" onclick="ppbMhsCloseDeleteModal()">Batal</button>
+                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-danger">🗑️ Ya, Hapus Permanen</button>
+                </form>
+            </div>
+        </div>
+
+        <script>
+        var ppbMhsActiveData = null;
+        function ppbMhsOpenDrawer(el) {
+            if (!el) return;
+            var raw = el.getAttribute('data-mhs');
+            if (!raw) return;
+            var d;
+            try { d = JSON.parse(raw); } catch (e) { return; }
+            ppbMhsActiveData = d;
+
+            var prev = document.querySelectorAll('.ppb-mhs-row.is-selected');
+            for (var i = 0; i < prev.length; i++) prev[i].classList.remove('is-selected');
+            el.classList.add('is-selected');
+
+            document.getElementById('ppb-drw-nim-badge').textContent = d.nim || '-';
+            document.getElementById('ppb-drw-title').textContent = d.nama || 'Detail Mahasiswa';
+            document.getElementById('ppb-drw-subtitle').textContent = (d.jenjang || 'S1').toUpperCase() + (d.angkatan ? ' • Angkatan ' + d.angkatan : '') + ' • ' + (d.status || 'aktif').toUpperCase();
+
+            document.getElementById('ppb-drw-nim').value = d.nim || '';
+            document.getElementById('ppb-drw-nama').value = d.nama || '';
+            document.getElementById('ppb-drw-jenjang').value = d.jenjang || 's1';
+            document.getElementById('ppb-drw-angkatan').value = d.angkatan || '';
+            document.getElementById('ppb-drw-status').value = d.status || 'aktif';
+            document.getElementById('ppb-drw-jk').value = d.jenis_kelamin || '';
+            document.getElementById('ppb-drw-tmp').value = d.tempat_lahir || '';
+            document.getElementById('ppb-drw-tgl').value = d.tgl_lahir || '';
+            document.getElementById('ppb-drw-agama').value = d.agama || '';
+            document.getElementById('ppb-drw-hp').value = d.no_hp || '';
+            document.getElementById('ppb-drw-email').value = d.email || '';
+            document.getElementById('ppb-drw-alamat').value = d.alamat || '';
+            document.getElementById('ppb-drw-sekolah').value = d.nama_sekolah || '';
+            document.getElementById('ppb-drw-jurusan').value = d.jurusan_sekolah || '';
+            document.getElementById('ppb-drw-thn-sma').value = d.tahun_lulus_sekolah || '';
+            document.getElementById('ppb-drw-jalur').value = d.jalur_penerimaan || '';
+            document.getElementById('ppb-drw-sem').value = d.semester_awal || '';
+            document.getElementById('ppb-drw-batas').value = d.batas_studi || '';
+            document.getElementById('ppb-drw-tgl-lulus').value = d.tgl_lulus || '';
+            document.getElementById('ppb-drw-sk').value = d.nomor_sk_kelulusan || '';
+            document.getElementById('ppb-drw-ijazah').value = d.nomor_seri_ijazah || '';
+
+            document.getElementById('ppb-mhs-drawer-backdrop').classList.add('is-open');
+            document.getElementById('ppb-mhs-drawer').classList.add('is-open');
+            document.getElementById('ppb-mhs-drawer').setAttribute('aria-hidden', 'false');
+        }
+        function ppbMhsCloseDrawer() {
+            document.getElementById('ppb-mhs-drawer-backdrop').classList.remove('is-open');
+            document.getElementById('ppb-mhs-drawer').classList.remove('is-open');
+            document.getElementById('ppb-mhs-drawer').setAttribute('aria-hidden', 'true');
+            var prev = document.querySelectorAll('.ppb-mhs-row.is-selected');
+            for (var i = 0; i < prev.length; i++) prev[i].classList.remove('is-selected');
+        }
+        function ppbMhsOpenDeleteModal() {
+            if (!ppbMhsActiveData) return;
+            document.getElementById('ppb-del-id').value = ppbMhsActiveData.id || '';
+            document.getElementById('ppb-del-msg').innerHTML = 'Anda yakin ingin menghapus data mahasiswa <strong>' + (ppbMhsActiveData.nama || '') + '</strong> (NIM: <code>' + (ppbMhsActiveData.nim || '') + '</code>)? Tindakan ini tidak dapat dibatalkan.';
+            var modal = document.getElementById('ppb-mhs-delete-modal');
+            modal.classList.add('is-open');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+        function ppbMhsCloseDeleteModal() {
+            var modal = document.getElementById('ppb-mhs-delete-modal');
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                var modal = document.getElementById('ppb-mhs-delete-modal');
+                if (modal && modal.classList.contains('is-open')) {
+                    ppbMhsCloseDeleteModal();
+                } else {
+                    ppbMhsCloseDrawer();
+                }
+            }
+        });
+        </script>
     </div>
     <?php
 }
