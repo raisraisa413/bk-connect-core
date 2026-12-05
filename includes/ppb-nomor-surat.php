@@ -120,6 +120,8 @@ function ppb_surat_get_settings() {
         'pad_digits'             => 3,
         'max_batch_dosen'        => 50,
         'validate_dosen_nip'     => 1,
+        'require_otp_dosen'      => 1,
+        'require_otp_mahasiswa'  => 0,
         'require_registered_nim' => 1,
         'require_active_student' => 1,
         'mhs_quota_limit'        => 1,
@@ -134,6 +136,8 @@ function ppb_surat_get_settings() {
     $merged['pad_digits']             = max(1, min(6, (int) $merged['pad_digits']));
     $merged['max_batch_dosen']        = max(2, min(200, (int) $merged['max_batch_dosen']));
     $merged['validate_dosen_nip']     = !empty($merged['validate_dosen_nip']) ? 1 : 0;
+    $merged['require_otp_dosen']      = !empty($merged['require_otp_dosen']) ? 1 : 0;
+    $merged['require_otp_mahasiswa']  = !empty($merged['require_otp_mahasiswa']) ? 1 : 0;
     $merged['require_registered_nim'] = !empty($merged['require_registered_nim']) ? 1 : 0;
     $merged['require_active_student'] = !empty($merged['require_active_student']) ? 1 : 0;
     $merged['mhs_quota_limit']        = max(0, min(50, (int) $merged['mhs_quota_limit']));
@@ -650,8 +654,196 @@ function ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now) {
 }
 
 /* ========================================================================== */
-/* 4. FRONTEND AJAX HANDLERS                                                  */
+/* 4. EMAIL OTP HELPERS & FRONTEND AJAX HANDLERS                              */
 /* ========================================================================== */
+
+if (!function_exists('ppb_surat_mask_email')) {
+function ppb_surat_mask_email($email) {
+    $email = trim((string) $email);
+    if ($email === '' || strpos($email, '@') === false) {
+        return '';
+    }
+    list($local, $domain) = explode('@', $email, 2);
+    $len = strlen($local);
+    if ($len <= 2) {
+        $masked_local = substr($local, 0, 1) . '***';
+    } else {
+        $masked_local = substr($local, 0, 2) . str_repeat('*', min(5, $len - 2));
+    }
+    return $masked_local . '@' . $domain;
+}
+}
+
+if (!function_exists('ppb_surat_lookup_mahasiswa_email')) {
+function ppb_surat_lookup_mahasiswa_email($nim_input) {
+    global $wpdb;
+    $norm = ppb_surat_normalize_id($nim_input);
+    if (strlen($norm) < 6) {
+        return ['found' => false, 'nim' => '', 'nama' => '', 'status' => '', 'email' => ''];
+    }
+    $mhs_table = ppb_surat_mhs_table_name();
+    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $mhs_table));
+    if ($exists !== $mhs_table) {
+        return ['found' => false, 'nim' => '', 'nama' => '', 'status' => '', 'email' => ''];
+    }
+    $row = $wpdb->get_row($wpdb->prepare("SELECT nim, nama, status, email FROM {$mhs_table} WHERE nim = %s LIMIT 1", $norm), ARRAY_A);
+    if (!$row) {
+        return ['found' => false, 'nim' => '', 'nama' => '', 'status' => '', 'email' => ''];
+    }
+    return [
+        'found'  => true,
+        'nim'    => (string) $row['nim'],
+        'nama'   => (string) $row['nama'],
+        'status' => (string) ($row['status'] ?: 'aktif'),
+        'email'  => sanitize_email((string) ($row['email'] ?? '')),
+    ];
+}
+}
+
+if (!function_exists('ppb_surat_otp_transient_key')) {
+function ppb_surat_otp_transient_key($peran, $norm_id) {
+    $role = ($peran === 'dosen') ? 'dosen' : 'mahasiswa';
+    return 'ppb_surat_otp_' . $role . '_' . md5((string) $norm_id);
+}
+}
+
+if (!function_exists('ppb_surat_verify_otp')) {
+function ppb_surat_verify_otp($peran, $norm_id, $otp_input) {
+    $otp_clean = preg_replace('/[^0-9]/', '', (string) $otp_input);
+    if (strlen($otp_clean) !== 6) {
+        return new WP_Error('otp_format', 'Masukkan 6 digit kode OTP yang dikirim ke email terdaftar.');
+    }
+    $key  = ppb_surat_otp_transient_key($peran, $norm_id);
+    $data = get_transient($key);
+    if (!is_array($data) || empty($data['hash'])) {
+        return new WP_Error('otp_missing', 'Kode OTP belum diminta atau sudah kedaluwarsa. Silakan klik "Kirim Kode OTP" terlebih dahulu.');
+    }
+    $attempts = (int) ($data['attempts'] ?? 0);
+    if ($attempts >= 5) {
+        delete_transient($key);
+        return new WP_Error('otp_locked', 'Terlalu banyak percobaan OTP salah. Silakan minta kode OTP baru.');
+    }
+    if (!wp_check_password($otp_clean, (string) $data['hash'])) {
+        $data['attempts'] = $attempts + 1;
+        set_transient($key, $data, 10 * MINUTE_IN_SECONDS);
+        $left = max(0, 5 - $data['attempts']);
+        return new WP_Error('otp_invalid', $left > 0
+            ? sprintf('Kode OTP tidak sesuai. Sisa percobaan: %d kali.', $left)
+            : 'Kode OTP salah 5 kali. Silakan minta kode OTP baru.');
+    }
+    return true;
+}
+}
+
+if (!function_exists('ppb_surat_consume_otp')) {
+function ppb_surat_consume_otp($peran, $norm_id) {
+    delete_transient(ppb_surat_otp_transient_key($peran, $norm_id));
+}
+}
+
+if (!function_exists('ppb_ajax_send_surat_otp')) {
+function ppb_ajax_send_surat_otp() {
+    check_ajax_referer('ppb_nomor_surat_nonce', 'nonce');
+    if (function_exists('ppb_check_public_rate_limit') && !ppb_check_public_rate_limit('ns_send_otp', 15, 300)) {
+        wp_send_json_error(['message' => 'Terlalu banyak permintaan kode OTP. Silakan tunggu beberapa menit.'], 429);
+    }
+
+    ppb_surat_maybe_install_table();
+    $settings  = ppb_surat_get_settings();
+    $peran     = isset($_POST['pemohon_peran']) ? sanitize_key(wp_unslash($_POST['pemohon_peran'])) : 'mahasiswa';
+    $identitas = isset($_POST['pemohon_identitas']) ? sanitize_text_field(wp_unslash($_POST['pemohon_identitas'])) : '';
+    $peran     = ($peran === 'dosen') ? 'dosen' : 'mahasiswa';
+    $norm_id   = ppb_surat_normalize_id($identitas);
+
+    if ($norm_id === '' || strlen($norm_id) < ($peran === 'dosen' ? 8 : 6)) {
+        wp_send_json_error(['message' => $peran === 'dosen' ? 'Masukkan NIP/NIDN Dosen yang valid terlebih dahulu.' : 'Masukkan NIM Mahasiswa yang valid terlebih dahulu.']);
+    }
+
+    if ($peran === 'dosen' && empty($settings['require_otp_dosen'])) {
+        wp_send_json_error(['message' => 'Verifikasi OTP untuk Dosen sedang tidak diwajibkan.']);
+    }
+    if ($peran !== 'dosen' && empty($settings['require_otp_mahasiswa'])) {
+        wp_send_json_error(['message' => 'Verifikasi OTP untuk Mahasiswa sedang tidak diwajibkan.']);
+    }
+
+    $key      = ppb_surat_otp_transient_key($peran, $norm_id);
+    $existing = get_transient($key);
+    if (is_array($existing) && !empty($existing['sent_at'])) {
+        $elapsed = time() - (int) $existing['sent_at'];
+        if ($elapsed < 60) {
+            wp_send_json_error(['message' => sprintf('Tunggu %d detik sebelum meminta kode OTP ulang.', 60 - $elapsed)]);
+        }
+    }
+
+    $rl_key = 'ppb_surat_otp_rl_' . $peran . '_' . md5($norm_id);
+    $rl_cnt = (int) get_transient($rl_key);
+    if ($rl_cnt >= 5) {
+        wp_send_json_error(['message' => 'Batas pengiriman OTP tercapai (maks. 5 kali/jam). Silakan coba lagi nanti.']);
+    }
+
+    $target_email = '';
+    $target_name  = '';
+    if ($peran === 'dosen') {
+        $dosen = ppb_surat_lookup_dosen_by_nip($identitas);
+        if (!$dosen['found']) {
+            $mhs_dup = ppb_surat_lookup_mahasiswa_by_nim($identitas);
+            if ($mhs_dup['found']) {
+                wp_send_json_error(['message' => 'Nomor tersebut tercatat sebagai NIM Mahasiswa. Silakan pilih peran Mahasiswa.']);
+            }
+            wp_send_json_error(['message' => 'NIP tidak ditemukan pada direktori Dosen BK FIP UNM.']);
+        }
+        $target_email = sanitize_email((string) ($dosen['email'] ?? ''));
+        $target_name  = (string) ($dosen['name'] ?? 'Dosen');
+        if ($target_email === '' || !is_email($target_email)) {
+            wp_send_json_error(['message' => 'Email resmi dosen belum tercatat di direktori. Hubungi Admin/TU untuk melengkapi data email dosen.']);
+        }
+    } else {
+        $mhs = ppb_surat_lookup_mahasiswa_email($identitas);
+        if (!$mhs['found']) {
+            wp_send_json_error(['message' => 'NIM tidak terdaftar pada Master Data Mahasiswa.']);
+        }
+        if (!empty($settings['require_active_student']) && strtolower((string) $mhs['status']) !== 'aktif') {
+            wp_send_json_error(['message' => sprintf('Pengajuan tidak tersedia karena status mahasiswa tercatat "%s".', strtoupper($mhs['status']))]);
+        }
+        $target_email = sanitize_email((string) ($mhs['email'] ?? ''));
+        $target_name  = (string) ($mhs['nama'] ?? 'Mahasiswa');
+        if ($target_email === '' || !is_email($target_email)) {
+            wp_send_json_error(['message' => 'Alamat email Anda belum tercatat di Master Mahasiswa. Hubungi Admin/TU untuk memperbarui email.']);
+        }
+    }
+
+    $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    set_transient($key, [
+        'hash'     => wp_hash_password($otp),
+        'attempts' => 0,
+        'sent_at'  => time(),
+    ], 10 * MINUTE_IN_SECONDS);
+
+    $site_name = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES) ?: 'Portal Persuratan BK FIP UNM';
+    $subject   = '[' . $site_name . '] Kode Verifikasi (OTP) Pengajuan Nomor Surat';
+    $body      = "Halo {$target_name},\n\n"
+        . "Berikut adalah kode verifikasi (OTP) untuk pengajuan nomor surat Anda:\n\n"
+        . "    {$otp}\n\n"
+        . "Kode ini berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.\n"
+        . "Jika Anda tidak merasa mengajukan nomor surat, abaikan email ini.\n";
+
+    $sent = wp_mail($target_email, $subject, $body, ['Content-Type: text/plain; charset=UTF-8']);
+    if (!$sent) {
+        delete_transient($key);
+        wp_send_json_error(['message' => 'Gagal mengirim email OTP dari server. Pastikan konfigurasi SMTP WordPress aktif atau hubungi Admin/TU.']);
+    }
+
+    set_transient($rl_key, $rl_cnt + 1, HOUR_IN_SECONDS);
+    $masked = ppb_surat_mask_email($target_email);
+    wp_send_json_success([
+        'masked_email' => $masked,
+        'cooldown'     => 60,
+        'message'      => sprintf('Kode OTP 6 digit telah dikirim ke %s (berlaku 10 menit).', $masked),
+    ]);
+}
+}
+add_action('wp_ajax_ppb_send_surat_otp', 'ppb_ajax_send_surat_otp');
+add_action('wp_ajax_nopriv_ppb_send_surat_otp', 'ppb_ajax_send_surat_otp');
 
 if (!function_exists('ppb_ajax_check_dosen_nip')) {
 function ppb_ajax_check_dosen_nip() {
@@ -706,6 +898,7 @@ function ppb_ajax_submit_nomor_surat() {
     $perihal   = isset($_POST['perihal_tujuan']) ? sanitize_textarea_field(wp_unslash($_POST['perihal_tujuan'])) : '';
     $link      = isset($_POST['link_berkas']) ? esc_url_raw(trim((string) wp_unslash($_POST['link_berkas']))) : '';
     $jumlah    = isset($_POST['jumlah_nomor']) ? (int) $_POST['jumlah_nomor'] : 1;
+    $otp_code  = isset($_POST['otp_code']) ? sanitize_text_field(wp_unslash($_POST['otp_code'])) : '';
 
     if (!in_array($peran, ['mahasiswa', 'dosen'], true)) {
         $peran = 'mahasiswa';
@@ -747,6 +940,7 @@ function ppb_ajax_submit_nomor_surat() {
         $link = '';
     }
 
+    $otp_required = false;
     if ($peran !== 'dosen') {
         $jumlah = 1;
         $mhs_check = ppb_surat_lookup_mahasiswa_by_nim($identitas);
@@ -773,15 +967,33 @@ function ppb_ajax_submit_nomor_surat() {
                 wp_send_json_error(['message' => sprintf('Batas kuota tercapai: NIM %s hanya dapat mengajukan "%s" maksimal %d kali dalam %d hari.', $identitas, $jenis['nama'], $quota_limit, $quota_days)]);
             }
         }
+        if (!empty($settings['require_otp_mahasiswa'])) {
+            $otp_required = true;
+            $otp_res = ppb_surat_verify_otp('mahasiswa', $norm_id, $otp_code);
+            if (is_wp_error($otp_res)) {
+                wp_send_json_error(['message' => $otp_res->get_error_message()]);
+            }
+        }
     } else {
         $max_batch = (int) $settings['max_batch_dosen'];
         if ($jumlah < 1 || $jumlah > $max_batch) {
             wp_send_json_error(['message' => sprintf('Jumlah nomor untuk Dosen harus antara 1 sampai %d.', $max_batch)]);
         }
-        if (!empty($settings['validate_dosen_nip']) && $jumlah > 1) {
-            $dosen_check = ppb_surat_lookup_dosen_by_nip($identitas);
-            if (!$dosen_check['found']) {
-                wp_send_json_error(['message' => 'NIP tidak ditemukan pada direktori Dosen BK FIP UNM. Permintaan banyak nomor sekaligus hanya tersedia untuk Dosen terdaftar.']);
+        $dosen_check = ppb_surat_lookup_dosen_by_nip($identitas);
+        if (!$dosen_check['found']) {
+            $mhs_dup = ppb_surat_lookup_mahasiswa_by_nim($identitas);
+            if ($mhs_dup['found']) {
+                wp_send_json_error(['message' => 'Identitas yang dimasukkan tercatat sebagai NIM Mahasiswa. Silakan pilih peran Mahasiswa untuk mengajukan surat.']);
+            }
+            if (!empty($settings['validate_dosen_nip'])) {
+                wp_send_json_error(['message' => 'NIP tidak ditemukan pada direktori Dosen BK FIP UNM. Pengajuan peran Dosen hanya tersedia untuk Dosen terdaftar.']);
+            }
+        }
+        if (!empty($settings['require_otp_dosen'])) {
+            $otp_required = true;
+            $otp_res = ppb_surat_verify_otp('dosen', $norm_id, $otp_code);
+            if (is_wp_error($otp_res)) {
+                wp_send_json_error(['message' => $otp_res->get_error_message()]);
             }
         }
     }
@@ -878,6 +1090,9 @@ function ppb_ajax_submit_nomor_surat() {
         }
     }
 
+    if (!empty($otp_required)) {
+        ppb_surat_consume_otp($peran, $norm_id);
+    }
     set_transient($rl_key, $rl_cnt + 1, HOUR_IN_SECONDS);
     $verify_url = add_query_arg('cek', $tracking_code, home_url('/layanan/persuratan/'));
 
@@ -1134,6 +1349,20 @@ function ppb_render_nomor_surat_widget($atts = []) {
                     <span style="display:block;font-size:11.5px;color:#6B7280;margin-top:4px;">Pastikan akses link Google Drive disetel ke "Anyone with the link can view" agar Admin/TU dapat memverifikasi.</span>
                 </div>
 
+                <div id="ppb-ns-otp-box" style="display:none;background:#F0F6F2;border:1.5px solid #0D3B22;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                        <div>
+                            <strong style="font-size:13px;color:#0D3B22;display:block;">🔐 Verifikasi Identitas via OTP Email</strong>
+                            <span id="ppb-ns-otp-hint" style="font-size:12px;color:#374151;">Kode OTP 6 digit akan dikirim ke email resmi yang terdaftar pada direktori.</span>
+                        </div>
+                        <button type="button" id="ppb-ns-send-otp-btn" style="padding:8px 14px;border-radius:9px;border:1.5px solid #0D3B22;background:#0D3B22;color:#F5B82E;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">📩 Kirim Kode OTP</button>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                        <input type="text" id="ppb_ns_otp" name="otp_code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="Masukkan 6 digit kode OTP" style="width:220px;padding:9px 12px;border:1px solid #CBD5E1;border-radius:9px;font-size:14px;font-family:monospace;font-weight:700;letter-spacing:2px;background:#ffffff;">
+                        <span id="ppb-ns-otp-status" style="font-size:12px;color:#374151;"></span>
+                    </div>
+                </div>
+
                 <div id="ppb-ns-error" style="display:none;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:14px;"></div>
 
                 <button type="submit" id="ppb-ns-submit-btn" style="background:#0D3B22;color:#F5B82E;border:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">
@@ -1161,6 +1390,8 @@ function ppb_render_nomor_surat_widget($atts = []) {
     (function(){
         var ajaxUrl = <?php echo wp_json_encode($ajax_url); ?>;
         var nonce   = <?php echo wp_json_encode($nonce); ?>;
+        var requireOtpDosen = <?php echo !empty($settings['require_otp_dosen']) ? 'true' : 'false'; ?>;
+        var requireOtpMhs   = <?php echo !empty($settings['require_otp_mahasiswa']) ? 'true' : 'false'; ?>;
         var root    = document.getElementById('ppb-permintaan-nomor-surat');
         if (!root) return;
 
@@ -1186,6 +1417,23 @@ function ppb_render_nomor_surat_widget($atts = []) {
         var idInput      = document.getElementById('ppb_ns_identitas');
         var checkNipBtn  = document.getElementById('ppb-ns-check-nip');
         var nipStatus    = document.getElementById('ppb-ns-nip-status');
+        var otpBox       = document.getElementById('ppb-ns-otp-box');
+        var otpInput     = document.getElementById('ppb_ns_otp');
+        var sendOtpBtn   = document.getElementById('ppb-ns-send-otp-btn');
+        var otpStatus    = document.getElementById('ppb-ns-otp-status');
+        var otpTimer     = null;
+
+        function isOtpRequiredForRole(isDosen) {
+            return isDosen ? requireOtpDosen : requireOtpMhs;
+        }
+
+        function resetOtpState() {
+            if (otpInput) otpInput.value = '';
+            if (otpStatus) {
+                otpStatus.textContent = '';
+                otpStatus.style.color = '#374151';
+            }
+        }
 
         function syncRoleUI() {
             var selected = root.querySelector('input[name="pemohon_peran"]:checked');
@@ -1206,9 +1454,71 @@ function ppb_render_nomor_surat_widget($atts = []) {
             }
             idLabel.textContent = isDosen ? 'NIP / NIDN Dosen *' : 'NIM Mahasiswa *';
             idInput.placeholder = isDosen ? 'Contoh: 19720817 200212 1 001' : 'Contoh: 220404501001';
+            var needOtp = isOtpRequiredForRole(isDosen);
+            if (otpBox) otpBox.style.display = needOtp ? 'block' : 'none';
+            if (otpInput) otpInput.required = needOtp;
+            resetOtpState();
         }
         roleInputs.forEach(function(r){ r.addEventListener('change', syncRoleUI); });
+        if (idInput) idInput.addEventListener('input', resetOtpState);
         syncRoleUI();
+
+        if (sendOtpBtn) {
+            sendOtpBtn.addEventListener('click', function(){
+                var selected = root.querySelector('input[name="pemohon_peran"]:checked');
+                var peran    = (selected && selected.value === 'dosen') ? 'dosen' : 'mahasiswa';
+                var idVal    = idInput.value.trim();
+                if (!idVal) {
+                    otpStatus.style.color = '#DC2626';
+                    otpStatus.textContent = peran === 'dosen' ? 'Isi NIP/NIDN terlebih dahulu.' : 'Isi NIM terlebih dahulu.';
+                    idInput.focus();
+                    return;
+                }
+                sendOtpBtn.disabled = true;
+                sendOtpBtn.textContent = 'Mengirim OTP...';
+                otpStatus.style.color = '#6B7280';
+                otpStatus.textContent = 'Mengirim kode verifikasi ke email terdaftar...';
+
+                var fd = new FormData();
+                fd.append('action', 'ppb_send_surat_otp');
+                fd.append('nonce', nonce);
+                fd.append('pemohon_peran', peran);
+                fd.append('pemohon_identitas', idVal);
+
+                fetch(ajaxUrl, { method: 'POST', body: fd })
+                    .then(function(r){ return r.json(); })
+                    .then(function(res){
+                        if (res && res.success) {
+                            otpStatus.style.color = '#059669';
+                            otpStatus.textContent = '✓ ' + (res.data && res.data.message ? res.data.message : 'Kode OTP terkirim.');
+                            var sec = (res.data && res.data.cooldown) ? parseInt(res.data.cooldown, 10) : 60;
+                            if (otpTimer) clearInterval(otpTimer);
+                            otpTimer = setInterval(function(){
+                                sec--;
+                                if (sec <= 0) {
+                                    clearInterval(otpTimer);
+                                    sendOtpBtn.disabled = false;
+                                    sendOtpBtn.textContent = '📩 Kirim Ulang OTP';
+                                } else {
+                                    sendOtpBtn.textContent = 'Kirim ulang (' + sec + 'd)';
+                                }
+                            }, 1000);
+                            if (otpInput) otpInput.focus();
+                        } else {
+                            sendOtpBtn.disabled = false;
+                            sendOtpBtn.textContent = '📩 Kirim Kode OTP';
+                            otpStatus.style.color = '#DC2626';
+                            otpStatus.textContent = (res && res.data && res.data.message) ? res.data.message : 'Gagal mengirim kode OTP.';
+                        }
+                    })
+                    .catch(function(){
+                        sendOtpBtn.disabled = false;
+                        sendOtpBtn.textContent = '📩 Kirim Kode OTP';
+                        otpStatus.style.color = '#DC2626';
+                        otpStatus.textContent = 'Terjadi gangguan jaringan saat mengirim OTP.';
+                    });
+            });
+        }
 
         // Check NIP Dosen / NIM Mahasiswa (tombol & otomatis saat selesai isi)
         function runIdentitasLookup() {
@@ -2142,6 +2452,8 @@ function ppb_render_nomor_surat_admin_page() {
                 'pad_digits'             => max(1, min(6, (int) ($_POST['pad_digits'] ?? 3))),
                 'max_batch_dosen'        => max(2, min(200, (int) ($_POST['max_batch_dosen'] ?? 50))),
                 'validate_dosen_nip'     => isset($_POST['validate_dosen_nip']) ? 1 : 0,
+                'require_otp_dosen'      => isset($_POST['require_otp_dosen']) ? 1 : 0,
+                'require_otp_mahasiswa'  => isset($_POST['require_otp_mahasiswa']) ? 1 : 0,
                 'require_registered_nim' => isset($_POST['require_registered_nim']) ? 1 : 0,
                 'require_active_student' => isset($_POST['require_active_student']) ? 1 : 0,
                 'mhs_quota_limit'        => max(0, min(50, (int) ($_POST['mhs_quota_limit'] ?? 1))),
@@ -2733,7 +3045,19 @@ function ppb_render_nomor_surat_admin_page() {
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="validate_dosen_nip" value="1" <?php checked(!empty($settings['validate_dosen_nip'])); ?>>
                             <span class="ppb-sc-switch-track" aria-hidden="true"></span>
-                            <span class="ppb-sc-switch-label">Wajibkan NIP cocok dengan direktori Dosen (<code>ppb_dosen</code>) saat meminta &gt;1 nomor sekaligus</span>
+                            <span class="ppb-sc-switch-label">Wajibkan NIP cocok dengan direktori Dosen (<code>ppb_dosen</code> / <code>dosen-data.json</code>) untuk <strong>semua pengajuan peran Dosen</strong></span>
+                        </label>
+
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_otp_dosen" value="1" <?php checked(!empty($settings['require_otp_dosen'])); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                            <span class="ppb-sc-switch-label">Wajibkan <strong>verifikasi OTP Email</strong> untuk pengajuan <strong>Dosen</strong> (dikirim ke email resmi dosen di direktori, default aktif)</span>
+                        </label>
+
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_otp_mahasiswa" value="1" <?php checked(!empty($settings['require_otp_mahasiswa'])); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                            <span class="ppb-sc-switch-label">Wajibkan <strong>verifikasi OTP Email</strong> untuk pengajuan <strong>Mahasiswa</strong> (dikirim ke email di Master Mahasiswa; pastikan kolom email sudah terisi)</span>
                         </label>
 
                         <label class="ppb-sc-switch">
