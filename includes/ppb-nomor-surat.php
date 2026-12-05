@@ -2801,17 +2801,24 @@ function ppb_render_master_mahasiswa_admin_page() {
     ?>
     <div class="wrap ppb-sc-wrap">
         <style>
-            .ppb-mhs-scroll-wrap { overflow-x: auto; position: relative; max-width: 100%; }
-            .ppb-mhs-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; border: none; }
-            .ppb-mhs-table th, .ppb-mhs-table td { padding: 10px 12px; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid #e2e8f0; font-size: 12.5px; }
+            .ppb-mhs-card-wrap { background: var(--shadcn-card, #ffffff); border: 1px solid var(--shadcn-border, #e2e8f0); border-radius: var(--shadcn-radius, 10px); box-shadow: var(--shadcn-shadow-sm); overflow: clip; }
+            .ppb-mhs-scroll-wrap { overflow-x: auto; overflow-y: visible; position: relative; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; }
+            .ppb-mhs-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; border: none; table-layout: auto; }
+            .ppb-mhs-table th, .ppb-mhs-table td { box-sizing: border-box; padding: 10px 12px; vertical-align: middle; white-space: nowrap; border-bottom: 1px solid #e2e8f0; font-size: 12.5px; }
             .ppb-mhs-table thead th { background: #f8fafc; font-weight: 600; color: #334155; border-bottom: 1px solid #cbd5e1; }
             .ppb-mhs-table tbody tr { background: #ffffff; }
             .ppb-mhs-table tbody tr:nth-child(even) { background: #f8fafc; }
-            .ppb-mhs-table tbody tr:hover { background: #f1f5f9; }
-            .ppb-mhs-sticky-1 { position: sticky; left: 0; z-index: 3; min-width: 136px; width: 136px; background: inherit; }
-            .ppb-mhs-sticky-2 { position: sticky; left: 136px; z-index: 3; min-width: 210px; max-width: 240px; width: 210px; overflow: hidden; text-overflow: ellipsis; background: inherit; box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.10); }
+            .ppb-mhs-table tbody tr:hover td { background: #f1f5f9; }
+            .ppb-mhs-table tbody tr td.ppb-mhs-sticky-1,
+            .ppb-mhs-table tbody tr td.ppb-mhs-sticky-2 { position: -webkit-sticky; position: sticky; z-index: 3; background: #ffffff; }
+            .ppb-mhs-table tbody tr:nth-child(even) td.ppb-mhs-sticky-1,
+            .ppb-mhs-table tbody tr:nth-child(even) td.ppb-mhs-sticky-2 { background: #f8fafc; }
+            .ppb-mhs-table tbody tr:hover td.ppb-mhs-sticky-1,
+            .ppb-mhs-table tbody tr:hover td.ppb-mhs-sticky-2 { background: #f1f5f9; }
+            .ppb-mhs-sticky-1 { left: 0; min-width: 140px; width: 140px; max-width: 140px; }
+            .ppb-mhs-sticky-2 { left: 140px; min-width: 220px; width: 220px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; box-shadow: 4px 0 8px -3px rgba(15, 23, 42, 0.14); border-right: 1px solid #e2e8f0; }
             .ppb-mhs-table thead th.ppb-mhs-sticky-1,
-            .ppb-mhs-table thead th.ppb-mhs-sticky-2 { z-index: 5; background: #f8fafc; }
+            .ppb-mhs-table thead th.ppb-mhs-sticky-2 { position: -webkit-sticky; position: sticky; z-index: 5; background: #f8fafc; }
             .ppb-mhs-cell-wrap { white-space: normal; min-width: 180px; max-width: 260px; line-height: 1.35; }
             .ppb-mhs-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
             .ppb-mhs-page-info { font-size: 12.5px; color: #475569; }
@@ -2969,7 +2976,7 @@ function ppb_render_master_mahasiswa_admin_page() {
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">Reset</a>
         </form>
 
-        <div class="ppb-sc-card ppb-sc-table-wrap">
+        <div class="ppb-mhs-card-wrap">
             <!-- Desktop Table with Frozen NIM & Nama -->
             <div class="ppb-mhs-scroll-wrap ppb-mhs-desktop-only">
                 <table class="wp-list-table widefat ppb-mhs-table">
