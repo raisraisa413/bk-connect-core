@@ -810,7 +810,7 @@ add_action('admin_head', function() {
             --shadcn-radius: 0.5rem;
             --shadcn-radius-sm: 0.375rem;
             --shadcn-radius-md: 0.5rem;
-            --shadcn-container-max: 1280px;
+            --shadcn-container-max: 100%;
             --shadcn-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
         }
 
@@ -1066,7 +1066,7 @@ add_action('admin_head', function() {
         .wrap.ppb-sc-wrap,
         .ppb-sc-wrap {
             width: 100%;
-            max-width: var(--shadcn-container-max, 1280px);
+            max-width: var(--shadcn-container-max, 100%);
             margin: 16px auto 28px;
             box-sizing: border-box;
             color: var(--shadcn-fg);
@@ -2046,7 +2046,7 @@ add_action('admin_head', function() {
             border: 1px solid var(--shadcn-border, #e4e4e7);
             border-radius: var(--shadcn-radius, 0.5rem);
             width: 100%;
-            max-width: var(--shadcn-container-max, 1280px);
+            max-width: var(--shadcn-container-max, 100%);
             margin: 16px auto 14px;
             padding: 12px 16px;
             box-sizing: border-box;
