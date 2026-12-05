@@ -9,7 +9,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PPB_SURAT_DB_VERSION', '1.0.3');
+define('PPB_SURAT_DB_VERSION', '1.0.4');
 
 /* ========================================================================== */
 /* 1. DATABASE TABLE & DEFAULTS                                               */
@@ -82,10 +82,27 @@ function ppb_surat_maybe_install_table() {
         jenjang VARCHAR(16) NOT NULL DEFAULT 's1',
         angkatan SMALLINT UNSIGNED NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'aktif',
+        jenis_kelamin VARCHAR(4) NULL,
+        tempat_lahir VARCHAR(100) NULL,
+        tgl_lahir VARCHAR(20) NULL,
+        agama VARCHAR(32) NULL,
+        email VARCHAR(191) NULL,
+        no_hp VARCHAR(32) NULL,
+        alamat TEXT NULL,
+        nama_sekolah VARCHAR(191) NULL,
+        jurusan_sekolah VARCHAR(100) NULL,
+        tahun_lulus_sekolah SMALLINT UNSIGNED NULL,
+        jalur_penerimaan VARCHAR(50) NULL,
+        semester_awal VARCHAR(16) NULL,
+        batas_studi VARCHAR(16) NULL,
+        tgl_lulus VARCHAR(20) NULL,
+        nomor_sk_kelulusan VARCHAR(100) NULL,
+        nomor_seri_ijazah VARCHAR(100) NULL,
         updated_at DATETIME NOT NULL,
         PRIMARY KEY (id),
         UNIQUE KEY uniq_nim (nim),
-        KEY idx_status_jenjang (status, jenjang)
+        KEY idx_status_jenjang (status, jenjang),
+        KEY idx_angkatan (angkatan)
     ) {$charset};";
 
     dbDelta($sql);
@@ -458,6 +475,152 @@ function ppb_surat_lookup_mahasiswa_by_nim($nim_input) {
         'jenjang' => (string) ($row['jenjang'] ?: 's1'),
         'status'  => (string) ($row['status'] ?: 'aktif'),
     ];
+}
+}
+
+if (!function_exists('ppb_surat_import_mhs_rows')) {
+function ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now) {
+    global $wpdb;
+    if (empty($parsed_rows) || !is_array($parsed_rows)) {
+        return 0;
+    }
+
+    $col_aliases = [
+        'nim'                 => ['nim', 'c_npm', 'npm'],
+        'nama'                => ['nama lengkap', 'nama_mahasiswa', 'nama', 'nama mahasiswa'],
+        'jenjang'             => ['jenjang'],
+        'angkatan'            => ['angkatan', 'tahun_masuk', 'tahun masuk'],
+        'status'              => ['status', 'status_ket', 'status_kode', 'c_kode_status_aktif_mhs'],
+        'jenis_kelamin'       => ['jenis kelamin', 'jenis_kelamin', 'jk'],
+        'tempat_lahir'        => ['tempat lahir', 'tempat_lahir'],
+        'tgl_lahir'           => ['tanggal lahir', 'tgl_lahir'],
+        'agama'               => ['agama', 'c_kode_agama'],
+        'email'               => ['email'],
+        'no_hp'               => ['no hp', 'no_hp', 'hp', 'whatsapp'],
+        'alamat'              => ['alamat'],
+        'nama_sekolah'        => ['asal sekolah', 'nama_sekolah', 'sekolah'],
+        'jurusan_sekolah'     => ['jurusan sekolah', 'jurusan_sekolah'],
+        'tahun_lulus_sekolah' => ['tahun lulus sekolah', 'tahun_lulus_sekolah', 'tahun_lulus'],
+        'jalur_penerimaan'    => ['jalur penerimaan', 'jalur_penerimaan', 'c_kode_jalur_penerimaan'],
+        'semester_awal'       => ['semester awal', 'semester_awal', 'thn_semester_awal_masuk'],
+        'batas_studi'         => ['batas studi', 'batas_studi'],
+        'tgl_lulus'           => ['tanggal lulus', 'tgl_lulus'],
+        'nomor_sk_kelulusan'  => ['nomor sk kelulusan', 'nomor_sk_kelulusan'],
+        'nomor_seri_ijazah'   => ['nomor seri ijazah', 'nomor_seri_ijazah'],
+    ];
+    $default_order = array_keys($col_aliases);
+
+    $col_map    = [];
+    $start_idx  = 0;
+    $first_row  = reset($parsed_rows);
+    if (is_array($first_row)) {
+        $norm_headers = array_map(function($h) {
+            return strtolower(trim(preg_replace('/\s+/', ' ', (string) $h)));
+        }, $first_row);
+        $has_nim_hdr = false;
+        foreach ($norm_headers as $nh) {
+            if (in_array($nh, ['nim', 'c_npm', 'npm'], true)) {
+                $has_nim_hdr = true;
+                break;
+            }
+        }
+        if ($has_nim_hdr) {
+            $start_idx = 1;
+            foreach ($col_aliases as $field => $aliases) {
+                foreach ($norm_headers as $c_idx => $nh) {
+                    if (in_array($nh, $aliases, true)) {
+                        $col_map[$field] = $c_idx;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if (empty($col_map)) {
+        foreach ($default_order as $pos => $field) {
+            $col_map[$field] = $pos;
+        }
+    }
+
+    $clean_str = function($val) {
+        $s = trim(sanitize_text_field((string) ($val ?? '')));
+        return ($s === '' || $s === '-' || $s === '0000-00-00') ? null : $s;
+    };
+    $get_val = function($r, $field) use ($col_map) {
+        if (!isset($col_map[$field])) return null;
+        return $r[$col_map[$field]] ?? null;
+    };
+
+    $cnt_ok = 0;
+    $row_list = array_values($parsed_rows);
+    for ($i = $start_idx; $i < count($row_list); $i++) {
+        $r = $row_list[$i];
+        if (!is_array($r) || count($r) < 2) continue;
+
+        $nim_val = ppb_surat_normalize_id((string) ($get_val($r, 'nim') ?? ''));
+        $nm_val  = trim(sanitize_text_field((string) ($get_val($r, 'nama') ?? '')));
+        if ($nim_val === '' || $nm_val === '') continue;
+
+        $j_raw = strtolower(trim((string) ($get_val($r, 'jenjang') ?? 's1')));
+        $j_val = in_array($j_raw, ['s1', 's2', 's3'], true) ? $j_raw : (strpos($j_raw, '2') !== false ? 's2' : (strpos($j_raw, '3') !== false ? 's3' : 's1'));
+
+        $a_raw = trim((string) ($get_val($r, 'angkatan') ?? ''));
+        $a_val = ($a_raw !== '' && (int) $a_raw > 0) ? (int) $a_raw : null;
+
+        $s_raw = strtolower(trim((string) ($get_val($r, 'status') ?? 'aktif')));
+        if (in_array($s_raw, ['aktif', 'a'], true)) {
+            $s_val = 'aktif';
+        } elseif (in_array($s_raw, ['lulus', 'l'], true)) {
+            $s_val = 'lulus';
+        } elseif (in_array($s_raw, ['cuti', 'c'], true)) {
+            $s_val = 'cuti';
+        } elseif (in_array($s_raw, ['nonaktif', 'non-aktif', 'keluar', 'tidak aktif', 'tidak aktif / do', 'k', 't', 'n'], true)) {
+            $s_val = 'nonaktif';
+        } else {
+            $s_val = 'aktif';
+        }
+
+        $hp_raw = $clean_str($get_val($r, 'no_hp'));
+        if ($hp_raw !== null) {
+            $hp_digits = preg_replace('/[^0-9]/', '', $hp_raw);
+            if (strpos($hp_digits, '628') === 0) {
+                $hp_digits = '0' . substr($hp_digits, 2);
+            } elseif (strpos($hp_digits, '8') === 0 && strlen($hp_digits) >= 9) {
+                $hp_digits = '0' . $hp_digits;
+            }
+            $hp_raw = $hp_digits !== '' ? $hp_digits : null;
+        }
+
+        $tls_raw = $clean_str($get_val($r, 'tahun_lulus_sekolah'));
+        $tls_val = ($tls_raw !== null && (int) $tls_raw > 0) ? (int) $tls_raw : null;
+
+        $wpdb->replace($mhs_table, [
+            'nim'                 => $nim_val,
+            'nama'                => $nm_val,
+            'jenjang'             => $j_val,
+            'angkatan'            => $a_val,
+            'status'              => $s_val,
+            'jenis_kelamin'       => $clean_str($get_val($r, 'jenis_kelamin')),
+            'tempat_lahir'        => $clean_str($get_val($r, 'tempat_lahir')),
+            'tgl_lahir'           => $clean_str($get_val($r, 'tgl_lahir')),
+            'agama'               => $clean_str($get_val($r, 'agama')),
+            'email'               => $clean_str($get_val($r, 'email')),
+            'no_hp'               => $hp_raw,
+            'alamat'              => $clean_str($get_val($r, 'alamat')),
+            'nama_sekolah'        => $clean_str($get_val($r, 'nama_sekolah')),
+            'jurusan_sekolah'     => $clean_str($get_val($r, 'jurusan_sekolah')),
+            'tahun_lulus_sekolah' => $tls_val,
+            'jalur_penerimaan'    => $clean_str($get_val($r, 'jalur_penerimaan')),
+            'semester_awal'       => $clean_str($get_val($r, 'semester_awal')),
+            'batas_studi'         => $clean_str($get_val($r, 'batas_studi')),
+            'tgl_lulus'           => $clean_str($get_val($r, 'tgl_lulus')),
+            'nomor_sk_kelulusan'  => $clean_str($get_val($r, 'nomor_sk_kelulusan')),
+            'nomor_seri_ijazah'   => $clean_str($get_val($r, 'nomor_seri_ijazah')),
+            'updated_at'          => $now,
+        ]);
+        $cnt_ok++;
+    }
+    return $cnt_ok;
 }
 }
 
@@ -1391,15 +1554,31 @@ function ppb_surat_handle_admin_export() {
         global $wpdb;
         $mhs_table = ppb_surat_mhs_table_name();
         $mode      = sanitize_key(wp_unslash($_GET['ppb_mhs_export']));
-        $headers   = ['NIM', 'Nama Lengkap', 'Jenjang', 'Angkatan', 'Status'];
+        $headers   = [
+            'NIM', 'Nama Lengkap', 'Jenjang', 'Angkatan', 'Status',
+            'Jenis Kelamin', 'Tempat Lahir', 'Tanggal Lahir', 'Agama', 'Email',
+            'No HP', 'Alamat', 'Asal Sekolah', 'Jurusan Sekolah', 'Tahun Lulus Sekolah',
+            'Jalur Penerimaan', 'Semester Awal', 'Batas Studi', 'Tanggal Lulus',
+            'Nomor SK Kelulusan', 'Nomor Seri Ijazah',
+        ];
         $rows_out  = [];
 
         if ($mode === 'template') {
-            $rows_out[] = ['220404501001', 'Contoh Mahasiswa S1', 'S1', '2022', 'Aktif'];
-            $rows_out[] = ['230404502002', 'Contoh Mahasiswa S2', 'S2', '2023', 'Aktif'];
+            $rows_out[] = [
+                '220404501001', 'Contoh Mahasiswa S1', 'S1', '2022', 'Aktif',
+                'P', 'Makassar', '2004-05-12', 'Islam', 'contoh.mhs@gmail.com',
+                '081234567890', 'Jl. Pendidikan No. 1', 'SMAN 1 Makassar', 'SMA/MA IPA', '2022',
+                'SNMPTN', '20221', '20282', '', '', '',
+            ];
+            $rows_out[] = [
+                '200404500001', 'Contoh Alumni S1', 'S1', '2020', 'Lulus',
+                'L', 'Soppeng', '2002-07-12', 'Islam', 'alumni.bk@gmail.com',
+                '085256423816', 'Jl. Merdeka No. 10', 'SMAN 2 Soppeng', 'SMA/MA IPS', '2020',
+                'SBMPTN', '20201', '20262', '2025-01-09', '270/UN36.4/PP/2025', '001036862012025100014',
+            ];
             $fname = 'Template-Import-Mahasiswa';
         } else {
-            $m_rows = $wpdb->get_results("SELECT nim, nama, jenjang, angkatan, status FROM {$mhs_table} ORDER BY angkatan DESC, nim ASC", ARRAY_A);
+            $m_rows = $wpdb->get_results("SELECT * FROM {$mhs_table} ORDER BY angkatan DESC, nim ASC", ARRAY_A);
             foreach ($m_rows as $mr) {
                 $rows_out[] = [
                     (string) $mr['nim'],
@@ -1407,6 +1586,22 @@ function ppb_surat_handle_admin_export() {
                     strtoupper((string) $mr['jenjang']),
                     $mr['angkatan'] ? (int) $mr['angkatan'] : '',
                     ucfirst((string) $mr['status']),
+                    (string) ($mr['jenis_kelamin'] ?? ''),
+                    (string) ($mr['tempat_lahir'] ?? ''),
+                    (string) ($mr['tgl_lahir'] ?? ''),
+                    (string) ($mr['agama'] ?? ''),
+                    (string) ($mr['email'] ?? ''),
+                    (string) ($mr['no_hp'] ?? ''),
+                    (string) ($mr['alamat'] ?? ''),
+                    (string) ($mr['nama_sekolah'] ?? ''),
+                    (string) ($mr['jurusan_sekolah'] ?? ''),
+                    !empty($mr['tahun_lulus_sekolah']) ? (int) $mr['tahun_lulus_sekolah'] : '',
+                    (string) ($mr['jalur_penerimaan'] ?? ''),
+                    (string) ($mr['semester_awal'] ?? ''),
+                    (string) ($mr['batas_studi'] ?? ''),
+                    (string) ($mr['tgl_lulus'] ?? ''),
+                    (string) ($mr['nomor_sk_kelulusan'] ?? ''),
+                    (string) ($mr['nomor_seri_ijazah'] ?? ''),
                 ];
             }
             $fname = 'Master-Data-Mahasiswa-' . current_time('Y-m-d');
@@ -1887,31 +2082,7 @@ function ppb_render_nomor_surat_admin_page() {
                     }
                 }
 
-                $cnt_ok = 0;
-                foreach ($parsed_rows as $idx => $r) {
-                    if (!is_array($r) || count($r) < 2) continue;
-                    $c0 = trim((string) ($r[0] ?? ''));
-                    if ($idx === 0 && stripos($c0, 'nim') !== false) continue;
-                    $nim_val = ppb_surat_normalize_id($c0);
-                    $nm_val  = trim(sanitize_text_field((string) ($r[1] ?? '')));
-                    if ($nim_val === '' || $nm_val === '') continue;
-
-                    $j_raw = strtolower(trim((string) ($r[2] ?? 's1')));
-                    $j_val = in_array($j_raw, ['s1', 's2', 's3'], true) ? $j_raw : (strpos($j_raw, '2') !== false ? 's2' : (strpos($j_raw, '3') !== false ? 's3' : 's1'));
-                    $a_val = isset($r[3]) && trim((string) $r[3]) !== '' ? (int) $r[3] : null;
-                    $s_raw = strtolower(trim((string) ($r[4] ?? 'aktif')));
-                    $s_val = in_array($s_raw, ['aktif', 'cuti', 'lulus', 'nonaktif'], true) ? $s_raw : 'aktif';
-
-                    $wpdb->replace($mhs_table, [
-                        'nim'        => $nim_val,
-                        'nama'       => $nm_val,
-                        'jenjang'    => $j_val,
-                        'angkatan'   => $a_val,
-                        'status'     => $s_val,
-                        'updated_at' => $now,
-                    ]);
-                    $cnt_ok++;
-                }
+                $cnt_ok = ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now);
 
                 if ($cnt_ok > 0) {
                     $notice = sprintf('Impor selesai: %d data mahasiswa berhasil ditambahkan/diperbarui.', $cnt_ok);
@@ -2551,31 +2722,7 @@ function ppb_render_master_mahasiswa_admin_page() {
                     }
                 }
 
-                $cnt_ok = 0;
-                foreach ($parsed_rows as $idx => $r) {
-                    if (!is_array($r) || count($r) < 2) continue;
-                    $c0 = trim((string) ($r[0] ?? ''));
-                    if ($idx === 0 && stripos($c0, 'nim') !== false) continue;
-                    $nim_val = ppb_surat_normalize_id($c0);
-                    $nm_val  = trim(sanitize_text_field((string) ($r[1] ?? '')));
-                    if ($nim_val === '' || $nm_val === '') continue;
-
-                    $j_raw = strtolower(trim((string) ($r[2] ?? 's1')));
-                    $j_val = in_array($j_raw, ['s1', 's2', 's3'], true) ? $j_raw : (strpos($j_raw, '2') !== false ? 's2' : (strpos($j_raw, '3') !== false ? 's3' : 's1'));
-                    $a_val = isset($r[3]) && trim((string) $r[3]) !== '' ? (int) $r[3] : null;
-                    $s_raw = strtolower(trim((string) ($r[4] ?? 'aktif')));
-                    $s_val = in_array($s_raw, ['aktif', 'cuti', 'lulus', 'nonaktif'], true) ? $s_raw : 'aktif';
-
-                    $wpdb->replace($mhs_table, [
-                        'nim'        => $nim_val,
-                        'nama'       => $nm_val,
-                        'jenjang'    => $j_val,
-                        'angkatan'   => $a_val,
-                        'status'     => $s_val,
-                        'updated_at' => $now,
-                    ]);
-                    $cnt_ok++;
-                }
+                $cnt_ok = ppb_surat_import_mhs_rows($parsed_rows, $mhs_table, $now);
 
                 if ($cnt_ok > 0) {
                     $notice = sprintf('Impor selesai: %d data mahasiswa berhasil ditambahkan/diperbarui.', $cnt_ok);
@@ -2649,7 +2796,7 @@ function ppb_render_master_mahasiswa_admin_page() {
                 <div class="ppb-sc-card-header">
                     <div>
                         <h3 class="ppb-sc-card-title">📥 Import Massal Data Mahasiswa (.xlsx / .csv)</h3>
-                        <p class="ppb-sc-card-desc">Kolom berurutan: <code>NIM | Nama Lengkap | Jenjang | Angkatan | Status</code>.</p>
+                        <p class="ppb-sc-card-desc">Mendukung file Master 21 kolom (<code>NIM</code>, <code>Nama Lengkap</code>, <code>Jenjang</code>, <code>Angkatan</code>, <code>Status</code>, demografi, kontak, &amp; kelulusan) maupun template ringkas 5 kolom (dicocokkan otomatis lewat nama header).</p>
                     </div>
                 </div>
                 <div class="ppb-sc-card-body ppb-sc-stack">
