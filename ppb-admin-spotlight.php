@@ -222,13 +222,158 @@ function ppb_get_spotlight_slides() {
 
 if (!function_exists('ppb_get_spotlight_settings')) {
 function ppb_get_spotlight_settings() {
+    $auto_count = (int) get_option('ppb_spotlight_auto_news_count', 3);
+    if ($auto_count < 0) $auto_count = 0;
+    if ($auto_count > 5) $auto_count = 5;
+
+    $auto_pos = get_option('ppb_spotlight_auto_news_position', 'after');
+    if (!in_array($auto_pos, ['after', 'before'], true)) {
+        $auto_pos = 'after';
+    }
+
     return [
         'autoplay'           => get_option('ppb_spotlight_autoplay', '1'),
         'speed'              => (int)get_option('ppb_spotlight_speed', 8),
         'fit_mode'           => get_option('ppb_spotlight_fit_mode', 'cover'),
         'height_mode'        => get_option('ppb_spotlight_height', 'fullscreen'),
         'mobile_height_mode' => get_option('ppb_spotlight_mobile_height', 'fullscreen'),
+        'auto_news_count'    => $auto_count,
+        'auto_news_position' => $auto_pos,
     ];
+}
+}
+
+if (!function_exists('ppb_get_auto_news_spotlight_slides')) {
+function ppb_get_auto_news_spotlight_slides($count = 3, $exclude_post_ids = []) {
+    $count = max(0, min(5, (int) $count));
+    if ($count === 0 || !function_exists('get_posts')) {
+        return [];
+    }
+
+    $exclude_ids = array_values(array_unique(array_filter(array_map('intval', (array) $exclude_post_ids))));
+
+    $query_args = [
+        'post_type'      => 'post',
+        'post_status'    => 'publish',
+        'posts_per_page' => max(15, $count * 4),
+        'orderby'        => 'date',
+        'order'          => 'DESC',
+        'no_found_rows'  => true,
+        'meta_query'     => [
+            'relation' => 'AND',
+            [
+                'key'     => '_thumbnail_id',
+                'compare' => 'EXISTS',
+            ],
+            [
+                'relation' => 'OR',
+                [
+                    'key'     => '_ppb_berita_exclude_spotlight',
+                    'compare' => 'NOT EXISTS',
+                ],
+                [
+                    'key'     => '_ppb_berita_exclude_spotlight',
+                    'value'   => '1',
+                    'compare' => '!=',
+                ],
+            ],
+        ],
+    ];
+    if (!empty($exclude_ids)) {
+        $query_args['post__not_in'] = $exclude_ids;
+    }
+
+    $posts = get_posts($query_args);
+    if (empty($posts)) {
+        return [];
+    }
+
+    $auto_slides = [];
+    foreach ($posts as $p) {
+        if (!has_post_thumbnail($p->ID)) {
+            continue;
+        }
+        $thumb_url = (string) get_the_post_thumbnail_url($p->ID, 'large');
+        if ($thumb_url === '') {
+            continue;
+        }
+
+        $cats = get_the_category($p->ID);
+        $cat_name = (!empty($cats) && !is_wp_error($cats)) ? $cats[0]->name : 'Warta & Berita';
+
+        $ringkasan = get_post_meta($p->ID, '_ppb_berita_ringkasan', true);
+        if (empty($ringkasan)) {
+            $ringkasan = has_excerpt($p->ID) ? get_the_excerpt($p->ID) : wp_strip_all_tags($p->post_content);
+        }
+        $ringkasan = wp_trim_words(trim((string) $ringkasan), 24, '…');
+        $permalink = get_permalink($p->ID);
+        $date_str  = get_the_date('d M Y', $p->ID);
+
+        $auto_slides[] = [
+            'id'               => 'auto-news-' . (int) $p->ID,
+            'type'             => 'pinned_post',
+            'display_mode'     => 'poster',
+            'mobile_layout'    => 'stacked',
+            'device_target'    => 'all',
+            'mode_tag'         => function_exists('mb_strtoupper') ? mb_strtoupper($cat_name, 'UTF-8') : strtoupper($cat_name),
+            'kicker'           => 'Warta Terkini · ' . $cat_name . ' · ' . $date_str,
+            'eyebrow'          => '',
+            'headline'         => get_the_title($p->ID),
+            'summary'          => $ringkasan,
+            'caption_title'    => get_the_title($p->ID),
+            'video_url'        => '',
+            'image_url'        => $thumb_url,
+            'image_mobile_url' => '',
+            'target_url'       => $permalink,
+            'action_text'      => 'Baca Berita',
+            'prompt_text'      => 'Baca Berita Selengkapnya',
+            'prompt_url'       => $permalink,
+            'metrics'          => [],
+            'pinned_post_id'   => (int) $p->ID,
+            'active'           => 1,
+            'is_auto_news'     => true,
+        ];
+
+        if (count($auto_slides) >= $count) {
+            break;
+        }
+    }
+
+    return $auto_slides;
+}
+}
+
+if (!function_exists('ppb_get_effective_spotlight_slides')) {
+function ppb_get_effective_spotlight_slides() {
+    $manual_slides = ppb_get_spotlight_slides();
+    $active_manual = array_values(array_filter($manual_slides, function($s) {
+        return !isset($s['active']) || !empty($s['active']);
+    }));
+
+    $settings = ppb_get_spotlight_settings();
+    $auto_count = (int) ($settings['auto_news_count'] ?? 3);
+    if ($auto_count <= 0) {
+        return $manual_slides;
+    }
+
+    $pinned_ids = [];
+    foreach ($active_manual as $ms) {
+        if (($ms['type'] ?? '') === 'pinned_post' && !empty($ms['pinned_post_id'])) {
+            $pinned_ids[] = (int) $ms['pinned_post_id'];
+        }
+    }
+
+    $auto_slides = ppb_get_auto_news_spotlight_slides($auto_count, $pinned_ids);
+    if (empty($auto_slides)) {
+        return $manual_slides;
+    }
+
+    $position = $settings['auto_news_position'] ?? 'after';
+    if ($position === 'before') {
+        return array_merge($auto_slides, $active_manual);
+    }
+
+    return array_merge($active_manual, $auto_slides);
 }
 }
 
@@ -351,6 +496,32 @@ function ppb_handle_spotlight_admin_actions() {
         update_option('ppb_spotlight_fit_mode', sanitize_text_field($_POST['spotlight_fit_mode'] ?? 'cover'));
         update_option('ppb_spotlight_height', sanitize_text_field($_POST['spotlight_height'] ?? 'fullscreen'));
         update_option('ppb_spotlight_mobile_height', sanitize_text_field($_POST['spotlight_mobile_height'] ?? 'fullscreen'));
+
+        $auto_news_count = max(0, min(5, (int) ($_POST['spotlight_auto_news_count'] ?? 3)));
+        update_option('ppb_spotlight_auto_news_count', $auto_news_count);
+
+        $auto_news_pos = sanitize_text_field($_POST['spotlight_auto_news_position'] ?? 'after');
+        if (!in_array($auto_news_pos, ['after', 'before'], true)) {
+            $auto_news_pos = 'after';
+        }
+        update_option('ppb_spotlight_auto_news_position', $auto_news_pos);
+
+        if (isset($_POST['auto_news_listed_ids']) && is_array($_POST['auto_news_listed_ids'])) {
+            $listed_ids   = array_map('intval', wp_unslash($_POST['auto_news_listed_ids']));
+            $excluded_ids = isset($_POST['exclude_spotlight_posts']) && is_array($_POST['exclude_spotlight_posts'])
+                ? array_map('intval', wp_unslash($_POST['exclude_spotlight_posts']))
+                : [];
+            $excluded_map = array_flip($excluded_ids);
+
+            foreach ($listed_ids as $lid) {
+                if ($lid <= 0) continue;
+                if (isset($excluded_map[$lid])) {
+                    update_post_meta($lid, '_ppb_berita_exclude_spotlight', '1');
+                } else {
+                    delete_post_meta($lid, '_ppb_berita_exclude_spotlight');
+                }
+            }
+        }
 
         add_settings_error('ppb_spotlight_notices', 'saved', 'Semua perubahan Spotlight Beranda berhasil disimpan!', 'success');
     } elseif ($action === 'reset_default') {
@@ -778,6 +949,94 @@ function ppb_render_spotlight_admin_page() {
                         <option value="cinema" <?php selected($settings['mobile_height_mode'] ?? 'fullscreen', 'cinema'); ?>>Proporsional Cinema (72vh)</option>
                     </select>
                 </div>
+
+                <div>
+                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Berita Otomatis di Spotlight:</label>
+                    <select name="spotlight_auto_news_count" style="border-radius:6px;padding:4px 10px;border:1px solid #CBD5E1;font-size:13px;width:100%;">
+                        <option value="0" <?php selected((int) ($settings['auto_news_count'] ?? 3), 0); ?>>Nonaktif (0 berita)</option>
+                        <option value="1" <?php selected((int) ($settings['auto_news_count'] ?? 3), 1); ?>>1 Berita Terbaru</option>
+                        <option value="2" <?php selected((int) ($settings['auto_news_count'] ?? 3), 2); ?>>2 Berita Terbaru</option>
+                        <option value="3" <?php selected((int) ($settings['auto_news_count'] ?? 3), 3); ?>>3 Berita Terbaru (Bawaan)</option>
+                        <option value="4" <?php selected((int) ($settings['auto_news_count'] ?? 3), 4); ?>>4 Berita Terbaru</option>
+                        <option value="5" <?php selected((int) ($settings['auto_news_count'] ?? 3), 5); ?>>5 Berita Terbaru</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Posisi Slide Berita Otomatis:</label>
+                    <select name="spotlight_auto_news_position" style="border-radius:6px;padding:4px 10px;border:1px solid #CBD5E1;font-size:13px;width:100%;">
+                        <option value="after" <?php selected($settings['auto_news_position'] ?? 'after', 'after'); ?>>Setelah Slide Manual (Bawaan)</option>
+                        <option value="before" <?php selected($settings['auto_news_position'] ?? 'after', 'before'); ?>>Sebelum Slide Manual (Paling Awal)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Berita Terbaru Otomatis & Pengecualian Cepat -->
+            <?php
+            $preview_recent_posts = array_slice((array) $recent_posts, 0, 12);
+            $auto_news_preview = function_exists('ppb_get_auto_news_spotlight_slides')
+                ? ppb_get_auto_news_spotlight_slides((int) ($settings['auto_news_count'] ?? 3))
+                : [];
+            $active_auto_ids = array_map(function($s) { return (int) ($s['pinned_post_id'] ?? 0); }, $auto_news_preview);
+            ?>
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:18px 22px;margin-bottom:24px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                    <div>
+                        <h3 style="margin:0 0 4px;font-size:15.5px;font-weight:700;color:#0D3B22;">
+                            Berita Terbaru Otomatis &amp; Pengecualian Cepat
+                        </h3>
+                        <p style="margin:0;font-size:12.5px;color:#475569;line-height:1.5;">
+                            Sistem otomatis mengambil <strong><?php echo (int) ($settings['auto_news_count'] ?? 3); ?> berita terbaru</strong> yang memiliki foto sampul. Centang <em>Kecualikan</em> pada berita tertentu jika tidak ingin menampilkannya di Spotlight Beranda.
+                        </p>
+                    </div>
+                    <a href="<?php echo esc_url(admin_url('edit.php')); ?>" class="button" style="border-radius:6px;font-weight:600;">
+                        Kelola Semua Berita &rarr;
+                    </a>
+                </div>
+
+                <?php if (empty($preview_recent_posts)) : ?>
+                    <p style="margin:0;font-size:13px;color:#64748B;">Belum ada berita terbit.</p>
+                <?php else : ?>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;">
+                        <?php foreach ($preview_recent_posts as $rp) :
+                            $rp_id        = (int) $rp->ID;
+                            $rp_has_thumb = has_post_thumbnail($rp_id);
+                            $rp_thumb     = $rp_has_thumb ? get_the_post_thumbnail_url($rp_id, 'thumbnail') : '';
+                            $rp_excluded  = (get_post_meta($rp_id, '_ppb_berita_exclude_spotlight', true) === '1');
+                            $rp_in_spot   = in_array($rp_id, $active_auto_ids, true);
+                            $rp_cats      = get_the_category($rp_id);
+                            $rp_cat_name  = (!empty($rp_cats) && !is_wp_error($rp_cats)) ? $rp_cats[0]->name : 'Berita';
+                        ?>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid <?php echo $rp_in_spot ? '#86EFAC' : '#E2E8F0'; ?>;background:<?php echo $rp_in_spot ? '#F0FDF4' : '#F8FAFC'; ?>;border-radius:8px;">
+                            <input type="hidden" name="auto_news_listed_ids[]" value="<?php echo $rp_id; ?>">
+                            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                                <?php if ($rp_thumb) : ?>
+                                    <img src="<?php echo esc_url($rp_thumb); ?>" alt="" style="width:44px;height:36px;object-fit:cover;border-radius:5px;flex-shrink:0;border:1px solid #CBD5E1;">
+                                <?php else : ?>
+                                    <div style="width:44px;height:36px;border-radius:5px;background:#E2E8F0;color:#475569;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;flex-shrink:0;">No Foto</div>
+                                <?php endif; ?>
+                                <div style="min-width:0;">
+                                    <div style="font-size:12.5px;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?php echo esc_attr($rp->post_title); ?>">
+                                        <?php echo esc_html($rp->post_title); ?>
+                                    </div>
+                                    <div style="font-size:11px;color:#64748B;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                        <span><?php echo esc_html($rp_cat_name); ?> &middot; <?php echo esc_html(get_the_date('d M Y', $rp_id)); ?></span>
+                                        <?php if ($rp_in_spot) : ?>
+                                            <span style="background:#0D3B22;color:#F5B82E;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:700;">Aktif di Spotlight</span>
+                                        <?php elseif (!$rp_has_thumb) : ?>
+                                            <span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:600;">Tanpa Foto (Dilewati)</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#334155;cursor:pointer;flex-shrink:0;white-space:nowrap;">
+                                <input type="checkbox" name="exclude_spotlight_posts[]" value="<?php echo $rp_id; ?>" <?php checked($rp_excluded); ?>>
+                                <span>Kecualikan</span>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <!-- List Header -->

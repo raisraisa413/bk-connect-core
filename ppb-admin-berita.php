@@ -481,6 +481,17 @@ function ppb_berita_render_meta_box($post) {
             </select>
         </div>
     </div>
+
+    <?php $exclude_spotlight = get_post_meta($post->ID, '_ppb_berita_exclude_spotlight', true); ?>
+    <div class="ppb-berita-row" style="margin-top:8px;padding:12px 14px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-weight:600;color:#0F172A;">
+            <input type="checkbox" name="ppb_berita_exclude_spotlight" value="1" <?php checked($exclude_spotlight, '1'); ?>>
+            <span>Jangan tampilkan di Spotlight Beranda (kecualikan dari 3–5 berita otomatis)</span>
+        </label>
+        <span class="ppb-berita-hint" style="margin-left:24px;">
+            Secara bawaan, 3–5 berita terbaru yang memiliki foto sampul otomatis tampil di Hero Spotlight Beranda. Centang opsi ini jika berita ini tidak ingin dimasukkan ke Spotlight.
+        </span>
+    </div>
     <?php
 }
 }
@@ -522,6 +533,12 @@ function ppb_berita_save_meta($post_id) {
 
     if (isset($_POST['ppb_berita_author_role'])) {
         update_post_meta($post_id, '_ppb_berita_author_role', sanitize_text_field($_POST['ppb_berita_author_role']));
+    }
+
+    if (!empty($_POST['ppb_berita_exclude_spotlight'])) {
+        update_post_meta($post_id, '_ppb_berita_exclude_spotlight', '1');
+    } else {
+        delete_post_meta($post_id, '_ppb_berita_exclude_spotlight');
     }
 
     // Purge element cache untuk halaman Berita (Post 20)
@@ -571,6 +588,9 @@ add_action('manage_post_posts_custom_column', function($column, $post_id) {
                 echo '<span style="background:' . $bg . ';color:' . $color . ';font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:9999px;">' . esc_html($c->name) . '</span>';
             } else {
                 echo '-';
+            }
+            if (get_post_meta($post_id, '_ppb_berita_exclude_spotlight', true) === '1') {
+                echo '<div style="margin-top:4px;"><span style="background:#FEE2E2;color:#991B1B;font-size:10px;font-weight:600;padding:1px 6px;border-radius:9999px;">Dikecualikan dari Spotlight</span></div>';
             }
             break;
 
