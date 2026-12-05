@@ -3228,15 +3228,8 @@ function ppb_render_master_mahasiswa_admin_page() {
                             </div>
                         </div>
 
+                        <!-- Informasi Penting (tampil awal) -->
                         <div class="ppb-mhs-mcard-grid">
-                            <div class="ppb-mhs-mcard-item">
-                                <span class="ppb-mhs-mcard-lbl">Tempat / Tgl Lahir</span>
-                                <span class="ppb-mhs-mcard-val"><?php echo esc_html(trim(($mr['tempat_lahir'] ?? '') . (!empty($mr['tgl_lahir']) ? ', ' . $mr['tgl_lahir'] : '')) ?: '-'); ?></span>
-                            </div>
-                            <div class="ppb-mhs-mcard-item">
-                                <span class="ppb-mhs-mcard-lbl">Agama</span>
-                                <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['agama']) ? esc_html($mr['agama']) : '-'; ?></span>
-                            </div>
                             <div class="ppb-mhs-mcard-item">
                                 <span class="ppb-mhs-mcard-lbl">No HP</span>
                                 <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['no_hp']) ? esc_html($mr['no_hp']) : '-'; ?></span>
@@ -3249,43 +3242,61 @@ function ppb_render_master_mahasiswa_admin_page() {
                                 <span class="ppb-mhs-mcard-lbl">Email</span>
                                 <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['email']) ? esc_html($mr['email']) : '-'; ?></span>
                             </div>
-                            <div class="ppb-mhs-mcard-item is-full">
-                                <span class="ppb-mhs-mcard-lbl">Alamat</span>
-                                <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['alamat']) ? esc_html($mr['alamat']) : '-'; ?></span>
-                            </div>
-                            <div class="ppb-mhs-mcard-item is-full">
-                                <span class="ppb-mhs-mcard-lbl">Asal Sekolah</span>
-                                <span class="ppb-mhs-mcard-val">
-                                    <?php
-                                    $sek_parts = array_filter([
-                                        $mr['nama_sekolah'] ?? '',
-                                        $mr['jurusan_sekolah'] ?? '',
-                                        !empty($mr['tahun_lulus_sekolah']) ? 'Lulus ' . (int) $mr['tahun_lulus_sekolah'] : '',
-                                    ]);
-                                    echo !empty($sek_parts) ? esc_html(implode(' • ', $sek_parts)) : '-';
-                                    ?>
-                                </span>
-                            </div>
-                            <div class="ppb-mhs-mcard-item">
-                                <span class="ppb-mhs-mcard-lbl">Sem. Awal</span>
-                                <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['semester_awal']) ? esc_html($mr['semester_awal']) : '-'; ?></span>
-                            </div>
-                            <div class="ppb-mhs-mcard-item">
-                                <span class="ppb-mhs-mcard-lbl">Batas Studi</span>
-                                <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['batas_studi']) ? esc_html($mr['batas_studi']) : '-'; ?></span>
-                            </div>
-                            <?php if (!empty($mr['tgl_lulus']) || !empty($mr['nomor_sk_kelulusan']) || !empty($mr['nomor_seri_ijazah'])) : ?>
-                                <div class="ppb-mhs-mcard-item is-full" style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
-                                    <span class="ppb-mhs-mcard-lbl">Data Kelulusan</span>
-                                    <span class="ppb-mhs-mcard-val" style="font-size:11.5px;">
-                                        Tgl Lulus: <strong><?php echo esc_html($mr['tgl_lulus'] ?: '-'); ?></strong><br>
-                                        No. SK: <?php echo esc_html($mr['nomor_sk_kelulusan'] ?: '-'); ?><br>
-                                        No. Seri Ijazah: <?php echo esc_html($mr['nomor_seri_ijazah'] ?: '-'); ?>
+                        </div>
+
+                        <!-- Informasi Lengkap (memanjang saat diklik Lihat Selengkapnya) -->
+                        <div class="ppb-mhs-mcard-extra" style="display:none;padding-top:8px;border-top:1px dashed #e2e8f0;">
+                            <div class="ppb-mhs-mcard-grid">
+                                <div class="ppb-mhs-mcard-item">
+                                    <span class="ppb-mhs-mcard-lbl">Tempat / Tgl Lahir</span>
+                                    <span class="ppb-mhs-mcard-val"><?php echo esc_html(trim(($mr['tempat_lahir'] ?? '') . (!empty($mr['tgl_lahir']) ? ', ' . $mr['tgl_lahir'] : '')) ?: '-'); ?></span>
+                                </div>
+                                <div class="ppb-mhs-mcard-item">
+                                    <span class="ppb-mhs-mcard-lbl">Agama</span>
+                                    <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['agama']) ? esc_html($mr['agama']) : '-'; ?></span>
+                                </div>
+                                <div class="ppb-mhs-mcard-item is-full">
+                                    <span class="ppb-mhs-mcard-lbl">Alamat</span>
+                                    <span class="ppb-mhs-mcard-val"><?php echo !empty($mr['alamat']) ? esc_html($mr['alamat']) : '-'; ?></span>
+                                </div>
+                                <div class="ppb-mhs-mcard-item is-full">
+                                    <span class="ppb-mhs-mcard-lbl">Asal Sekolah</span>
+                                    <span class="ppb-mhs-mcard-val">
+                                        <?php
+                                        $sek_parts = array_filter([
+                                            $mr['nama_sekolah'] ?? '',
+                                            $mr['jurusan_sekolah'] ?? '',
+                                            !empty($mr['tahun_lulus_sekolah']) ? 'Lulus ' . (int) $mr['tahun_lulus_sekolah'] : '',
+                                        ]);
+                                        echo !empty($sek_parts) ? esc_html(implode(' • ', $sek_parts)) : '-';
+                                        ?>
                                     </span>
                                 </div>
-                            <?php endif; ?>
+                                <div class="ppb-mhs-mcard-item">
+                                    <span class="ppb-mhs-mcard-lbl">Sem. Awal</span>
+                                    <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['semester_awal']) ? esc_html($mr['semester_awal']) : '-'; ?></span>
+                                </div>
+                                <div class="ppb-mhs-mcard-item">
+                                    <span class="ppb-mhs-mcard-lbl">Batas Studi</span>
+                                    <span class="ppb-mhs-mcard-val ppb-sc-mono"><?php echo !empty($mr['batas_studi']) ? esc_html($mr['batas_studi']) : '-'; ?></span>
+                                </div>
+                                <?php if (!empty($mr['tgl_lulus']) || !empty($mr['nomor_sk_kelulusan']) || !empty($mr['nomor_seri_ijazah'])) : ?>
+                                    <div class="ppb-mhs-mcard-item is-full" style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+                                        <span class="ppb-mhs-mcard-lbl">Data Kelulusan</span>
+                                        <span class="ppb-mhs-mcard-val" style="font-size:11.5px;">
+                                            Tgl Lulus: <strong><?php echo esc_html($mr['tgl_lulus'] ?: '-'); ?></strong><br>
+                                            No. SK: <?php echo esc_html($mr['nomor_sk_kelulusan'] ?: '-'); ?><br>
+                                            No. Seri Ijazah: <?php echo esc_html($mr['nomor_seri_ijazah'] ?: '-'); ?>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
                         </div>
-                        <div style="font-size:11px;color:#2563eb;font-weight:500;text-align:right;">Ketuk kartu untuk Edit / Hapus &rarr;</div>
+
+                        <div class="ppb-mhs-mcard-foot" style="justify-content:space-between;align-items:center;">
+                            <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" style="padding:4px 8px;font-size:11.5px;" onclick="ppbMhsToggleCard(this, event)">▾ Lihat Selengkapnya</button>
+                            <span style="font-size:11px;color:#2563eb;font-weight:600;">✏️ Edit / Hapus &rarr;</span>
+                        </div>
                     </div>
                 <?php endforeach; endif; ?>
             </div>
@@ -3469,6 +3480,16 @@ function ppb_render_master_mahasiswa_admin_page() {
         </div>
 
         <script>
+        function ppbMhsToggleCard(btn, e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            var card = btn.closest('.ppb-mhs-mcard');
+            if (!card) return;
+            var extra = card.querySelector('.ppb-mhs-mcard-extra');
+            if (!extra) return;
+            var isHidden = (extra.style.display === 'none' || extra.style.display === '');
+            extra.style.display = isHidden ? 'block' : 'none';
+            btn.textContent = isHidden ? '▴ Sembunyikan' : '▾ Lihat Selengkapnya';
+        }
         var ppbMhsActiveData = null;
         function ppbMhsOpenDrawer(el) {
             if (!el) return;
