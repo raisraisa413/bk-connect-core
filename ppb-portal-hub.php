@@ -2048,11 +2048,16 @@ add_action('admin_head', function() {
             border-radius: var(--shadcn-radius, 0.5rem);
             width: auto;
             max-width: var(--shadcn-container-max, 100%);
-            margin: 16px 0 14px;
+            margin: 16px 20px 14px 0;
             padding: 12px 16px;
             box-sizing: border-box;
             box-shadow: var(--shadcn-shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05));
             font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        @media screen and (max-width: 782px) {
+            .ppb-unified-topbar {
+                margin: 12px 10px 10px 0;
+            }
         }
         .ppb-topbar-main {
             display: flex;
