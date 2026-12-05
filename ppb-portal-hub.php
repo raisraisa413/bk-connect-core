@@ -822,31 +822,32 @@ add_action('admin_head', function() {
             -webkit-font-smoothing: antialiased;
         }
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content {
-            padding-right: 20px;
-            box-sizing: border-box;
+            padding-right: 20px !important;
+            box-sizing: border-box !important;
+            overflow-x: clip;
         }
         @media screen and (max-width: 782px) {
             body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content {
-                padding-right: 10px;
+                padding-right: 10px !important;
             }
         }
         body.ppb-shadcn-admin:not(.block-editor-page) #screen-meta-links {
             margin-right: 0;
         }
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .wrap {
-            width: 100%;
-            max-width: var(--shadcn-container-max);
-            margin: 14px auto 28px;
+            width: auto;
+            max-width: var(--shadcn-container-max, 100%);
+            margin: 14px 0 28px;
             box-sizing: border-box;
         }
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .notice,
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .updated,
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .error,
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content > .ppb-cpt-excel-banner {
-            width: 100%;
-            max-width: var(--shadcn-container-max);
-            margin-left: auto;
-            margin-right: auto;
+            width: auto;
+            max-width: var(--shadcn-container-max, 100%);
+            margin-left: 0;
+            margin-right: 0;
             box-sizing: border-box;
         }
         body.ppb-shadcn-admin:not(.block-editor-page) #wpbody-content .wrap > .notice,
@@ -1065,9 +1066,9 @@ add_action('admin_head', function() {
         /* Scoped shadcn/ui Admin Primitives */
         .wrap.ppb-sc-wrap,
         .ppb-sc-wrap {
-            width: 100%;
+            width: auto;
             max-width: var(--shadcn-container-max, 100%);
-            margin: 16px auto 28px;
+            margin: 16px 0 28px;
             box-sizing: border-box;
             color: var(--shadcn-fg);
             font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -2045,9 +2046,9 @@ add_action('admin_head', function() {
             background: var(--shadcn-card, #ffffff);
             border: 1px solid var(--shadcn-border, #e4e4e7);
             border-radius: var(--shadcn-radius, 0.5rem);
-            width: 100%;
+            width: auto;
             max-width: var(--shadcn-container-max, 100%);
-            margin: 16px auto 14px;
+            margin: 16px 0 14px;
             padding: 12px 16px;
             box-sizing: border-box;
             box-shadow: var(--shadcn-shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05));
