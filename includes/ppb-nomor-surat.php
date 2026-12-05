@@ -2064,8 +2064,9 @@ function ppb_render_nomor_surat_admin_page() {
 
                 if (substr($fname, -5) === '.xlsx' && function_exists('ppb_io_xlsx_parse')) {
                     $parsed = ppb_io_xlsx_parse($bytes);
-                    if (!empty($parsed) && is_array($parsed)) {
-                        $first_sheet = reset($parsed);
+                    if (!empty($parsed) && is_array($parsed) && !is_wp_error($parsed)) {
+                        $sheets = isset($parsed['sheets']) && is_array($parsed['sheets']) ? $parsed['sheets'] : $parsed;
+                        $first_sheet = reset($sheets);
                         if (is_array($first_sheet) && isset($first_sheet['rows'])) {
                             $parsed_rows = $first_sheet['rows'];
                         } elseif (is_array($first_sheet)) {
@@ -2704,8 +2705,9 @@ function ppb_render_master_mahasiswa_admin_page() {
 
                 if (substr($fname, -5) === '.xlsx' && function_exists('ppb_io_xlsx_parse')) {
                     $parsed = ppb_io_xlsx_parse($bytes);
-                    if (!empty($parsed) && is_array($parsed)) {
-                        $first_sheet = reset($parsed);
+                    if (!empty($parsed) && is_array($parsed) && !is_wp_error($parsed)) {
+                        $sheets = isset($parsed['sheets']) && is_array($parsed['sheets']) ? $parsed['sheets'] : $parsed;
+                        $first_sheet = reset($sheets);
                         if (is_array($first_sheet) && isset($first_sheet['rows'])) {
                             $parsed_rows = $first_sheet['rows'];
                         } elseif (is_array($first_sheet)) {
