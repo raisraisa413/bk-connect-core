@@ -762,6 +762,226 @@ add_action('in_admin_header', function() {
 /* ========================================================================== */
 add_action('admin_head', function() {
     ?>
+    <style id="ppb-admin-shadcn-tokens-css">
+        :root {
+            --shadcn-bg: #ffffff;
+            --shadcn-surface: #fafafa;
+            --shadcn-fg: #09090b;
+            --shadcn-card: #ffffff;
+            --shadcn-card-fg: #09090b;
+            --shadcn-muted: #f4f4f5;
+            --shadcn-muted-fg: #71717a;
+            --shadcn-border: #e4e4e7;
+            --shadcn-input: #e4e4e7;
+            --shadcn-primary: #0D3B22;
+            --shadcn-primary-fg: #ffffff;
+            --shadcn-accent: #f4f4f5;
+            --shadcn-accent-fg: #18181b;
+            --shadcn-gold: #F5B82E;
+            --shadcn-destructive: #dc2626;
+            --shadcn-destructive-fg: #ffffff;
+            --shadcn-ring: #0D3B22;
+            --shadcn-radius: 0.5rem;
+        }
+
+        /* Scoped shadcn/ui Admin Primitives */
+        .ppb-sc-wrap {
+            max-width: 1160px;
+            margin-top: 20px;
+            color: var(--shadcn-fg);
+            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .ppb-sc-card {
+            background: var(--shadcn-card);
+            color: var(--shadcn-card-fg);
+            border: 1px solid var(--shadcn-border);
+            border-radius: var(--shadcn-radius);
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+        }
+        .ppb-sc-card-header {
+            padding: 18px 22px 14px;
+            border-bottom: 1px solid var(--shadcn-border);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .ppb-sc-card-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            line-height: 1.3;
+            letter-spacing: -0.01em;
+            color: var(--shadcn-fg);
+        }
+        .ppb-sc-card-desc {
+            margin: 4px 0 0;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--shadcn-muted-fg);
+        }
+        .ppb-sc-card-body {
+            padding: 18px 22px;
+        }
+        .ppb-sc-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .ppb-sc-label {
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--shadcn-fg);
+        }
+        .ppb-sc-hint {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--shadcn-muted-fg);
+            margin: 0;
+        }
+        .ppb-sc-input,
+        .ppb-sc-select,
+        .ppb-sc-textarea {
+            width: 100%;
+            border: 1px solid var(--shadcn-input) !important;
+            border-radius: calc(var(--shadcn-radius) - 2px) !important;
+            background: var(--shadcn-bg) !important;
+            color: var(--shadcn-fg) !important;
+            font-size: 13px !important;
+            line-height: 1.4 !important;
+            padding: 7px 11px !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            box-sizing: border-box;
+        }
+        .ppb-sc-input,
+        .ppb-sc-select {
+            min-height: 36px !important;
+        }
+        .ppb-sc-input:focus,
+        .ppb-sc-select:focus,
+        .ppb-sc-textarea:focus {
+            outline: none !important;
+            border-color: var(--shadcn-ring) !important;
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13, 59, 34, 0.25) !important;
+        }
+        .ppb-sc-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 36px;
+            padding: 7px 14px;
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.2;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .ppb-sc-btn-sm {
+            min-height: 30px;
+            padding: 5px 11px;
+            font-size: 12px;
+        }
+        .ppb-sc-btn-primary {
+            background: var(--shadcn-primary);
+            color: var(--shadcn-primary-fg) !important;
+            border-color: var(--shadcn-primary);
+        }
+        .ppb-sc-btn-primary:hover {
+            background: #14532d;
+            color: var(--shadcn-primary-fg) !important;
+        }
+        .ppb-sc-btn-gold {
+            background: var(--shadcn-gold);
+            color: var(--shadcn-primary) !important;
+            border-color: var(--shadcn-gold);
+        }
+        .ppb-sc-btn-gold:hover {
+            background: #eab308;
+            color: var(--shadcn-primary) !important;
+        }
+        .ppb-sc-btn-outline {
+            background: var(--shadcn-bg);
+            color: var(--shadcn-fg) !important;
+            border-color: var(--shadcn-border);
+        }
+        .ppb-sc-btn-outline:hover {
+            background: var(--shadcn-accent);
+            color: var(--shadcn-accent-fg) !important;
+        }
+        .ppb-sc-btn-destructive {
+            background: #fef2f2;
+            color: var(--shadcn-destructive) !important;
+            border-color: #fecaca;
+        }
+        .ppb-sc-btn-destructive:hover {
+            background: var(--shadcn-destructive);
+            color: var(--shadcn-destructive-fg) !important;
+        }
+        .ppb-sc-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1.4;
+            border: 1px solid transparent;
+            font-variant-numeric: tabular-nums;
+        }
+        .ppb-sc-badge-default {
+            background: var(--shadcn-primary);
+            color: var(--shadcn-gold);
+        }
+        .ppb-sc-badge-secondary {
+            background: var(--shadcn-muted);
+            color: var(--shadcn-fg);
+            border-color: var(--shadcn-border);
+        }
+        .ppb-sc-badge-warning {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #fde68a;
+        }
+        .ppb-sc-badge-destructive {
+            background: #fee2e2;
+            color: #991b1b;
+            border-color: #fecaca;
+        }
+        .ppb-sc-switch-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px 14px;
+            background: var(--shadcn-surface);
+            border: 1px solid var(--shadcn-border);
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            cursor: pointer;
+        }
+        .ppb-sc-sticky-bar {
+            position: sticky;
+            bottom: 18px;
+            background: var(--shadcn-primary);
+            color: var(--shadcn-primary-fg);
+            border: 1px solid #1e5128;
+            border-radius: var(--shadcn-radius);
+            padding: 14px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 10px 25px -5px rgba(9, 9, 11, 0.25);
+            z-index: 99;
+        }
+    </style>
     <style id="ppb-portal-menu-organizer-css">
         /* Sembunyikan item anak datar di sidebar agar hanya 8 Kategori Induk yang tampil */
         #toplevel_page_ppb-portal-hub .wp-submenu > li > a[href*="page=ppb-unit-registry"],
@@ -919,16 +1139,16 @@ add_action('admin_head', function() {
             }
         }
 
-        /* Top Unified Sub-Navigation Bar di atas halaman admin */
+        /* Top Unified Sub-Navigation Bar di atas halaman admin (shadcn/ui surface) */
         .ppb-unified-topbar {
-            background: #ffffff;
-            border: 1px solid #d4e3d8;
-            border-left: 4px solid #0D3B22;
-            border-radius: 12px;
-            margin: 16px 20px 8px 2px;
+            background: var(--shadcn-card, #ffffff);
+            border: 1px solid var(--shadcn-border, #e4e4e7);
+            border-left: 3px solid var(--shadcn-primary, #0D3B22);
+            border-radius: var(--shadcn-radius, 0.5rem);
+            margin: 16px 20px 10px 2px;
             padding: 12px 18px;
-            box-shadow: 0 2px 8px rgba(13, 59, 34, 0.05);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         .ppb-topbar-main {
             display: flex;
@@ -937,7 +1157,7 @@ add_action('admin_head', function() {
             gap: 14px;
             flex-wrap: wrap;
             padding-bottom: 10px;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid var(--shadcn-border, #e4e4e7);
         }
         .ppb-topbar-left {
             display: flex;

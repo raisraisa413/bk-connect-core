@@ -878,25 +878,25 @@ function ppb_render_spotlight_admin_page() {
         'order'          => 'DESC',
     ]);
     ?>
-    <div class="wrap" style="max-width:1160px;margin-top:24px;font-family:'Plus Jakarta Sans','Segoe UI',-apple-system,sans-serif;">
+    <div class="wrap ppb-sc-wrap">
 
         <!-- Header Card -->
-        <div style="background:#0D3B22;color:#ffffff;border-radius:12px;padding:26px 32px;margin-bottom:24px;border:1px solid #1E5128;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+        <div class="ppb-sc-card" style="background:var(--shadcn-primary, #0D3B22);color:#ffffff;border-color:#1e5128;padding:24px 28px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
             <div>
-                <div style="font-family:monospace;font-size:11px;letter-spacing:0.12em;color:#F5B82E;font-weight:700;margin-bottom:6px;">
+                <div style="font-family:monospace;font-size:11px;letter-spacing:0.12em;color:var(--shadcn-gold, #F5B82E);font-weight:700;margin-bottom:6px;">
                     PPB FIP UNM &middot; FULL-SCREEN 100VH SPOTLIGHT STAGE
                 </div>
-                <h1 style="color:#ffffff;font-size:26px;font-weight:700;margin:0 0 8px 0;line-height:1.2;">
+                <h1 style="color:#ffffff;font-size:24px;font-weight:700;margin:0 0 6px 0;line-height:1.25;letter-spacing:-0.015em;">
                     Kelola Spotlight Beranda (Video, Kartu LAMDIK, Foto &amp; Berita)
                 </h1>
-                <p style="color:rgba(255,255,255,0.85);font-size:13.5px;margin:0;max-width:760px;line-height:1.5;">
-                    Atur slide panggung utama 100vh: <strong>Video Profil</strong>, <strong>Kartu Akreditasi LAMDIK (3 metrik)</strong>, <strong>Foto Kegiatan/Fasilitas</strong>, atau <strong>Berita Tersemat</strong> — lengkap dengan judul caption, tombol aksi, dan konfirmasi anti salah-klik.
+                <p style="color:rgba(255,255,255,0.85);font-size:13px;margin:0;max-width:760px;line-height:1.5;">
+                    Atur slide panggung utama 100vh: <strong>Video Profil</strong>, <strong>Kartu Akreditasi LAMDIK (3 metrik)</strong>, <strong>Foto Kegiatan/Fasilitas</strong>, atau <strong>Berita Tersemat</strong> — lengkap dengan teks editorial, tombol aksi, dan berita terbaru otomatis.
                 </p>
             </div>
             <div>
-                <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" class="button" style="background:#F5B82E;color:#0D3B22;font-weight:700;border:none;padding:8px 18px;border-radius:6px;height:auto;display:inline-flex;align-items:center;gap:6px;text-decoration:none;">
+                <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-gold">
                     <span>Lihat Beranda Live</span>
-                    <span class="dashicons dashicons-external" style="font-size:16px;line-height:1.4;"></span>
+                    <span class="dashicons dashicons-external" style="font-size:15px;line-height:1.2;"></span>
                 </a>
             </div>
         </div>
@@ -908,7 +908,7 @@ function ppb_render_spotlight_admin_page() {
             <div style="font-size:13.5px;color:#0F172A;">
                 <strong>Cadangan slide spotlight sebelumnya terdeteksi.</strong> Klik tombol di samping untuk menggabungkan slide sebelumnya ke daftar aktif tanpa menimpa slide baru.
             </div>
-            <button type="button" id="btn-restore-legacy" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;font-weight:700;">
+            <button type="button" id="btn-restore-legacy" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">
                 Pulihkan &amp; Gabungkan Slide Sebelumnya
             </button>
         </div>
@@ -918,56 +918,65 @@ function ppb_render_spotlight_admin_page() {
             <?php wp_nonce_field('ppb_spotlight_nonce', 'ppb_spotlight_nonce_field'); ?>
             <input type="hidden" name="ppb_spotlight_action" id="ppb_spotlight_action" value="save_slides">
 
-            <!-- Global Slider Settings Bar -->
-            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:18px 22px;margin-bottom:24px;box-shadow:0 2px 6px rgba(0,0,0,0.03);display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:20px;align-items:center;">
-                <div>
-                    <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;color:#0F172A;cursor:pointer;">
-                        <input type="checkbox" name="spotlight_autoplay" value="1" <?php checked($settings['autoplay'], '1'); ?>>
-                        <span>Autoplay Berjalan Otomatis</span>
-                    </label>
-                    <span style="font-size:11.5px;color:#64748B;display:block;margin-top:2px;">Slide berganti otomatis sesuai durasi di samping.</span>
+            <!-- Global Slider Settings Card -->
+            <div class="ppb-sc-card" style="margin-bottom:20px;">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">Pengaturan Global Spotlight</h2>
+                        <p class="ppb-sc-card-desc">Atur perilaku autoplay, ukuran media, dan jumlah berita terbaru otomatis yang tampil di Hero Spotlight.</p>
+                    </div>
                 </div>
+                <div class="ppb-sc-card-body" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:18px;align-items:start;">
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-switch-row" style="padding:10px 12px;">
+                            <input type="checkbox" name="spotlight_autoplay" value="1" <?php checked($settings['autoplay'], '1'); ?> style="margin-top:2px;">
+                            <span>
+                                <strong class="ppb-sc-label" style="display:block;">Autoplay Berjalan Otomatis</strong>
+                                <span class="ppb-sc-hint">Slide berganti otomatis sesuai durasi.</span>
+                            </span>
+                        </label>
+                    </div>
 
-                <div>
-                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Durasi Per Slide:</label>
-                    <input type="number" name="spotlight_speed" min="4" max="30" value="<?php echo esc_attr($settings['speed']); ?>" style="width:90px;border-radius:6px;padding:4px 8px;border:1px solid #CBD5E1;">
-                    <span style="font-size:11.5px;color:#64748B;margin-left:4px;">detik</span>
-                </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-label" for="spotlight_speed">Durasi Per Slide (detik)</label>
+                        <input id="spotlight_speed" type="number" name="spotlight_speed" min="4" max="30" value="<?php echo esc_attr($settings['speed']); ?>" class="ppb-sc-input" style="max-width:120px;">
+                    </div>
 
-                <div>
-                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Kesesuaian Media:</label>
-                    <select name="spotlight_fit_mode" style="border-radius:6px;padding:4px 10px;border:1px solid #CBD5E1;font-size:13px;width:100%;">
-                        <option value="cover" <?php selected($settings['fit_mode'], 'cover'); ?>>Penuhi Layar 100vh (Cover)</option>
-                        <option value="contain" <?php selected($settings['fit_mode'], 'contain'); ?>>Utuh Tidak Terpotong (Contain)</option>
-                    </select>
-                </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-label" for="spotlight_fit_mode">Kesesuaian Media</label>
+                        <select id="spotlight_fit_mode" name="spotlight_fit_mode" class="ppb-sc-select">
+                            <option value="cover" <?php selected($settings['fit_mode'], 'cover'); ?>>Penuhi Layar 100vh (Cover)</option>
+                            <option value="contain" <?php selected($settings['fit_mode'], 'contain'); ?>>Utuh Tidak Terpotong (Contain)</option>
+                        </select>
+                    </div>
 
-                <div>
-                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Tinggi di Layar HP (Mobile):</label>
-                    <select name="spotlight_mobile_height" style="border-radius:6px;padding:4px 10px;border:1px solid #CBD5E1;font-size:13px;width:100%;">
-                        <option value="fullscreen" <?php selected($settings['mobile_height_mode'] ?? 'fullscreen', 'fullscreen'); ?>>Layar Penuh (100dvh)</option>
-                        <option value="cinema" <?php selected($settings['mobile_height_mode'] ?? 'fullscreen', 'cinema'); ?>>Proporsional Cinema (72vh)</option>
-                    </select>
-                </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-label" for="spotlight_mobile_height">Tinggi di Layar HP (Mobile)</label>
+                        <select id="spotlight_mobile_height" name="spotlight_mobile_height" class="ppb-sc-select">
+                            <option value="fullscreen" <?php selected($settings['mobile_height_mode'] ?? 'fullscreen', 'fullscreen'); ?>>Layar Penuh (100dvh)</option>
+                            <option value="cinema" <?php selected($settings['mobile_height_mode'] ?? 'fullscreen', 'cinema'); ?>>Proporsional Cinema (72vh)</option>
+                        </select>
+                    </div>
 
-                <div>
-                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Berita Otomatis di Spotlight:</label>
-                    <select name="spotlight_auto_news_count" style="border-radius:6px;padding:4px 10px;border:1px solid #CBD5E1;font-size:13px;width:100%;">
-                        <option value="0" <?php selected((int) ($settings['auto_news_count'] ?? 3), 0); ?>>Nonaktif (0 berita)</option>
-                        <option value="1" <?php selected((int) ($settings['auto_news_count'] ?? 3), 1); ?>>1 Berita Terbaru</option>
-                        <option value="2" <?php selected((int) ($settings['auto_news_count'] ?? 3), 2); ?>>2 Berita Terbaru</option>
-                        <option value="3" <?php selected((int) ($settings['auto_news_count'] ?? 3), 3); ?>>3 Berita Terbaru (Bawaan)</option>
-                        <option value="4" <?php selected((int) ($settings['auto_news_count'] ?? 3), 4); ?>>4 Berita Terbaru</option>
-                        <option value="5" <?php selected((int) ($settings['auto_news_count'] ?? 3), 5); ?>>5 Berita Terbaru</option>
-                    </select>
-                </div>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-label" for="spotlight_auto_news_count">Berita Otomatis di Spotlight</label>
+                        <select id="spotlight_auto_news_count" name="spotlight_auto_news_count" class="ppb-sc-select">
+                            <option value="0" <?php selected((int) ($settings['auto_news_count'] ?? 3), 0); ?>>Nonaktif (0 berita)</option>
+                            <option value="1" <?php selected((int) ($settings['auto_news_count'] ?? 3), 1); ?>>1 Berita Terbaru</option>
+                            <option value="2" <?php selected((int) ($settings['auto_news_count'] ?? 3), 2); ?>>2 Berita Terbaru</option>
+                            <option value="3" <?php selected((int) ($settings['auto_news_count'] ?? 3), 3); ?>>3 Berita Terbaru (Bawaan)</option>
+                            <option value="4" <?php selected((int) ($settings['auto_news_count'] ?? 3), 4); ?>>4 Berita Terbaru</option>
+                            <option value="5" <?php selected((int) ($settings['auto_news_count'] ?? 3), 5); ?>>5 Berita Terbaru</option>
+                        </select>
+                    </div>
 
-                <div>
-                    <label style="display:block;font-weight:600;font-size:13px;color:#0F172A;margin-bottom:4px;">Posisi Slide Berita Otomatis:</label>
-                    <select name="spotlight_auto_news_position" style="border-radius:6px;padding:4px 10px;border:1px solid #CBD5E1;font-size:13px;width:100%;">
-                        <option value="after" <?php selected($settings['auto_news_position'] ?? 'after', 'after'); ?>>Setelah Slide Manual (Bawaan)</option>
-                        <option value="before" <?php selected($settings['auto_news_position'] ?? 'after', 'before'); ?>>Sebelum Slide Manual (Paling Awal)</option>
-                    </select>
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-label" for="spotlight_auto_news_position">Posisi Slide Berita Otomatis</label>
+                        <select id="spotlight_auto_news_position" name="spotlight_auto_news_position" class="ppb-sc-select">
+                            <option value="after" <?php selected($settings['auto_news_position'] ?? 'after', 'after'); ?>>Setelah Slide Manual (Bawaan)</option>
+                            <option value="before" <?php selected($settings['auto_news_position'] ?? 'after', 'before'); ?>>Sebelum Slide Manual (Paling Awal)</option>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -979,95 +988,94 @@ function ppb_render_spotlight_admin_page() {
                 : [];
             $active_auto_ids = array_map(function($s) { return (int) ($s['pinned_post_id'] ?? 0); }, $auto_news_preview);
             ?>
-            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:18px 22px;margin-bottom:24px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <div class="ppb-sc-card" style="margin-bottom:24px;">
+                <div class="ppb-sc-card-header">
                     <div>
-                        <h3 style="margin:0 0 4px;font-size:15.5px;font-weight:700;color:#0D3B22;">
-                            Berita Terbaru Otomatis &amp; Pengecualian Cepat
-                        </h3>
-                        <p style="margin:0;font-size:12.5px;color:#475569;line-height:1.5;">
+                        <h3 class="ppb-sc-card-title">Berita Terbaru Otomatis &amp; Pengecualian Cepat</h3>
+                        <p class="ppb-sc-card-desc">
                             Sistem otomatis mengambil <strong><?php echo (int) ($settings['auto_news_count'] ?? 3); ?> berita terbaru</strong> yang memiliki foto sampul. Centang <em>Kecualikan</em> pada berita tertentu jika tidak ingin menampilkannya di Spotlight Beranda.
                         </p>
                     </div>
-                    <a href="<?php echo esc_url(admin_url('edit.php')); ?>" class="button" style="border-radius:6px;font-weight:600;">
+                    <a href="<?php echo esc_url(admin_url('edit.php')); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">
                         Kelola Semua Berita &rarr;
                     </a>
                 </div>
-
-                <?php if (empty($preview_recent_posts)) : ?>
-                    <p style="margin:0;font-size:13px;color:#64748B;">Belum ada berita terbit.</p>
-                <?php else : ?>
-                    <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;">
-                        <?php foreach ($preview_recent_posts as $rp) :
-                            $rp_id        = (int) $rp->ID;
-                            $rp_has_thumb = has_post_thumbnail($rp_id);
-                            $rp_thumb     = $rp_has_thumb ? get_the_post_thumbnail_url($rp_id, 'thumbnail') : '';
-                            $rp_excluded  = (get_post_meta($rp_id, '_ppb_berita_exclude_spotlight', true) === '1');
-                            $rp_in_spot   = in_array($rp_id, $active_auto_ids, true);
-                            $rp_cats      = get_the_category($rp_id);
-                            $rp_cat_name  = (!empty($rp_cats) && !is_wp_error($rp_cats)) ? $rp_cats[0]->name : 'Berita';
-                        ?>
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid <?php echo $rp_in_spot ? '#86EFAC' : '#E2E8F0'; ?>;background:<?php echo $rp_in_spot ? '#F0FDF4' : '#F8FAFC'; ?>;border-radius:8px;">
-                            <input type="hidden" name="auto_news_listed_ids[]" value="<?php echo $rp_id; ?>">
-                            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-                                <?php if ($rp_thumb) : ?>
-                                    <img src="<?php echo esc_url($rp_thumb); ?>" alt="" style="width:44px;height:36px;object-fit:cover;border-radius:5px;flex-shrink:0;border:1px solid #CBD5E1;">
-                                <?php else : ?>
-                                    <div style="width:44px;height:36px;border-radius:5px;background:#E2E8F0;color:#475569;font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;flex-shrink:0;">No Foto</div>
-                                <?php endif; ?>
-                                <div style="min-width:0;">
-                                    <div style="font-size:12.5px;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?php echo esc_attr($rp->post_title); ?>">
-                                        <?php echo esc_html($rp->post_title); ?>
-                                    </div>
-                                    <div style="font-size:11px;color:#64748B;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                        <span><?php echo esc_html($rp_cat_name); ?> &middot; <?php echo esc_html(get_the_date('d M Y', $rp_id)); ?></span>
-                                        <?php if ($rp_in_spot) : ?>
-                                            <span style="background:#0D3B22;color:#F5B82E;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:700;">Aktif di Spotlight</span>
-                                        <?php elseif (!$rp_has_thumb) : ?>
-                                            <span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:9999px;font-size:10px;font-weight:600;">Tanpa Foto (Dilewati)</span>
-                                        <?php endif; ?>
+                <div class="ppb-sc-card-body">
+                    <?php if (empty($preview_recent_posts)) : ?>
+                        <p class="ppb-sc-hint">Belum ada berita terbit.</p>
+                    <?php else : ?>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;">
+                            <?php foreach ($preview_recent_posts as $rp) :
+                                $rp_id        = (int) $rp->ID;
+                                $rp_has_thumb = has_post_thumbnail($rp_id);
+                                $rp_thumb     = $rp_has_thumb ? get_the_post_thumbnail_url($rp_id, 'thumbnail') : '';
+                                $rp_excluded  = (get_post_meta($rp_id, '_ppb_berita_exclude_spotlight', true) === '1');
+                                $rp_in_spot   = in_array($rp_id, $active_auto_ids, true);
+                                $rp_cats      = get_the_category($rp_id);
+                                $rp_cat_name  = (!empty($rp_cats) && !is_wp_error($rp_cats)) ? $rp_cats[0]->name : 'Berita';
+                            ?>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid <?php echo $rp_in_spot ? '#86efac' : 'var(--shadcn-border, #e4e4e7)'; ?>;background:<?php echo $rp_in_spot ? '#f0fdf4' : 'var(--shadcn-surface, #fafafa)'; ?>;border-radius:calc(var(--shadcn-radius, 0.5rem) - 2px);">
+                                <input type="hidden" name="auto_news_listed_ids[]" value="<?php echo $rp_id; ?>">
+                                <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                                    <?php if ($rp_thumb) : ?>
+                                        <img src="<?php echo esc_url($rp_thumb); ?>" alt="" style="width:44px;height:36px;object-fit:cover;border-radius:4px;flex-shrink:0;border:1px solid var(--shadcn-border, #e4e4e7);">
+                                    <?php else : ?>
+                                        <div style="width:44px;height:36px;border-radius:4px;background:var(--shadcn-muted, #f4f4f5);color:var(--shadcn-muted-fg, #71717a);font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;flex-shrink:0;border:1px solid var(--shadcn-border, #e4e4e7);">No Foto</div>
+                                    <?php endif; ?>
+                                    <div style="min-width:0;">
+                                        <div style="font-size:12.5px;font-weight:600;color:var(--shadcn-fg, #09090b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?php echo esc_attr($rp->post_title); ?>">
+                                            <?php echo esc_html($rp->post_title); ?>
+                                        </div>
+                                        <div style="font-size:11px;color:var(--shadcn-muted-fg, #71717a);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                            <span><?php echo esc_html($rp_cat_name); ?> &middot; <?php echo esc_html(get_the_date('d M Y', $rp_id)); ?></span>
+                                            <?php if ($rp_in_spot) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-default" style="font-size:10px;padding:1px 6px;">Aktif di Spotlight</span>
+                                            <?php elseif (!$rp_has_thumb) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-warning" style="font-size:10px;padding:1px 6px;">Tanpa Foto (Dilewati)</span>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
+                                <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--shadcn-fg, #09090b);cursor:pointer;flex-shrink:0;white-space:nowrap;">
+                                    <input type="checkbox" name="exclude_spotlight_posts[]" value="<?php echo $rp_id; ?>" <?php checked($rp_excluded); ?>>
+                                    <span>Kecualikan</span>
+                                </label>
                             </div>
-                            <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#334155;cursor:pointer;flex-shrink:0;white-space:nowrap;">
-                                <input type="checkbox" name="exclude_spotlight_posts[]" value="<?php echo $rp_id; ?>" <?php checked($rp_excluded); ?>>
-                                <span>Kecualikan</span>
-                            </label>
+                            <?php endforeach; ?>
                         </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <!-- List Header -->
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-                <h2 style="font-size:18px;font-weight:700;color:#0D3B22;margin:0;">
-                    Daftar Slide Spotlight (<span id="ppb-slide-total-count"><?php echo count($slides); ?></span> Item)
+                <h2 style="font-size:17px;font-weight:600;color:var(--shadcn-fg, #09090b);margin:0;letter-spacing:-0.01em;">
+                    Daftar Slide Manual Spotlight (<span id="ppb-slide-total-count" style="font-variant-numeric:tabular-nums;"><?php echo count($slides); ?></span> Item)
                 </h2>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                    <button type="button" id="btn-add-slide" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;font-weight:600;border-radius:6px;padding:4px 14px;height:auto;display:inline-flex;align-items:center;gap:6px;">
-                        <span class="dashicons dashicons-plus-alt2" style="font-size:16px;line-height:1.4;"></span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btn-add-slide" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">
+                        <span class="dashicons dashicons-plus-alt2" style="font-size:15px;line-height:1.2;"></span>
                         <span>Tambah Slide Baru</span>
                     </button>
-                    <button type="button" id="btn-reset-default" class="button" style="border-radius:6px;color:#64748B;font-weight:600;">
+                    <button type="button" id="btn-reset-default" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">
                         Reset ke 3 Slide Bawaan
                     </button>
                 </div>
             </div>
 
-            <div id="slides-container" style="display:flex;flex-direction:column;gap:18px;margin-bottom:28px;">
+            <div id="slides-container" style="display:flex;flex-direction:column;gap:16px;margin-bottom:28px;">
                 <?php foreach ($slides as $index => $slide) : ?>
                     <?php ppb_render_spotlight_slide_card($index, $slide, $recent_posts, false); ?>
                 <?php endforeach; ?>
             </div>
 
             <!-- Sticky Save Floating Bar -->
-            <div style="position:sticky;bottom:20px;background:#0D3B22;border:1px solid #1E5128;border-radius:10px;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,0.25);z-index:99;">
-                <div style="color:rgba(255,255,255,0.85);font-size:13.5px;">
+            <div class="ppb-sc-sticky-bar">
+                <div style="color:rgba(255,255,255,0.9);font-size:13px;">
                     Simpan perubahan agar panggung spotlight 100vh di beranda segera diperbarui.
                 </div>
                 <div>
-                    <button type="submit" class="button button-primary button-hero" style="background:#F5B82E;color:#0D3B22;font-weight:700;border:none;border-radius:6px;padding:8px 24px;font-size:14px;cursor:pointer;height:auto;">
+                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-gold">
                         Simpan Semua Perubahan
                     </button>
                 </div>

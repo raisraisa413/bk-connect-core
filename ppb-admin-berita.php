@@ -375,27 +375,37 @@ function ppb_berita_render_meta_box($post) {
     ?>
     <style>
         .ppb-berita-row { margin-bottom: 16px; }
-        .ppb-berita-row label { display: block; font-weight: 600; margin-bottom: 5px; color: #1e293b; font-size: 13px; }
+        .ppb-berita-row label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--shadcn-fg, #09090b); font-size: 13px; }
         .ppb-berita-row input[type="text"],
         .ppb-berita-row input[type="number"],
         .ppb-berita-row select,
-        .ppb-berita-row textarea { width: 100%; max-width: 720px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; }
-        .ppb-berita-hint { display: block; font-size: 11.5px; color: #64748b; margin-top: 4px; }
-        .ppb-berita-tip { background: #FAF8F5; border: 1px solid #E5E7EB; border-left: 4px solid #F5B82E; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 12.5px; color: #374151; }
+        .ppb-berita-row textarea {
+            width: 100%; max-width: 720px; padding: 7px 11px;
+            border: 1px solid var(--shadcn-input, #e4e4e7);
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
+            font-size: 13px; color: var(--shadcn-fg, #09090b); background: var(--shadcn-bg, #ffffff);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        }
+        .ppb-berita-row input:focus, .ppb-berita-row select:focus, .ppb-berita-row textarea:focus {
+            outline: none; border-color: var(--shadcn-ring, #0D3B22);
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13,59,34,0.22);
+        }
+        .ppb-berita-hint { display: block; font-size: 12px; color: var(--shadcn-muted-fg, #71717a); margin-top: 5px; line-height: 1.45; }
+        .ppb-berita-tip { background: var(--shadcn-surface, #fafafa); border: 1px solid var(--shadcn-border, #e4e4e7); border-left: 3px solid var(--shadcn-gold, #F5B82E); padding: 10px 14px; border-radius: var(--shadcn-radius, 0.5rem); margin-bottom: 16px; font-size: 12.5px; color: var(--shadcn-fg, #09090b); }
     </style>
 
     <!-- KOTAK UPLOAD & GANTI FOTO SAMPUL LANGSUNG -->
-    <div class="ppb-berita-row" style="background:#FAF8F5;border:1.5px solid #D4E3D8;border-radius:12px;padding:16px;margin-bottom:20px;">
-        <label style="font-size:13.5px;color:#0D3B22;font-weight:700;display:flex;align-items:center;gap:6px;margin-bottom:10px;">
-            <span style="font-size:16px;">📸</span> Foto Sampul Berita (Banner Utama):
+    <div class="ppb-sc-card" style="padding:16px 18px;margin-bottom:18px;background:var(--shadcn-surface, #fafafa);">
+        <label class="ppb-sc-label" style="color:var(--shadcn-primary, #0D3B22);display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+            <span>📸</span> Foto Sampul Berita (Banner Utama)
         </label>
         
         <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-            <div id="ppb-thumb-preview" style="width:160px;height:100px;border-radius:10px;background:#E8F0EA;border:1px dashed #0D3B22;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+            <div id="ppb-thumb-preview" style="width:160px;height:100px;border-radius:calc(var(--shadcn-radius, 0.5rem) - 2px);background:#eef2ef;border:1px dashed var(--shadcn-primary, #0D3B22);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;">
                 <?php if ($thumb_url) : ?>
                     <img src="<?php echo esc_url($thumb_url); ?>" style="width:100%;height:100%;object-fit:cover;">
                 <?php else : ?>
-                    <span style="font-size:11px;color:#0D3B22;font-weight:600;text-align:center;padding:6px;">Belum ada foto</span>
+                    <span style="font-size:11px;color:var(--shadcn-primary, #0D3B22);font-weight:600;text-align:center;padding:6px;">Belum ada foto</span>
                 <?php endif; ?>
             </div>
 
@@ -403,11 +413,11 @@ function ppb_berita_render_meta_box($post) {
                 <input type="hidden" id="ppb_berita_thumb_id" name="ppb_berita_thumb_id" value="<?php echo esc_attr($thumb_id); ?>">
                 
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                    <button type="button" id="ppb_btn_select_thumb" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;color:#F5B82E;font-weight:700;padding:4px 14px;height:auto;">
+                    <button type="button" id="ppb_btn_select_thumb" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">
                         <?php echo $thumb_url ? '📷 Ganti Foto Sampul' : '📷 Pilih / Unggah Foto Sampul'; ?>
                     </button>
 
-                    <button type="button" id="ppb_btn_remove_thumb" class="button" style="color:#dc2626;border-color:#fca5a5;padding:4px 12px;height:auto;<?php echo $thumb_url ? '' : 'display:none;'; ?>">
+                    <button type="button" id="ppb_btn_remove_thumb" class="ppb-sc-btn ppb-sc-btn-destructive ppb-sc-btn-sm" style="<?php echo $thumb_url ? '' : 'display:none;'; ?>">
                         ✕ Hapus Foto
                     </button>
                 </div>
@@ -465,7 +475,7 @@ function ppb_berita_render_meta_box($post) {
         <span class="ppb-berita-hint">Tampil sebagai teks pengantar di kartu warta dan di bawah judul artikel.</span>
     </div>
 
-    <div style="display:flex;flex-wrap:wrap;gap:20px;">
+    <div style="display:flex;flex-wrap:wrap;gap:16px;">
         <div class="ppb-berita-row" style="flex:1;min-width:240px;">
             <label for="ppb_berita_author_nama">Nama Penulis / Kontributor:</label>
             <input type="text" id="ppb_berita_author_nama" name="ppb_berita_author_nama" value="<?php echo esc_attr($penulis_nama); ?>" placeholder="Contoh: Dr. Suciani Latif atau Nurul Fadhilah">
@@ -483,15 +493,15 @@ function ppb_berita_render_meta_box($post) {
     </div>
 
     <?php $exclude_spotlight = get_post_meta($post->ID, '_ppb_berita_exclude_spotlight', true); ?>
-    <div class="ppb-berita-row" style="margin-top:8px;padding:12px 14px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;">
-        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-weight:600;color:#0F172A;">
-            <input type="checkbox" name="ppb_berita_exclude_spotlight" value="1" <?php checked($exclude_spotlight, '1'); ?>>
-            <span>Jangan tampilkan di Spotlight Beranda (kecualikan dari 3–5 berita otomatis)</span>
-        </label>
-        <span class="ppb-berita-hint" style="margin-left:24px;">
-            Secara bawaan, 3–5 berita terbaru yang memiliki foto sampul otomatis tampil di Hero Spotlight Beranda. Centang opsi ini jika berita ini tidak ingin dimasukkan ke Spotlight.
+    <label class="ppb-sc-switch-row" style="margin-top:6px;">
+        <input type="checkbox" name="ppb_berita_exclude_spotlight" value="1" <?php checked($exclude_spotlight, '1'); ?> style="margin-top:2px;">
+        <span>
+            <strong style="display:block;font-size:13px;color:var(--shadcn-fg, #09090b);">Jangan tampilkan di Spotlight Beranda (kecualikan dari 3–5 berita otomatis)</strong>
+            <span class="ppb-berita-hint" style="margin-top:2px;">
+                Secara bawaan, 3–5 berita terbaru yang memiliki foto sampul otomatis tampil di Hero Spotlight Beranda. Centang opsi ini jika berita ini tidak ingin dimasukkan ke Spotlight.
+            </span>
         </span>
-    </div>
+    </label>
     <?php
 }
 }
