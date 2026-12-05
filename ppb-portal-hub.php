@@ -675,6 +675,25 @@ function ppb_detect_active_portal_group() {
 }
 }
 
+// Tambahkan kelas body khusus & muat font Inter + IBM Plex Mono di halaman Portal PPB FIP
+add_filter('admin_body_class', function($classes) {
+    if (function_exists('ppb_detect_active_portal_group') && ppb_detect_active_portal_group() !== '') {
+        $classes .= ' ppb-shadcn-admin';
+    }
+    return $classes;
+});
+
+add_action('admin_enqueue_scripts', function() {
+    if (function_exists('ppb_detect_active_portal_group') && ppb_detect_active_portal_group() !== '') {
+        wp_enqueue_style(
+            'ppb-admin-shadcn-fonts',
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap',
+            array(),
+            null
+        );
+    }
+});
+
 // Tampilkan Unified Sub-Menu Switcher Bar di bagian atas semua halaman Portal PPB FIP
 add_action('in_admin_header', function() {
     $active_group_key = ppb_detect_active_portal_group();
@@ -782,6 +801,135 @@ add_action('admin_head', function() {
             --shadcn-destructive-fg: #ffffff;
             --shadcn-ring: #0D3B22;
             --shadcn-radius: 0.5rem;
+            --shadcn-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        /* Global Scoped shadcn/ui Skin on Portal Admin Screens */
+        body.ppb-shadcn-admin #wpcontent,
+        body.ppb-shadcn-admin #wpbody {
+            background-color: var(--shadcn-surface);
+            font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap {
+            color: var(--shadcn-fg);
+            font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap h1,
+        body.ppb-shadcn-admin #wpbody-content .wrap h2,
+        body.ppb-shadcn-admin #wpbody-content .wrap h3 {
+            color: var(--shadcn-fg);
+            letter-spacing: -0.015em;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="text"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="url"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="number"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="search"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="email"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap select,
+        body.ppb-shadcn-admin #wpbody-content .wrap textarea:not(.wp-editor-area) {
+            border: 1px solid var(--shadcn-input);
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            background-color: var(--shadcn-bg);
+            color: var(--shadcn-fg);
+            font-size: 13px;
+            box-shadow: var(--shadcn-shadow-sm);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="text"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="url"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="number"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="search"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="email"]:not(.wp-editor-area),
+        body.ppb-shadcn-admin #wpbody-content .wrap select {
+            min-height: 36px;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="text"]:not(.wp-editor-area):focus,
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="url"]:not(.wp-editor-area):focus,
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="number"]:not(.wp-editor-area):focus,
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="search"]:not(.wp-editor-area):focus,
+        body.ppb-shadcn-admin #wpbody-content .wrap input[type="email"]:not(.wp-editor-area):focus,
+        body.ppb-shadcn-admin #wpbody-content .wrap select:focus,
+        body.ppb-shadcn-admin #wpbody-content .wrap textarea:not(.wp-editor-area):focus {
+            outline: none;
+            border-color: var(--shadcn-ring);
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13, 59, 34, 0.22);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .button {
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            font-weight: 500;
+            font-size: 13px;
+            min-height: 34px;
+            line-height: 32px;
+            padding: 0 12px;
+            border-color: var(--shadcn-border);
+            color: var(--shadcn-fg);
+            background: var(--shadcn-bg);
+            box-shadow: var(--shadcn-shadow-sm);
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .button:hover {
+            background: var(--shadcn-accent);
+            border-color: #d4d4d8;
+            color: var(--shadcn-accent-fg);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .button-primary {
+            background: var(--shadcn-primary);
+            border-color: var(--shadcn-primary);
+            color: var(--shadcn-primary-fg);
+            font-weight: 600;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .button-primary:hover {
+            background: #14532d;
+            border-color: #14532d;
+            color: var(--shadcn-primary-fg);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .button-small {
+            min-height: 28px;
+            line-height: 26px;
+            padding: 0 10px;
+            font-size: 12px;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap table.wp-list-table,
+        body.ppb-shadcn-admin #wpbody-content .wrap table.widefat {
+            border: 1px solid var(--shadcn-border);
+            border-radius: var(--shadcn-radius);
+            overflow: hidden;
+            box-shadow: var(--shadcn-shadow-sm);
+            background: var(--shadcn-card);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap table.wp-list-table thead th,
+        body.ppb-shadcn-admin #wpbody-content .wrap table.wp-list-table tfoot th,
+        body.ppb-shadcn-admin #wpbody-content .wrap table.widefat thead th {
+            background: var(--shadcn-surface);
+            border-bottom: 1px solid var(--shadcn-border);
+            color: var(--shadcn-muted-fg);
+            font-size: 12px;
+            font-weight: 600;
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap table.striped > tbody > :nth-child(odd) {
+            background-color: var(--shadcn-card);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap table.wp-list-table tbody tr:hover,
+        body.ppb-shadcn-admin #wpbody-content .wrap table.widefat tbody tr:hover {
+            background-color: var(--shadcn-muted);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .postbox {
+            border: 1px solid var(--shadcn-border);
+            border-radius: var(--shadcn-radius);
+            box-shadow: var(--shadcn-shadow-sm);
+            background: var(--shadcn-card);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .postbox .postbox-header {
+            border-bottom: 1px solid var(--shadcn-border);
+        }
+        body.ppb-shadcn-admin #wpbody-content .wrap .notice {
+            border-radius: var(--shadcn-radius);
+            border-top: 1px solid var(--shadcn-border);
+            border-right: 1px solid var(--shadcn-border);
+            border-bottom: 1px solid var(--shadcn-border);
+            box-shadow: var(--shadcn-shadow-sm);
+            background: var(--shadcn-card);
         }
 
         /* Scoped shadcn/ui Admin Primitives */
@@ -789,7 +937,7 @@ add_action('admin_head', function() {
             max-width: 1160px;
             margin-top: 20px;
             color: var(--shadcn-fg);
-            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             -webkit-font-smoothing: antialiased;
         }
         .ppb-sc-card {
@@ -797,7 +945,7 @@ add_action('admin_head', function() {
             color: var(--shadcn-card-fg);
             border: 1px solid var(--shadcn-border);
             border-radius: var(--shadcn-radius);
-            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+            box-shadow: var(--shadcn-shadow-sm);
         }
         .ppb-sc-card-header {
             padding: 18px 22px 14px;
@@ -853,7 +1001,7 @@ add_action('admin_head', function() {
             font-size: 13px !important;
             line-height: 1.4 !important;
             padding: 7px 11px !important;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+            box-shadow: var(--shadcn-shadow-sm) !important;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
             box-sizing: border-box;
         }
@@ -877,7 +1025,7 @@ add_action('admin_head', function() {
             padding: 7px 14px;
             border-radius: calc(var(--shadcn-radius) - 2px);
             font-size: 13px;
-            font-weight: 600;
+            font-weight: 500;
             line-height: 1.2;
             text-decoration: none;
             cursor: pointer;
@@ -889,10 +1037,19 @@ add_action('admin_head', function() {
             padding: 5px 11px;
             font-size: 12px;
         }
+        .ppb-sc-btn-icon {
+            width: 28px;
+            height: 28px;
+            min-height: 28px;
+            padding: 0;
+            font-size: 13px;
+            line-height: 1;
+        }
         .ppb-sc-btn-primary {
             background: var(--shadcn-primary);
             color: var(--shadcn-primary-fg) !important;
             border-color: var(--shadcn-primary);
+            font-weight: 600;
         }
         .ppb-sc-btn-primary:hover {
             background: #14532d;
@@ -902,6 +1059,7 @@ add_action('admin_head', function() {
             background: var(--shadcn-gold);
             color: var(--shadcn-primary) !important;
             border-color: var(--shadcn-gold);
+            font-weight: 600;
         }
         .ppb-sc-btn-gold:hover {
             background: #eab308;
@@ -911,10 +1069,20 @@ add_action('admin_head', function() {
             background: var(--shadcn-bg);
             color: var(--shadcn-fg) !important;
             border-color: var(--shadcn-border);
+            box-shadow: var(--shadcn-shadow-sm);
         }
         .ppb-sc-btn-outline:hover {
             background: var(--shadcn-accent);
             color: var(--shadcn-accent-fg) !important;
+        }
+        .ppb-sc-btn-ghost {
+            background: transparent;
+            color: var(--shadcn-muted-fg) !important;
+            border-color: transparent;
+        }
+        .ppb-sc-btn-ghost:hover {
+            background: var(--shadcn-accent);
+            color: var(--shadcn-fg) !important;
         }
         .ppb-sc-btn-destructive {
             background: #fef2f2;
@@ -939,12 +1107,22 @@ add_action('admin_head', function() {
         }
         .ppb-sc-badge-default {
             background: var(--shadcn-primary);
-            color: var(--shadcn-gold);
+            color: var(--shadcn-primary-fg);
         }
         .ppb-sc-badge-secondary {
             background: var(--shadcn-muted);
             color: var(--shadcn-fg);
             border-color: var(--shadcn-border);
+        }
+        .ppb-sc-badge-outline {
+            background: transparent;
+            color: var(--shadcn-fg);
+            border-color: var(--shadcn-border);
+        }
+        .ppb-sc-badge-success {
+            background: #dcfce7;
+            color: #166534;
+            border-color: #bbf7d0;
         }
         .ppb-sc-badge-warning {
             background: #fef3c7;
@@ -956,6 +1134,159 @@ add_action('admin_head', function() {
             color: #991b1b;
             border-color: #fecaca;
         }
+        /* Tabs */
+        .ppb-sc-tabs-list {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            background: var(--shadcn-muted);
+            border: 1px solid var(--shadcn-border);
+            padding: 4px;
+            border-radius: var(--shadcn-radius);
+            margin-bottom: 16px;
+        }
+        .ppb-sc-tab-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--shadcn-muted-fg);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            line-height: 1.3;
+            transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .ppb-sc-tab-trigger:hover {
+            color: var(--shadcn-fg);
+        }
+        .ppb-sc-tab-trigger.is-active {
+            background: var(--shadcn-bg);
+            color: var(--shadcn-fg);
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+        }
+        .ppb-sc-tab-panel {
+            display: none;
+        }
+        .ppb-sc-tab-panel.is-active {
+            display: block;
+        }
+        /* Accordion */
+        .ppb-sc-accordion-item {
+            background: var(--shadcn-card);
+            border: 1px solid var(--shadcn-border);
+            border-radius: var(--shadcn-radius);
+            box-shadow: var(--shadcn-shadow-sm);
+            overflow: hidden;
+        }
+        .ppb-sc-accordion-header {
+            padding: 12px 16px;
+            background: var(--shadcn-bg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .ppb-sc-accordion-header:hover {
+            background: var(--shadcn-surface);
+        }
+        .ppb-sc-accordion-body {
+            padding: 18px 20px;
+            border-top: 1px solid var(--shadcn-border);
+            background: var(--shadcn-bg);
+        }
+        details.ppb-sc-sub-accordion {
+            border: 1px solid var(--shadcn-border);
+            border-radius: calc(var(--shadcn-radius) - 2px);
+            background: var(--shadcn-surface);
+            overflow: hidden;
+        }
+        details.ppb-sc-sub-accordion > summary {
+            list-style: none;
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--shadcn-fg);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            user-select: none;
+        }
+        details.ppb-sc-sub-accordion > summary::-webkit-details-marker {
+            display: none;
+        }
+        details.ppb-sc-sub-accordion > summary::after {
+            content: '▸';
+            font-size: 12px;
+            color: var(--shadcn-muted-fg);
+            transition: transform 0.15s ease;
+        }
+        details.ppb-sc-sub-accordion[open] > summary {
+            border-bottom: 1px solid var(--shadcn-border);
+            background: var(--shadcn-bg);
+        }
+        details.ppb-sc-sub-accordion[open] > summary::after {
+            transform: rotate(90deg);
+        }
+        /* Toggle Switch */
+        .ppb-sc-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            user-select: none;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--shadcn-fg);
+        }
+        .ppb-sc-switch input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+            margin: 0;
+        }
+        .ppb-sc-switch-track {
+            position: relative;
+            display: inline-block;
+            width: 36px;
+            height: 20px;
+            background: #e4e4e7;
+            border-radius: 9999px;
+            transition: background-color 0.15s ease;
+            flex-shrink: 0;
+        }
+        .ppb-sc-switch-track::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            border-radius: 9999px;
+            background: #ffffff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+            transition: transform 0.15s ease;
+        }
+        .ppb-sc-switch input:checked + .ppb-sc-switch-track {
+            background: var(--shadcn-primary);
+        }
+        .ppb-sc-switch input:checked + .ppb-sc-switch-track::after {
+            transform: translateX(16px);
+        }
+        .ppb-sc-switch input:focus-visible + .ppb-sc-switch-track {
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--shadcn-ring);
+        }
         .ppb-sc-switch-row {
             display: flex;
             align-items: flex-start;
@@ -966,19 +1297,30 @@ add_action('admin_head', function() {
             border-radius: calc(var(--shadcn-radius) - 2px);
             cursor: pointer;
         }
+        /* Sortable helpers */
+        .ppb-sc-sortable-placeholder {
+            border: 2px dashed #a1a1aa;
+            background: var(--shadcn-muted);
+            border-radius: var(--shadcn-radius);
+            min-height: 56px;
+        }
+        .ui-sortable-helper {
+            box-shadow: 0 12px 28px rgba(9, 9, 11, 0.14) !important;
+        }
         .ppb-sc-sticky-bar {
             position: sticky;
-            bottom: 18px;
-            background: var(--shadcn-primary);
-            color: var(--shadcn-primary-fg);
-            border: 1px solid #1e5128;
+            bottom: 16px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            color: var(--shadcn-fg);
+            border: 1px solid var(--shadcn-border);
             border-radius: var(--shadcn-radius);
-            padding: 14px 22px;
+            padding: 12px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 16px;
-            box-shadow: 0 10px 25px -5px rgba(9, 9, 11, 0.25);
+            box-shadow: 0 8px 24px -4px rgba(9, 9, 11, 0.12);
             z-index: 99;
         }
     </style>
@@ -1143,18 +1485,17 @@ add_action('admin_head', function() {
         .ppb-unified-topbar {
             background: var(--shadcn-card, #ffffff);
             border: 1px solid var(--shadcn-border, #e4e4e7);
-            border-left: 3px solid var(--shadcn-primary, #0D3B22);
             border-radius: var(--shadcn-radius, 0.5rem);
             margin: 16px 20px 10px 2px;
-            padding: 12px 18px;
-            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
-            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 12px 16px;
+            box-shadow: var(--shadcn-shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05));
+            font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         .ppb-topbar-main {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 14px;
+            gap: 12px;
             flex-wrap: wrap;
             padding-bottom: 10px;
             border-bottom: 1px solid var(--shadcn-border, #e4e4e7);
@@ -1170,19 +1511,21 @@ add_action('admin_head', function() {
             align-items: center;
             gap: 6px;
             font-size: 13px;
-            font-weight: 700;
-            color: #0D3B22 !important;
+            font-weight: 600;
+            color: var(--shadcn-fg, #09090b) !important;
             text-decoration: none !important;
-            background: #E8F0EA;
+            background: var(--shadcn-muted, #f4f4f5);
+            border: 1px solid var(--shadcn-border, #e4e4e7);
             padding: 5px 11px;
-            border-radius: 7px;
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
+            transition: background-color 0.15s ease;
         }
         .ppb-topbar-brand:hover {
-            background: #d4e3d8;
+            background: #e4e4e7;
         }
         .ppb-topbar-sep {
-            color: #94a3b8;
-            font-weight: bold;
+            color: var(--shadcn-muted-fg, #71717a);
+            font-weight: 500;
         }
         .ppb-topbar-cat-switcher {
             position: relative;
@@ -1191,17 +1534,22 @@ add_action('admin_head', function() {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            background: #0D3B22;
-            color: #ffffff;
-            border: 1px solid #0D3B22;
+            background: var(--shadcn-bg, #ffffff);
+            color: var(--shadcn-fg, #09090b);
+            border: 1px solid var(--shadcn-border, #e4e4e7);
             padding: 5px 12px;
-            border-radius: 7px;
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.05));
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .ppb-topbar-cat-btn:hover {
+            background: var(--shadcn-accent, #f4f4f5);
         }
         .ppb-topbar-cat-btn .ppb-caret {
-            color: #F5B82E;
+            color: var(--shadcn-muted-fg, #71717a);
             font-size: 11px;
         }
         .ppb-topbar-cat-menu {
@@ -1210,11 +1558,11 @@ add_action('admin_head', function() {
             top: calc(100% + 6px);
             left: 0;
             min-width: 270px;
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.15);
-            padding: 6px;
+            background: var(--shadcn-card, #ffffff);
+            border: 1px solid var(--shadcn-border, #e4e4e7);
+            border-radius: var(--shadcn-radius, 0.5rem);
+            box-shadow: 0 10px 25px -5px rgba(9, 9, 11, 0.12), 0 4px 10px -2px rgba(9, 9, 11, 0.06);
+            padding: 5px;
             z-index: 99999;
         }
         .ppb-topbar-cat-menu.is-open {
@@ -1224,25 +1572,29 @@ add_action('admin_head', function() {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 8px 10px;
-            border-radius: 7px;
+            padding: 7px 10px;
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
             text-decoration: none !important;
-            color: #1e293b !important;
+            color: var(--shadcn-fg, #09090b) !important;
             font-size: 12.5px;
-            font-weight: 600;
+            font-weight: 500;
         }
         .ppb-topbar-cat-item small {
-            color: #64748b;
+            color: var(--shadcn-muted-fg, #71717a);
             font-weight: 500;
             font-size: 11px;
+            font-variant-numeric: tabular-nums;
         }
-        .ppb-topbar-cat-item:hover,
+        .ppb-topbar-cat-item:hover {
+            background: var(--shadcn-accent, #f4f4f5);
+        }
         .ppb-topbar-cat-item.is-active {
-            background: #E8F0EA;
-            color: #0D3B22 !important;
+            background: var(--shadcn-muted, #f4f4f5);
+            color: var(--shadcn-primary, #0D3B22) !important;
+            font-weight: 600;
         }
 
-        /* Quick Search di Topbar */
+        /* Quick Search di Topbar (shadcn Command input look) */
         .ppb-topbar-search-wrap {
             position: relative;
             min-width: 260px;
@@ -1254,20 +1606,23 @@ add_action('admin_head', function() {
             top: 50%;
             transform: translateY(-50%);
             font-size: 12px;
+            opacity: 0.65;
             pointer-events: none;
         }
         .ppb-topbar-search-input {
             width: 100%;
-            padding: 5px 12px 5px 30px !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 8px !important;
+            padding: 6px 12px 6px 30px !important;
+            border: 1px solid var(--shadcn-input, #e4e4e7) !important;
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px) !important;
             font-size: 12.5px !important;
-            background: #f8fafc !important;
+            color: var(--shadcn-fg, #09090b) !important;
+            background: var(--shadcn-surface, #fafafa) !important;
+            box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.04)) !important;
         }
         .ppb-topbar-search-input:focus {
-            background: #ffffff !important;
-            border-color: #0D3B22 !important;
-            box-shadow: 0 0 0 2px rgba(13, 59, 34, 0.12) !important;
+            background: var(--shadcn-bg, #ffffff) !important;
+            border-color: var(--shadcn-ring, #0D3B22) !important;
+            box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13, 59, 34, 0.22) !important;
             outline: none !important;
         }
         .ppb-topbar-search-results {
@@ -1275,76 +1630,75 @@ add_action('admin_head', function() {
             top: calc(100% + 5px);
             right: 0;
             left: 0;
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+            background: var(--shadcn-card, #ffffff);
+            border: 1px solid var(--shadcn-border, #e4e4e7);
+            border-radius: var(--shadcn-radius, 0.5rem);
+            box-shadow: 0 10px 25px -5px rgba(9, 9, 11, 0.14);
             max-height: 320px;
             overflow-y: auto;
             z-index: 100000;
-            padding: 6px;
+            padding: 5px;
         }
         .ppb-search-res-item {
             display: flex;
             flex-direction: column;
             padding: 7px 10px;
-            border-radius: 7px;
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
             text-decoration: none !important;
-            color: #0f172a !important;
+            color: var(--shadcn-fg, #09090b) !important;
             font-size: 12.5px;
-            font-weight: 600;
+            font-weight: 500;
         }
         .ppb-search-res-item small {
             font-size: 11px;
-            color: #64748b;
+            color: var(--shadcn-muted-fg, #71717a);
             font-weight: 400;
         }
         .ppb-search-res-item:hover {
-            background: #E8F0EA;
-            color: #0D3B22 !important;
+            background: var(--shadcn-accent, #f4f4f5);
+            color: var(--shadcn-primary, #0D3B22) !important;
         }
 
-        /* Sub-Submenu Pill Tabs */
+        /* Sub-Submenu Pill Tabs (shadcn Tabs look) */
         .ppb-topbar-subtabs {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             flex-wrap: wrap;
             padding-top: 10px;
         }
         .ppb-subtabs-label {
-            font-size: 11.5px;
-            font-weight: 700;
-            color: #64748b;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--shadcn-muted-fg, #71717a);
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.05em;
             margin-right: 4px;
         }
         .ppb-subtab-pill {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            padding: 5px 12px;
-            border-radius: 999px;
+            padding: 5px 11px;
+            border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
             font-size: 12.5px;
-            font-weight: 600;
+            font-weight: 500;
             text-decoration: none !important;
-            color: #334155 !important;
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            transition: all 0.15s ease;
+            color: var(--shadcn-muted-fg, #71717a) !important;
+            background: transparent;
+            border: 1px solid transparent;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         }
         .ppb-subtab-pill:hover {
-            background: #E8F0EA;
-            color: #0D3B22 !important;
-            border-color: #cbd5e1;
+            background: var(--shadcn-muted, #f4f4f5);
+            color: var(--shadcn-fg, #09090b) !important;
         }
         .ppb-subtab-pill.is-active {
-            background: #F5B82E;
-            color: #0D3B22 !important;
-            border-color: #e5a925;
-            font-weight: 700;
-            box-shadow: 0 2px 6px rgba(245, 184, 46, 0.3);
+            background: var(--shadcn-primary, #0D3B22);
+            color: var(--shadcn-primary-fg, #ffffff) !important;
+            border-color: var(--shadcn-primary, #0D3B22);
+            font-weight: 600;
+            box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.06));
         }
     </style>
     <?php
@@ -1628,91 +1982,147 @@ function ppb_render_portal_hub_dashboard() {
     $count_survei     = is_array($survei_subs) ? count($survei_subs) : 0;
     $survei_summary   = function_exists('ppb_calculate_survei_summary') ? ppb_calculate_survei_summary($survei_subs) : array('ikm_pct' => 0);
     ?>
-    <div class="wrap ppb-hub-wrap">
+    <div class="wrap ppb-sc-wrap ppb-hub-wrap" style="max-width:1200px;margin:16px auto;">
         <style>
-            .ppb-hub-wrap { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; max-width: 1240px; margin: 20px auto; color: #1e293b; }
-            .ppb-header-card { background: linear-gradient(135deg, #0D3B22 0%, #185333 100%); color: #ffffff; padding: 32px; border-radius: 16px; margin-bottom: 24px; box-shadow: 0 10px 25px rgba(13, 59, 34, 0.2); position: relative; overflow: hidden; }
-            .ppb-header-card::after { content: "PPB"; position: absolute; right: 20px; bottom: -20px; font-size: 110px; font-weight: 900; color: rgba(255, 255, 255, 0.04); pointer-events: none; }
-            .ppb-header-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(245, 184, 46, 0.18); border: 1px solid rgba(245, 184, 46, 0.4); color: #F5B82E; padding: 4px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 12px; }
-            .ppb-header-title { font-size: 26px; font-weight: 700; margin: 0 0 8px 0; color: #ffffff; line-height: 1.25; }
-            .ppb-header-subtitle { font-size: 14px; color: rgba(255, 255, 255, 0.85); margin: 0; max-width: 780px; line-height: 1.6; }
+            .ppb-hub-wrap { font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--shadcn-fg, #09090b); }
+            .ppb-header-card {
+                background: var(--shadcn-card, #ffffff);
+                border: 1px solid var(--shadcn-border, #e4e4e7);
+                border-radius: var(--shadcn-radius, 0.5rem);
+                padding: 20px 24px;
+                margin-bottom: 18px;
+                box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.05));
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 18px;
+                flex-wrap: wrap;
+            }
+            .ppb-header-badge {
+                display: inline-flex; align-items: center; gap: 6px;
+                background: var(--shadcn-muted, #f4f4f5); border: 1px solid var(--shadcn-border, #e4e4e7);
+                color: var(--shadcn-primary, #0D3B22); padding: 2px 10px; border-radius: 9999px;
+                font-size: 11px; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 8px;
+            }
+            .ppb-header-title { font-size: 22px; font-weight: 700; margin: 0 0 6px 0; color: var(--shadcn-fg, #09090b); line-height: 1.25; letter-spacing: -0.02em; }
+            .ppb-header-subtitle { font-size: 13px; color: var(--shadcn-muted-fg, #71717a); margin: 0; max-width: 700px; line-height: 1.55; }
+            .ppb-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-            /* Bar Pencarian Cepat & Filter Kategori di Dashboard */
-            .ppb-filter-bar { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px 20px; margin-bottom: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); display: flex; flex-direction: column; gap: 14px; }
+            /* Metrik Ringkas (shadcn KPI Cards) */
+            .ppb-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+            .ppb-metric-card {
+                background: var(--shadcn-card, #ffffff); border: 1px solid var(--shadcn-border, #e4e4e7);
+                border-radius: var(--shadcn-radius, 0.5rem); padding: 14px 16px;
+                display: flex; align-items: center; justify-content: space-between; gap: 10px;
+                box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.04));
+                transition: border-color 0.15s ease;
+            }
+            .ppb-metric-card:hover { border-color: #d4d4d8; }
+            .ppb-metric-info span { display: block; font-size: 11.5px; color: var(--shadcn-muted-fg, #71717a); font-weight: 500; }
+            .ppb-metric-info strong { display: block; font-size: 22px; font-weight: 700; color: var(--shadcn-fg, #09090b); margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+            .ppb-metric-icon {
+                width: 36px; height: 36px; border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
+                background: var(--shadcn-muted, #f4f4f5); border: 1px solid var(--shadcn-border, #e4e4e7);
+                color: var(--shadcn-fg, #09090b); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
+            }
+
+            /* Bar Pencarian Cepat & Segmented Category Tabs */
+            .ppb-filter-bar {
+                background: var(--shadcn-card, #ffffff); border: 1px solid var(--shadcn-border, #e4e4e7);
+                border-radius: var(--shadcn-radius, 0.5rem); padding: 14px 16px; margin-bottom: 18px;
+                box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.04)); display: flex; flex-direction: column; gap: 12px;
+            }
             .ppb-search-box-wrap { position: relative; width: 100%; }
-            .ppb-search-box-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; pointer-events: none; }
-            .ppb-hub-search-input { width: 100%; padding: 11px 16px 11px 42px !important; font-size: 14px !important; border: 2px solid #cbd5e1 !important; border-radius: 10px !important; background: #f8fafc !important; color: #0f172a !important; transition: all 0.15s ease; }
-            .ppb-hub-search-input:focus { background: #ffffff !important; border-color: #0D3B22 !important; box-shadow: 0 0 0 3px rgba(13, 59, 34, 0.12) !important; outline: none !important; }
-            .ppb-cat-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-            .ppb-cat-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; cursor: pointer; transition: all 0.15s ease; }
-            .ppb-cat-pill:hover { background: #E8F0EA; color: #0D3B22; }
-            .ppb-cat-pill.is-active { background: #0D3B22; color: #ffffff; border-color: #0D3B22; }
-
-            /* Metrik Ringkas */
-            .ppb-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 16px; margin-bottom: 28px; }
-            .ppb-metric-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.03); transition: transform 0.15s ease; }
-            .ppb-metric-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.06); }
-            .ppb-metric-info span { display: block; font-size: 11.5px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
-            .ppb-metric-info strong { display: block; font-size: 24px; font-weight: 800; color: #0D3B22; margin-top: 2px; }
-            .ppb-metric-icon { width: 42px; height: 42px; border-radius: 10px; background: #E8F0EA; color: #0D3B22; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+            .ppb-search-box-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; opacity: 0.6; pointer-events: none; }
+            .ppb-hub-search-input {
+                width: 100%; padding: 8px 14px 8px 36px !important; font-size: 13px !important;
+                border: 1px solid var(--shadcn-input, #e4e4e7) !important;
+                border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px) !important;
+                background: var(--shadcn-surface, #fafafa) !important; color: var(--shadcn-fg, #09090b) !important;
+                min-height: 38px !important;
+            }
+            .ppb-hub-search-input:focus {
+                background: var(--shadcn-bg, #ffffff) !important; border-color: var(--shadcn-ring, #0D3B22) !important;
+                box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13, 59, 34, 0.22) !important; outline: none !important;
+            }
+            .ppb-cat-pills {
+                display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+                background: var(--shadcn-muted, #f4f4f5); border: 1px solid var(--shadcn-border, #e4e4e7);
+                padding: 4px; border-radius: calc(var(--shadcn-radius, 0.5rem) - 1px);
+            }
+            .ppb-cat-pill {
+                display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+                border-radius: calc(var(--shadcn-radius, 0.5rem) - 3px); font-size: 12px; font-weight: 500;
+                background: transparent; color: var(--shadcn-muted-fg, #71717a); border: none; cursor: pointer;
+                transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .ppb-cat-pill:hover { color: var(--shadcn-fg, #09090b); }
+            .ppb-cat-pill.is-active {
+                background: var(--shadcn-bg, #ffffff); color: var(--shadcn-fg, #09090b);
+                font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+            }
 
             /* Grid Kartu Aksi */
-            .ppb-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 32px; }
-            .ppb-action-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease; position: relative; }
-            .ppb-action-card:hover { border-color: #cbd5e1; box-shadow: 0 8px 20px rgba(0,0,0,0.06); }
-            .ppb-card-cat-badge { display: inline-block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #0D3B22; background: #E8F0EA; padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; }
-            .ppb-card-top { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
-            .ppb-card-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
-            .ppb-card-icon.green { background: #E8F0EA; color: #0D3B22; }
-            .ppb-card-icon.gold { background: #FEF3C7; color: #92400E; }
-            .ppb-card-icon.blue { background: #E0F2FE; color: #0369A1; }
-            .ppb-card-icon.purple { background: #F3E8FF; color: #6B21A8; }
-            .ppb-card-icon.orange { background: #FFEDD5; color: #C2410C; }
-            .ppb-card-icon.dark { background: #0D3B22; color: #F5B82E; }
-            .ppb-card-text h3 { font-size: 17px; font-weight: 700; margin: 0 0 6px 0; color: #0f172a; }
-            .ppb-card-text p { font-size: 13px; color: #64748b; margin: 0; line-height: 1.5; }
-            .ppb-card-btns { display: flex; gap: 10px; margin-top: 18px; border-top: 1px solid #f1f5f9; padding-top: 16px; flex-wrap: wrap; }
-            
-            .ppb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; transition: all 0.15s ease; cursor: pointer; }
-            .ppb-btn-primary { background: #0D3B22; color: #ffffff !important; border: 1px solid #0D3B22; }
-            .ppb-btn-primary:hover { background: #185333; }
-            .ppb-btn-gold { background: #F5B82E; color: #0D3B22 !important; border: 1px solid #F5B82E; font-weight: 700; }
-            .ppb-btn-gold:hover { background: #e5a925; }
-            .ppb-btn-secondary { background: #f8fafc; color: #334155 !important; border: 1px solid #cbd5e1; }
-            .ppb-btn-secondary:hover { background: #f1f5f9; color: #0f172a !important; }
+            .ppb-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 20px; }
+            .ppb-action-card {
+                background: var(--shadcn-card, #ffffff); border: 1px solid var(--shadcn-border, #e4e4e7);
+                border-radius: var(--shadcn-radius, 0.5rem); padding: 18px 20px;
+                box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.04));
+                display: flex; flex-direction: column; justify-content: space-between;
+                transition: border-color 0.15s ease, box-shadow 0.15s ease; position: relative;
+            }
+            .ppb-action-card:hover { border-color: #d4d4d8; box-shadow: 0 4px 12px rgba(9, 9, 11, 0.05); }
+            .ppb-card-cat-badge {
+                display: inline-block; font-size: 11px; font-weight: 500;
+                color: var(--shadcn-muted-fg, #71717a); background: var(--shadcn-muted, #f4f4f5);
+                border: 1px solid var(--shadcn-border, #e4e4e7); padding: 2px 8px; border-radius: 9999px; margin-bottom: 10px;
+            }
+            .ppb-card-top { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+            .ppb-card-icon {
+                width: 38px; height: 38px; border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
+                display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+                background: var(--shadcn-muted, #f4f4f5); border: 1px solid var(--shadcn-border, #e4e4e7); color: var(--shadcn-fg, #09090b);
+            }
+            .ppb-card-icon.dark { background: var(--shadcn-primary, #0D3B22); border-color: var(--shadcn-primary, #0D3B22); color: #ffffff; }
+            .ppb-card-text h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px 0; color: var(--shadcn-fg, #09090b); letter-spacing: -0.01em; }
+            .ppb-card-text p { font-size: 12.5px; color: var(--shadcn-muted-fg, #71717a); margin: 0; line-height: 1.5; }
+            .ppb-card-btns { display: flex; gap: 6px; margin-top: 14px; border-top: 1px solid var(--shadcn-border, #e4e4e7); padding-top: 12px; flex-wrap: wrap; }
 
-            /* Bagian Panduan */
-            .ppb-guide-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); }
-            .ppb-guide-header { font-size: 16px; font-weight: 700; margin: 0 0 16px 0; color: #0D3B22; display: flex; align-items: center; gap: 8px; }
-            .ppb-guide-list { margin: 0; padding-left: 20px; }
-            .ppb-guide-list li { margin-bottom: 12px; font-size: 13.5px; line-height: 1.6; color: #475569; }
-            .ppb-guide-list li strong { color: #0f172a; }
+            .ppb-btn {
+                display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+                min-height: 30px; padding: 5px 11px; border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px);
+                font-size: 12px; font-weight: 500; text-decoration: none; transition: all 0.15s ease; cursor: pointer;
+                border: 1px solid transparent;
+            }
+            .ppb-btn-primary { background: var(--shadcn-primary, #0D3B22); color: #ffffff !important; border-color: var(--shadcn-primary, #0D3B22); font-weight: 600; }
+            .ppb-btn-primary:hover { background: #14532d; }
+            .ppb-btn-gold { background: var(--shadcn-primary, #0D3B22); color: var(--shadcn-gold, #F5B82E) !important; border-color: var(--shadcn-primary, #0D3B22); font-weight: 600; }
+            .ppb-btn-gold:hover { background: #14532d; }
+            .ppb-btn-secondary { background: var(--shadcn-bg, #ffffff); color: var(--shadcn-fg, #09090b) !important; border-color: var(--shadcn-border, #e4e4e7); box-shadow: var(--shadcn-shadow-sm, 0 1px 2px rgba(0,0,0,0.04)); }
+            .ppb-btn-secondary:hover { background: var(--shadcn-accent, #f4f4f5); }
+
+            .ppb-guide-list { margin: 0; padding: 14px 20px 14px 36px; background: var(--shadcn-bg, #ffffff); }
+            .ppb-guide-list li { margin-bottom: 8px; font-size: 13px; line-height: 1.55; color: var(--shadcn-muted-fg, #71717a); }
+            .ppb-guide-list li:last-child { margin-bottom: 0; }
+            .ppb-guide-list li strong { color: var(--shadcn-fg, #09090b); }
         </style>
 
-        <!-- Header Banner -->
+        <!-- Header Page (shadcn/ui Page Header) -->
         <div class="ppb-header-card">
-            <span class="ppb-header-badge">⭐ Jurusan PPB / Prodi BK FIP UNM</span>
-            <h1 class="ppb-header-title">Pusat Kendali Portal Web PPB (8 Kategori Terpadu)</h1>
-            <p class="ppb-header-subtitle">
-                Menu sidebar kini telah diringkas menjadi <strong>8 Kategori Utama</strong> lengkap dengan <strong>Sub-Submenu (arahkan kursor atau klik panah ▸ di sidebar)</strong> serta <strong>Pencarian Cepat</strong> di bawah ini agar Anda dapat menemukan fitur apa pun dalam hitungan detik.
-            </p>
-        </div>
-
-        <!-- Bar Pencarian Instan & Filter Kategori -->
-        <div class="ppb-filter-bar">
-            <div class="ppb-search-box-wrap">
-                <span class="ppb-search-box-icon">🔍</span>
-                <input type="search" id="ppb-dashboard-search" class="ppb-hub-search-input" placeholder="Ketik menu atau fitur yang dicari... (contoh: RPS, SINTA, LAMDIK, Lab, Surat, SOP, MBKM, Jurnal, Mega Menu, Frontend Editor)">
+            <div>
+                <span class="ppb-header-badge">Jurusan PPB &middot; 8 Kategori Terpadu</span>
+                <h1 class="ppb-header-title">Pusat Kendali Portal Web PPB</h1>
+                <p class="ppb-header-subtitle">
+                    Akses cepat seluruh pengelolaan beranda, direktori dosen, kurikulum OBE, akreditasi LAMDIK, layanan laboratorium, dan warta berita dalam satu antarmuka terpadu.
+                </p>
             </div>
-            <div class="ppb-cat-pills" id="ppb-dashboard-cat-pills">
-                <button type="button" class="ppb-cat-pill is-active" data-cat="all">✨ Semua Menu (14)</button>
-                <button type="button" class="ppb-cat-pill" data-cat="beranda">🏠 Beranda &amp; Navigasi</button>
-                <button type="button" class="ppb-cat-pill" data-cat="dosen_matkul">👨‍🏫 Dosen &amp; Mata Kuliah</button>
-                <button type="button" class="ppb-cat-pill" data-cat="akademik_riset">⚖️ Akademik, Riset &amp; E-Lib</button>
-                <button type="button" class="ppb-cat-pill" data-cat="mutu_lamdik">🏅 Mutu, LAMDIK &amp; Survei</button>
-                <button type="button" class="ppb-cat-pill" data-cat="kemahasiswaan">🏆 Kemahasiswaan &amp; Alumni</button>
-                <button type="button" class="ppb-cat-pill" data-cat="layanan_lab">🏢 Layanan, Lab &amp; Sarpras</button>
-                <button type="button" class="ppb-cat-pill" data-cat="warta_data">📰 Warta &amp; Import Data</button>
+            <div class="ppb-header-actions">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-spotlight-beranda')); ?>" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">
+                    🌟 Spotlight Beranda
+                </a>
+                <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">
+                    Lihat Situs &nearr;
+                </a>
             </div>
         </div>
 
@@ -1776,6 +2186,24 @@ function ppb_render_portal_hub_dashboard() {
             </div>
         </div>
 
+        <!-- Bar Pencarian Instan & Filter Kategori -->
+        <div class="ppb-filter-bar">
+            <div class="ppb-search-box-wrap">
+                <span class="ppb-search-box-icon">🔍</span>
+                <input type="search" id="ppb-dashboard-search" class="ppb-hub-search-input" placeholder="Ketik menu atau fitur yang dicari... (contoh: RPS, SINTA, LAMDIK, Lab, Surat, SOP, MBKM, Jurnal, Mega Menu, Frontend Editor)">
+            </div>
+            <div class="ppb-cat-pills" id="ppb-dashboard-cat-pills">
+                <button type="button" class="ppb-cat-pill is-active" data-cat="all">Semua (14)</button>
+                <button type="button" class="ppb-cat-pill" data-cat="beranda">🏠 Beranda &amp; Navigasi</button>
+                <button type="button" class="ppb-cat-pill" data-cat="dosen_matkul">👨‍🏫 Dosen &amp; Mata Kuliah</button>
+                <button type="button" class="ppb-cat-pill" data-cat="akademik_riset">⚖️ Akademik, Riset &amp; E-Lib</button>
+                <button type="button" class="ppb-cat-pill" data-cat="mutu_lamdik">🏅 Mutu, LAMDIK &amp; Survei</button>
+                <button type="button" class="ppb-cat-pill" data-cat="kemahasiswaan">🏆 Kemahasiswaan &amp; Alumni</button>
+                <button type="button" class="ppb-cat-pill" data-cat="layanan_lab">🏢 Layanan, Lab &amp; Sarpras</button>
+                <button type="button" class="ppb-cat-pill" data-cat="warta_data">📰 Warta &amp; Import Data</button>
+            </div>
+        </div>
+
         <!-- Kartu Aksi Cepat Terpadu -->
         <div class="ppb-actions-grid" id="ppb-dashboard-cards-grid">
 
@@ -1792,7 +2220,7 @@ function ppb_render_portal_hub_dashboard() {
                     </div>
                 </div>
                 <div class="ppb-card-btns">
-                    <a href="<?php echo admin_url('admin.php?page=ppb-unit-registry'); ?>" class="ppb-btn ppb-btn-gold">🏛️ Kelola Unit &amp; Prodi</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-unit-registry'); ?>" class="ppb-btn ppb-btn-primary">🏛️ Kelola Unit &amp; Prodi</a>
                     <a href="<?php echo esc_url(home_url('/profil/struktur/')); ?>" target="_blank" class="ppb-btn ppb-btn-secondary">↗ Struktur Publik</a>
                 </div>
             </div>
@@ -1828,7 +2256,7 @@ function ppb_render_portal_hub_dashboard() {
                     </div>
                 </div>
                 <div class="ppb-card-btns">
-                    <a href="<?php echo admin_url('admin.php?page=ppb-mega-menu-manager'); ?>" class="ppb-btn ppb-btn-gold">✨ Mega Menu (4 Pilar)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-mega-menu-manager'); ?>" class="ppb-btn ppb-btn-primary">✨ Mega Menu (4 Pilar)</a>
                     <a href="<?php echo admin_url('nav-menus.php'); ?>" class="ppb-btn ppb-btn-secondary">📋 Menu WP</a>
                     <a href="<?php echo admin_url('options-general.php?page=wfie-settings'); ?>" class="ppb-btn ppb-btn-secondary">✏️ Frontend Editor</a>
                 </div>
@@ -1865,7 +2293,7 @@ function ppb_render_portal_hub_dashboard() {
                     </div>
                 </div>
                 <div class="ppb-card-btns">
-                    <a href="<?php echo admin_url('admin.php?page=ppb-mata-kuliah-manager'); ?>" class="ppb-btn ppb-btn-gold">📚 Kelola Mata Kuliah (<?php echo esc_html($count_matkul); ?>)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-mata-kuliah-manager'); ?>" class="ppb-btn ppb-btn-primary">📚 Kelola Mata Kuliah (<?php echo esc_html($count_matkul); ?>)</a>
                     <a href="<?php echo esc_url(home_url('/akademik/kurikulum/')); ?>" target="_blank" class="ppb-btn ppb-btn-secondary">↗ Kurikulum Publik</a>
                 </div>
             </div>
@@ -1883,7 +2311,7 @@ function ppb_render_portal_hub_dashboard() {
                     </div>
                 </div>
                 <div class="ppb-card-btns">
-                    <a href="<?php echo admin_url('admin.php?page=ppb-lamdik-settings'); ?>" class="ppb-btn ppb-btn-gold">🏅 Link Drive LAMDIK (<?php echo esc_html($lamdik_filled); ?>/<?php echo esc_html($lamdik_total_slots ?? 27); ?>)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-lamdik-settings'); ?>" class="ppb-btn ppb-btn-primary">🏅 Link Drive LAMDIK (<?php echo esc_html($lamdik_filled); ?>/<?php echo esc_html($lamdik_total_slots ?? 27); ?>)</a>
                     <a href="<?php echo esc_url(home_url('/akreditasi/')); ?>" target="_blank" class="ppb-btn ppb-btn-secondary">↗ Hub Akreditasi</a>
                 </div>
             </div>
@@ -1902,7 +2330,7 @@ function ppb_render_portal_hub_dashboard() {
                 </div>
                 <div class="ppb-card-btns">
                     <a href="<?php echo admin_url('edit.php?post_type=ppb_dokumen'); ?>" class="ppb-btn ppb-btn-primary">📂 Dokumen Mutu (<?php echo esc_html($count_dokumen); ?>)</a>
-                    <a href="<?php echo admin_url('admin.php?page=ppb-survei-manager'); ?>" class="ppb-btn ppb-btn-gold">📊 Survei GPM (<?php echo esc_html($count_survei); ?>)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-survei-manager'); ?>" class="ppb-btn ppb-btn-secondary">📊 Survei GPM (<?php echo esc_html($count_survei); ?>)</a>
                 </div>
             </div>
 
@@ -1939,7 +2367,7 @@ function ppb_render_portal_hub_dashboard() {
                 </div>
                 <div class="ppb-card-btns">
                     <a href="<?php echo admin_url('edit.php?post_type=ppb_jadwal'); ?>" class="ppb-btn ppb-btn-primary">📅 Jadwal Ujian (<?php echo esc_html($count_jadwal); ?>)</a>
-                    <a href="<?php echo admin_url('admin.php?page=ppb-elibrary-manager'); ?>" class="ppb-btn ppb-btn-gold">📚 E-Library (<?php echo esc_html($count_elib); ?>)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-elibrary-manager'); ?>" class="ppb-btn ppb-btn-secondary">📚 E-Library (<?php echo esc_html($count_elib); ?>)</a>
                 </div>
             </div>
 
@@ -2002,30 +2430,30 @@ function ppb_render_portal_hub_dashboard() {
                 <div class="ppb-card-btns">
                     <a href="<?php echo admin_url('edit.php'); ?>" class="ppb-btn ppb-btn-primary">📰 Semua Berita (<?php echo esc_html($count_berita); ?>)</a>
                     <a href="<?php echo admin_url('post-new.php'); ?>" class="ppb-btn ppb-btn-secondary">➕ Tulis Berita</a>
-                    <a href="<?php echo admin_url('admin.php?page=ppb-excel-import'); ?>" class="ppb-btn ppb-btn-gold">📥 Import / Export (16 Dataset)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-excel-import'); ?>" class="ppb-btn ppb-btn-secondary">📥 Import / Export (16 Dataset)</a>
                 </div>
             </div>
 
         </div>
 
-        <!-- Panduan Singkat Admin -->
-        <div class="ppb-guide-box">
-            <h2 class="ppb-guide-header">💡 Panduan Navigasi Baru &amp; Live Frontend Editor</h2>
+        <!-- Panduan Singkat Admin (Accordion) -->
+        <details class="ppb-sc-sub-accordion">
+            <summary>💡 Panduan Navigasi Baru &amp; Live Frontend Editor (Klik untuk buka)</summary>
             <ol class="ppb-guide-list">
                 <li>
-                    <strong>Membuka Sub-Submenu di Sidebar:</strong> 
+                    <strong>Membuka Sub-Submenu di Sidebar:</strong>
                     Di menu kiri <strong>🏛️ Portal PPB FIP</strong>, kini hanya ada <strong>8 Kategori Utama</strong>. Arahkan kursor (hover) ke salah satu kategori untuk memunculkan <em>Flyout Sub-Submenu</em>, atau klik ikon panah <code>▸</code> di sebelah kanan nama menu untuk membuka daftar sub-submenu secara permanen.
                 </li>
                 <li>
-                    <strong>Pencarian Cepat Menu (<code>Ctrl + K</code>):</strong> 
+                    <strong>Pencarian Cepat Menu (<code>Ctrl + K</code>):</strong>
                     Gunakan kotak <strong>🔍 Cari menu / sub-menu...</strong> di bagian atas sidebar <em>Portal PPB FIP</em> atau bar atas halaman untuk langsung menemukan fitur seperti <em>RPS</em>, <em>LAMDIK</em>, <em>Inventaris Lab</em>, <em>Template Surat</em>, hingga <em>SINTA</em>.
                 </li>
                 <li>
-                    <strong>Mengedit Teks Langsung di Tampilan Depan (Live Frontend Inline Editor):</strong> 
+                    <strong>Mengedit Teks Langsung di Tampilan Depan (Live Frontend Inline Editor):</strong>
                     Saat membuka halaman atau berita di tampilan depan website, klik tombol <strong>✏️ Mode Edit</strong> di pojok kanan bawah (atau <strong>Mode Edit Frontend</strong> di Admin Bar atas). Klik teks mana saja untuk mengedit, blok teks untuk memformat (Bold/Italic/Heading/Link), lalu tekan <kbd>Ctrl + S</kbd> atau klik <strong>💾 Simpan</strong>!
                 </li>
             </ol>
-        </div>
+        </details>
 
         <script>
         (function() {
