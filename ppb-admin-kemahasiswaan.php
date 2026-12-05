@@ -1265,23 +1265,31 @@ function ppb_render_kemahasiswaan_settings_page() {
         'statistik' => '📊 Demografi, Tracer & Maba',
         'mbkm'      => '🤝 Pameran MBKM & Kemanusiaan',
     ];
+    $force_stat_sub = '';
+    if (isset($_POST['ppb_save_maba_statistik']) || isset($_POST['ppb_reset_maba_statistik']) || (!empty($xl_maba))) {
+        $force_stat_sub = 'maba';
+    } elseif (isset($_POST['ppb_save_kemahasiswaan_options'])) {
+        $force_stat_sub = 'demografi';
+    }
+    $active_stat_sub = ($force_stat_sub !== '') ? $force_stat_sub : 'demografi';
     ?>
-    <div class="wrap" style="max-width:1120px;margin:20px auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
-        <div style="background:linear-gradient(135deg,#0D3B22 0%,#185333 100%);color:#fff;border-radius:16px;padding:24px 28px;margin-bottom:18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+    <div class="wrap ppb-sc-wrap" style="max-width:1160px;">
+        <div class="ppb-sc-page-header">
             <div>
-                <h1 style="margin:0 0 6px;color:#fff;font-size:23px;font-weight:800;">🏆 Pengaturan Kemahasiswaan, Maba, Tracer Study &amp; MBKM</h1>
-                <p style="margin:0;color:rgba(255,255,255,0.85);font-size:13px;">Kelola metrik demografi mahasiswa, laporan Tracer Study alumni, data peminat &amp; daya tampung Maba 5 tahun per jenjang (S1/S2/S3), serta dokumentasi Pameran MBKM &amp; Kemanusiaan.</p>
+                <span class="ppb-sc-page-kicker">Kemahasiswaan, Alumni &amp; Kriteria 3 LAMDIK</span>
+                <h1 class="ppb-sc-page-title">🏆 Pengaturan Kemahasiswaan, Maba, Tracer Study &amp; MBKM</h1>
+                <p class="ppb-sc-page-desc">Kelola metrik demografi mahasiswa, laporan Tracer Study alumni, data peminat &amp; daya tampung Maba 5 tahun per jenjang (S1/S2/S3), serta dokumentasi Pameran MBKM &amp; Kemanusiaan.</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a href="<?php echo esc_url(admin_url('edit.php?post_type=ppb_prestasi')); ?>" class="button" style="background:#F5B82E;color:#0D3B22;border:none;font-weight:700;border-radius:8px;">🏅 CPT Prestasi</a>
-                <a href="<?php echo esc_url(admin_url('edit.php?post_type=ppb_karya')); ?>" class="button" style="border-radius:8px;">🎨 CPT Karya</a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="button" style="border-radius:8px;">← Pusat Kendali</a>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url(admin_url('edit.php?post_type=ppb_prestasi')); ?>" class="ppb-sc-btn ppb-sc-btn-gold ppb-sc-btn-sm">🏅 CPT Prestasi</a>
+                <a href="<?php echo esc_url(admin_url('edit.php?post_type=ppb_karya')); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">🎨 CPT Karya</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm">← Pusat Kendali</a>
             </div>
         </div>
 
-        <nav class="nav-tab-wrapper" style="margin-bottom:20px;">
+        <nav class="ppb-sc-tabs-list" aria-label="Menu Kemahasiswaan">
             <?php foreach ($tabs as $tk => $tl) : ?>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-kemahasiswaan-settings&tab=' . $tk)); ?>" class="nav-tab <?php echo $active_tab === $tk ? 'nav-tab-active' : ''; ?>" style="<?php echo $active_tab === $tk ? 'background:#0D3B22;color:#fff;border-color:#0D3B22;' : ''; ?>font-weight:700;">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-kemahasiswaan-settings&tab=' . $tk)); ?>" class="ppb-sc-tab-trigger <?php echo $active_tab === $tk ? 'is-active' : ''; ?>">
                     <?php echo esc_html($tl); ?>
                 </a>
             <?php endforeach; ?>
@@ -1290,215 +1298,235 @@ function ppb_render_kemahasiswaan_settings_page() {
         <?php echo $notice; ?>
 
         <?php if ($active_tab === 'statistik') : ?>
-            <form method="post" action="" style="margin-bottom:24px;">
-                <?php wp_nonce_field('ppb_save_km_nonce'); ?>
+            <div data-sc-tabs data-sc-persist="ppb_km_stat_sub" <?php echo $force_stat_sub !== '' ? 'data-sc-force-tab="' . esc_attr($force_stat_sub) . '"' : ''; ?>>
+                <div class="ppb-sc-tabs-list" role="tablist">
+                    <button type="button" class="ppb-sc-tab-trigger <?php echo $active_stat_sub === 'demografi' ? 'is-active' : ''; ?>" data-sc-tab-trigger="demografi">📈 Demografi &amp; Tracer Study</button>
+                    <button type="button" class="ppb-sc-tab-trigger <?php echo $active_stat_sub === 'maba' ? 'is-active' : ''; ?>" data-sc-tab-trigger="maba">🎯 Peminat &amp; Daya Tampung Maba</button>
+                </div>
 
-                <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;padding:18px 22px;margin-bottom:18px;box-shadow:0 3px 10px rgba(0,0,0,0.03);">
-                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;border-bottom:2px solid #E8F0EA;padding-bottom:12px;">
-                        <div>
-                            <h2 style="margin:0;color:#0D3B22;font-size:17px;">📈 1 &amp; 2. Demografi Mahasiswa &amp; Tracer Study per Jenjang</h2>
-                            <span style="font-size:12px;color:#64748b;">Seluruh tab jenjang tetap disimpan sekaligus dalam satu formulir agar data antar prodi aman.</span>
-                        </div>
-                        <button type="submit" name="ppb_save_kemahasiswaan_options" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;font-weight:700;">💾 Simpan Demografi &amp; Tracer Semua Jenjang</button>
-                    </div>
+                <!-- SUB-TAB 1: DEMOGRAFI & TRACER STUDY -->
+                <div class="ppb-sc-tab-panel <?php echo $active_stat_sub === 'demografi' ? 'is-active' : ''; ?>" data-sc-tab-panel="demografi">
+                    <form method="post" action="">
+                        <?php wp_nonce_field('ppb_save_km_nonce'); ?>
 
-                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-                        <?php foreach ($prodi_units as $u_slug => $u_row) :
-                            $is_def = ($u_slug === $default_u_slug);
-                        ?>
-                            <button type="button" class="button ppb-admin-km-unit-btn <?php echo $is_def ? 'button-primary' : ''; ?>" data-km-unit="<?php echo esc_attr($u_slug); ?>" style="<?php echo $is_def ? 'background:#0D3B22;border-color:#0D3B22;color:#F5B82E;' : ''; ?>font-weight:700;">
-                                <?php echo esc_html($u_row['tab_label'] ?? $u_row['nama']); ?>
-                            </button>
-                        <?php endforeach; ?>
-                    </div>
-
-                    <?php foreach ($prodi_units as $u_slug => $u_row) :
-                        $is_def = ($u_slug === $default_u_slug);
-                        $st     = $km_stats_by_unit[$u_slug] ?? ppb_get_km_stats_defaults($u_slug);
-                    ?>
-                        <div class="ppb-admin-km-unit-pane" data-km-unit-pane="<?php echo esc_attr($u_slug); ?>" style="display:<?php echo $is_def ? 'block' : 'none'; ?>;">
-                            <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:10px;padding:18px;margin-bottom:14px;">
-                                <h3 style="font-size:14.5px;font-weight:700;color:#0D3B22;margin:0 0 12px;">Indikator Demografi — <?php echo esc_html($u_row['nama']); ?></h3>
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));gap:14px;">
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Total Mahasiswa Aktif</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][total_aktif]" value="<?php echo esc_attr($st['total_aktif']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Lulus Tepat Waktu (%)</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][lulus_tepat_waktu]" value="<?php echo esc_attr($st['lulus_tepat_waktu']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Mahasiswa Daerah 3T (%)</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][persen_3t]" value="<?php echo esc_attr($st['persen_3t']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Rasio Dosen : Mahasiswa</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][rasio_dosen]" value="<?php echo esc_attr($st['rasio_dosen']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">IPK Rata-Rata Kumulatif</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][ipk_rata]" value="<?php echo esc_attr($st['ipk_rata']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:10px;padding:18px;">
-                                <h3 style="font-size:14.5px;font-weight:700;color:#0D3B22;margin:0 0 12px;">Metrik Akreditasi Tracer Study — <?php echo esc_html($u_row['nama']); ?></h3>
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:14px;margin-bottom:14px;">
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Response Rate (%)</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_response_rate]" value="<?php echo esc_attr($st['ts_response_rate']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Waktu Tunggu Kerja &lt; 3 Bulan (%)</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_waktu_tunggu_3bln]" value="<?php echo esc_attr($st['ts_waktu_tunggu_3bln']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Keselarasan Bidang Tinggi (%)</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_keselarasan_tinggi]" value="<?php echo esc_attr($st['ts_keselarasan_tinggi']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                    <div>
-                                        <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Kepuasan Pengguna Sangat Baik (%)</label>
-                                        <input type="text" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_kepuasan_sangat_baik]" value="<?php echo esc_attr($st['ts_kepuasan_sangat_baik']); ?>" style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;" />
-                                    </div>
-                                </div>
-                                <div style="margin-bottom:12px;">
-                                    <label for="ppb_ts_drive_laporan_link_<?php echo esc_attr($u_slug); ?>" style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">🔗 Laporan Lengkap Tracer Study <?php echo esc_html(strtoupper($u_slug)); ?> Ber-SK</label>
-                                    <?php
-                                    if (function_exists('ppb_render_media_url_control')) {
-                                        ppb_render_media_url_control([
-                                            'id'             => 'ppb_ts_drive_laporan_link_' . $u_slug,
-                                            'name'           => 'km_unit[' . $u_slug . '][ts_drive_laporan_link]',
-                                            'value'          => $st['ts_drive_laporan_link'],
-                                            'allow_relative' => true,
-                                            'placeholder'    => 'https://drive.google.com/... atau upload PDF laporan Tracer Study ' . strtoupper($u_slug),
-                                            'title'          => 'Pilih / Upload Laporan Tracer Study ' . strtoupper($u_slug),
-                                            'button_text'    => 'Gunakan Laporan Ini',
-                                            'btn_label'      => '📁 Upload / Pilih Laporan PDF',
-                                        ]);
-                                    } else {
-                                        echo '<input type="url" id="ppb_ts_drive_laporan_link_' . esc_attr($u_slug) . '" name="km_unit[' . esc_attr($u_slug) . '][ts_drive_laporan_link]" value="' . esc_attr($st['ts_drive_laporan_link']) . '" style="width:100%;padding:7px 12px;border-radius:8px;border:1px solid #cbd5e1;" />';
-                                    }
-                                    ?>
-                                </div>
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
                                 <div>
-                                    <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">Ringkasan Analisis Akreditasi (<?php echo esc_html(strtoupper($u_slug)); ?>)</label>
-                                    <textarea name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_catatan_analisis]" rows="2" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;"><?php echo esc_textarea($st['ts_catatan_analisis']); ?></textarea>
+                                    <h2 class="ppb-sc-card-title">📈 Demografi Mahasiswa &amp; Tracer Study per Jenjang</h2>
+                                    <p class="ppb-sc-card-desc">Seluruh tab jenjang tetap disimpan sekaligus dalam satu formulir agar data antar prodi aman.</p>
+                                </div>
+                                <div class="ppb-sc-tabs-list" style="margin-bottom:0;">
+                                    <?php foreach ($prodi_units as $u_slug => $u_row) :
+                                        $is_def = ($u_slug === $default_u_slug);
+                                    ?>
+                                        <button type="button" class="ppb-sc-tab-trigger ppb-admin-km-unit-btn <?php echo $is_def ? 'is-active' : ''; ?>" data-km-unit="<?php echo esc_attr($u_slug); ?>">
+                                            <?php echo esc_html($u_row['tab_label'] ?? $u_row['nama']); ?>
+                                        </button>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </form>
 
-            <?php if (function_exists('ppb_excel_render_inline_widget')) ppb_excel_render_inline_widget('maba_tren'); ?>
+                            <div class="ppb-sc-card-body">
+                                <?php foreach ($prodi_units as $u_slug => $u_row) :
+                                    $is_def = ($u_slug === $default_u_slug);
+                                    $st     = $km_stats_by_unit[$u_slug] ?? ppb_get_km_stats_defaults($u_slug);
+                                ?>
+                                    <div class="ppb-admin-km-unit-pane ppb-sc-stack" data-km-unit-pane="<?php echo esc_attr($u_slug); ?>" style="display:<?php echo $is_def ? 'flex' : 'none'; ?>;">
+                                        <div style="background:var(--shadcn-surface,#fafafa);border:1px solid var(--shadcn-border,#e4e4e7);border-radius:var(--shadcn-radius,0.5rem);padding:16px;">
+                                            <h3 style="font-size:14px;font-weight:600;color:var(--shadcn-fg,#09090b);margin:0 0 12px;">Indikator Demografi — <?php echo esc_html($u_row['nama']); ?></h3>
+                                            <div class="ppb-sc-grid-3">
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Total Mahasiswa Aktif</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][total_aktif]" value="<?php echo esc_attr($st['total_aktif']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Lulus Tepat Waktu (%)</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][lulus_tepat_waktu]" value="<?php echo esc_attr($st['lulus_tepat_waktu']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Mahasiswa Daerah 3T (%)</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][persen_3t]" value="<?php echo esc_attr($st['persen_3t']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Rasio Dosen : Mahasiswa</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][rasio_dosen]" value="<?php echo esc_attr($st['rasio_dosen']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">IPK Rata-Rata Kumulatif</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][ipk_rata]" value="<?php echo esc_attr($st['ipk_rata']); ?>" />
+                                                </div>
+                                            </div>
+                                        </div>
 
-            <!-- KARTU 3: STATISTIK PENERIMAAN MABA & TREN DAYA TAMPUNG (SHORTCODE [ppb_maba_statistik]) -->
-            <form method="post" action="" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;box-shadow:0 3px 10px rgba(0,0,0,0.03);">
-                <?php wp_nonce_field('ppb_maba_nonce_action', 'ppb_maba_nonce'); ?>
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:2px solid #E8F0EA;padding-bottom:10px;">
-                    <div>
-                        <h2 style="margin:0;color:#0D3B22;font-size:17px;">🎯 3. Data Peminat &amp; Daya Tampung Maba per Jenjang (Shortcode <code>[ppb_maba_statistik]</code>)</h2>
-                        <span style="font-size:12px;color:#64748b;">Kriteria 3 LAMDIK — dipisahkan untuk S1 (SNBP/SNBT/Mandiri) dan S2/S3 (Reguler/Kerjasama/Beasiswa).</span>
-                    </div>
-                    <div style="display:flex;gap:8px;">
-                        <button type="submit" name="ppb_save_maba_statistik" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;">💾 Simpan Statistik Maba Semua Jenjang</button>
-                        <button type="submit" name="ppb_reset_maba_statistik" class="button" onclick="return confirm('Reset Data Statistik Maba ke bawaan?');">↺ Reset Default</button>
-                    </div>
-                </div>
-
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-                    <?php foreach ($prodi_units as $u_slug => $u_row) :
-                        $is_def = ($u_slug === $default_u_slug);
-                    ?>
-                        <button type="button" class="button ppb-admin-maba-unit-btn <?php echo $is_def ? 'button-primary' : ''; ?>" data-maba-unit="<?php echo esc_attr($u_slug); ?>" style="<?php echo $is_def ? 'background:#0D3B22;border-color:#0D3B22;color:#F5B82E;' : ''; ?>font-weight:700;">
-                            <?php echo esc_html($u_row['tab_label'] ?? $u_row['nama']); ?>
-                        </button>
-                    <?php endforeach; ?>
-                </div>
-
-                <?php foreach ($prodi_units as $u_slug => $u_row) :
-                    $is_def    = ($u_slug === $default_u_slug);
-                    $maba_data = $maba_all_units[$u_slug] ?? ppb_get_maba_statistik_defaults($u_slug);
-                    $col_lbls  = ppb_maba_get_tren_column_labels($u_slug);
-                ?>
-                    <div class="ppb-admin-maba-unit-pane" data-maba-unit-pane="<?php echo esc_attr($u_slug); ?>" style="display:<?php echo $is_def ? 'block' : 'none'; ?>;">
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
-                            <div>
-                                <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">URL Portal Penerimaan (<?php echo esc_html(strtoupper($u_slug)); ?>)</label>
-                                <input type="url" name="maba_unit[<?php echo esc_attr($u_slug); ?>][portal_url]" value="<?php echo esc_attr($maba_data['portal_url']); ?>" class="widefat">
-                            </div>
-                            <div>
-                                <label style="font-weight:600;display:block;margin-bottom:4px;font-size:12px;">URL Website Resmi UNM</label>
-                                <input type="url" name="maba_unit[<?php echo esc_attr($u_slug); ?>][unm_url]" value="<?php echo esc_attr($maba_data['unm_url']); ?>" class="widefat">
-                            </div>
-                        </div>
-
-                        <h3 style="font-size:14px;color:#0D3B22;margin:0 0 8px;">Kartu 3 Jalur Penerimaan — <?php echo esc_html($u_row['nama']); ?></h3>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;margin-bottom:18px;">
-                            <?php foreach ($maba_data['jalur'] as $jidx => $jl) : ?>
-                                <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#fcfdfd;">
-                                    <div style="display:grid;grid-template-columns:1fr 90px;gap:8px;margin-bottom:6px;">
-                                        <input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][badge]" value="<?php echo esc_attr($jl['badge'] ?? ''); ?>" placeholder="Badge jalur" class="widefat">
-                                        <select name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][tema]" class="widefat">
-                                            <option value="green" <?php selected($jl['tema'] ?? 'green', 'green'); ?>>Hijau</option>
-                                            <option value="gold" <?php selected($jl['tema'] ?? '', 'gold'); ?>>Emas</option>
-                                            <option value="blue" <?php selected($jl['tema'] ?? '', 'blue'); ?>>Biru</option>
-                                        </select>
+                                        <div style="background:var(--shadcn-surface,#fafafa);border:1px solid var(--shadcn-border,#e4e4e7);border-radius:var(--shadcn-radius,0.5rem);padding:16px;">
+                                            <h3 style="font-size:14px;font-weight:600;color:var(--shadcn-fg,#09090b);margin:0 0 12px;">Metrik Akreditasi Tracer Study — <?php echo esc_html($u_row['nama']); ?></h3>
+                                            <div class="ppb-sc-grid-4" style="margin-bottom:14px;">
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Response Rate (%)</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_response_rate]" value="<?php echo esc_attr($st['ts_response_rate']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Waktu Tunggu &lt; 3 Bln (%)</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_waktu_tunggu_3bln]" value="<?php echo esc_attr($st['ts_waktu_tunggu_3bln']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Keselarasan Tinggi (%)</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_keselarasan_tinggi]" value="<?php echo esc_attr($st['ts_keselarasan_tinggi']); ?>" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Kepuasan Sangat Baik (%)</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_kepuasan_sangat_baik]" value="<?php echo esc_attr($st['ts_kepuasan_sangat_baik']); ?>" />
+                                                </div>
+                                            </div>
+                                            <div class="ppb-sc-field" style="margin-bottom:12px;">
+                                                <label for="ppb_ts_drive_laporan_link_<?php echo esc_attr($u_slug); ?>" class="ppb-sc-label">🔗 Laporan Lengkap Tracer Study <?php echo esc_html(strtoupper($u_slug)); ?> Ber-SK</label>
+                                                <?php
+                                                if (function_exists('ppb_render_media_url_control')) {
+                                                    ppb_render_media_url_control([
+                                                        'id'             => 'ppb_ts_drive_laporan_link_' . $u_slug,
+                                                        'name'           => 'km_unit[' . $u_slug . '][ts_drive_laporan_link]',
+                                                        'value'          => $st['ts_drive_laporan_link'],
+                                                        'allow_relative' => true,
+                                                        'placeholder'    => 'https://drive.google.com/... atau upload PDF laporan Tracer Study ' . strtoupper($u_slug),
+                                                        'title'          => 'Pilih / Upload Laporan Tracer Study ' . strtoupper($u_slug),
+                                                        'button_text'    => 'Gunakan Laporan Ini',
+                                                        'btn_label'      => '📁 Upload / Pilih Laporan PDF',
+                                                    ]);
+                                                } else {
+                                                    echo '<input type="url" class="ppb-sc-input" id="ppb_ts_drive_laporan_link_' . esc_attr($u_slug) . '" name="km_unit[' . esc_attr($u_slug) . '][ts_drive_laporan_link]" value="' . esc_attr($st['ts_drive_laporan_link']) . '" />';
+                                                }
+                                                ?>
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Ringkasan Analisis Akreditasi (<?php echo esc_html(strtoupper($u_slug)); ?>)</label>
+                                                <textarea class="ppb-sc-textarea" name="km_unit[<?php echo esc_attr($u_slug); ?>][ts_catatan_analisis]" rows="2"><?php echo esc_textarea($st['ts_catatan_analisis']); ?></textarea>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][judul]" value="<?php echo esc_attr($jl['judul'] ?? ''); ?>" placeholder="Judul jalur seleksi" class="widefat" style="font-weight:700;margin-bottom:6px;">
-                                    <textarea name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][deskripsi]" rows="2" class="widefat"><?php echo esc_textarea($jl['deskripsi'] ?? ''); ?></textarea>
-                                </div>
-                            <?php endforeach; ?>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
 
-                        <h3 style="font-size:14px;color:#0D3B22;margin:0 0 8px;">Tabel Tren Peminat vs Daya Tampung (<?php echo esc_html(strtoupper($u_slug)); ?>)</h3>
-                        <table class="widefat striped" style="margin-bottom:12px;">
-                            <thead>
-                                <tr>
-                                    <th>Tahun</th>
-                                    <th>Daya Tampung</th>
-                                    <th><?php echo esc_html($col_lbls['j1']); ?></th>
-                                    <th><?php echo esc_html($col_lbls['j2']); ?></th>
-                                    <th><?php echo esc_html($col_lbls['j3']); ?></th>
-                                    <th>Total Peminat <small>(0 = auto)</small></th>
-                                    <th>Rasio Keketatan <small>(kosong = auto)</small></th>
-                                    <th>Hapus</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($maba_data['tren'] as $tidx => $tr) : ?>
-                                    <tr>
-                                        <td><input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][tahun]" value="<?php echo esc_attr($tr['tahun'] ?? ''); ?>" style="width:70px;font-weight:700;"></td>
-                                        <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][daya_tampung]" value="<?php echo (int) ($tr['daya_tampung'] ?? 0); ?>" style="width:78px;"></td>
-                                        <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][peminat_snbp]" value="<?php echo (int) ($tr['peminat_snbp'] ?? 0); ?>" style="width:82px;"></td>
-                                        <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][peminat_snbt]" value="<?php echo (int) ($tr['peminat_snbt'] ?? 0); ?>" style="width:82px;"></td>
-                                        <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][peminat_mandiri]" value="<?php echo (int) ($tr['peminat_mandiri'] ?? 0); ?>" style="width:82px;"></td>
-                                        <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][total_peminat]" value="<?php echo (int) ($tr['total_peminat'] ?? 0); ?>" style="width:86px;font-weight:700;"></td>
-                                        <td><input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][keketatan]" value="<?php echo esc_attr($tr['keketatan'] ?? ''); ?>" style="width:82px;"></td>
-                                        <td style="text-align:center;"><input type="checkbox" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][delete]" value="1"></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                                <tr style="background:#f0fdf4;">
-                                    <td><input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][tahun]" placeholder="2025" style="width:70px;"></td>
-                                    <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][daya_tampung]" placeholder="30" style="width:78px;"></td>
-                                    <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][peminat_snbp]" placeholder="0" style="width:82px;"></td>
-                                    <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][peminat_snbt]" placeholder="0" style="width:82px;"></td>
-                                    <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][peminat_mandiri]" placeholder="0" style="width:82px;"></td>
-                                    <td><input type="number" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][total_peminat]" placeholder="Auto" style="width:86px;"></td>
-                                    <td><input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][keketatan]" placeholder="Auto" style="width:82px;"></td>
-                                    <td style="font-size:11px;color:#166534;font-weight:700;">+ Baru</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endforeach; ?>
-
-                <div style="text-align:right;margin-top:12px;">
-                    <button type="submit" name="ppb_save_maba_statistik" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;padding:6px 20px;height:auto;font-weight:700;border-radius:8px;">💾 Simpan Data Statistik Maba Semua Jenjang</button>
+                        <div class="ppb-sc-sticky-bar">
+                            <span class="ppb-sc-hint">Data Demografi &amp; Tracer Study seluruh jenjang disimpan sekaligus.</span>
+                            <button type="submit" name="ppb_save_kemahasiswaan_options" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Demografi &amp; Tracer Semua Jenjang</button>
+                        </div>
+                    </form>
                 </div>
-            </form>
+
+                <!-- SUB-TAB 2: STATISTIK MABA & DAYA TAMPUNG -->
+                <div class="ppb-sc-tab-panel <?php echo $active_stat_sub === 'maba' ? 'is-active' : ''; ?>" data-sc-tab-panel="maba">
+                    <?php if (function_exists('ppb_excel_render_inline_widget')) ppb_excel_render_inline_widget('maba_tren'); ?>
+
+                    <form method="post" action="">
+                        <?php wp_nonce_field('ppb_maba_nonce_action', 'ppb_maba_nonce'); ?>
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">🎯 Data Peminat &amp; Daya Tampung Maba per Jenjang (<code>[ppb_maba_statistik]</code>)</h2>
+                                    <p class="ppb-sc-card-desc">Kriteria 3 LAMDIK — dipisahkan untuk S1 (SNBP/SNBT/Mandiri) dan S2/S3 (Reguler/Kerjasama/Beasiswa).</p>
+                                </div>
+                                <div class="ppb-sc-tabs-list" style="margin-bottom:0;">
+                                    <?php foreach ($prodi_units as $u_slug => $u_row) :
+                                        $is_def = ($u_slug === $default_u_slug);
+                                    ?>
+                                        <button type="button" class="ppb-sc-tab-trigger ppb-admin-maba-unit-btn <?php echo $is_def ? 'is-active' : ''; ?>" data-maba-unit="<?php echo esc_attr($u_slug); ?>">
+                                            <?php echo esc_html($u_row['tab_label'] ?? $u_row['nama']); ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+
+                            <div class="ppb-sc-card-body">
+                                <?php foreach ($prodi_units as $u_slug => $u_row) :
+                                    $is_def    = ($u_slug === $default_u_slug);
+                                    $maba_data = $maba_all_units[$u_slug] ?? ppb_get_maba_statistik_defaults($u_slug);
+                                    $col_lbls  = ppb_maba_get_tren_column_labels($u_slug);
+                                ?>
+                                    <div class="ppb-admin-maba-unit-pane" data-maba-unit-pane="<?php echo esc_attr($u_slug); ?>" style="display:<?php echo $is_def ? 'block' : 'none'; ?>;">
+                                        <div class="ppb-sc-grid-2" style="margin-bottom:16px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">URL Portal Penerimaan (<?php echo esc_html(strtoupper($u_slug)); ?>)</label>
+                                                <input type="url" name="maba_unit[<?php echo esc_attr($u_slug); ?>][portal_url]" value="<?php echo esc_attr($maba_data['portal_url']); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">URL Website Resmi UNM</label>
+                                                <input type="url" name="maba_unit[<?php echo esc_attr($u_slug); ?>][unm_url]" value="<?php echo esc_attr($maba_data['unm_url']); ?>" class="ppb-sc-input">
+                                            </div>
+                                        </div>
+
+                                        <h3 style="font-size:14px;font-weight:600;color:var(--shadcn-fg,#09090b);margin:0 0 10px;">Kartu 3 Jalur Penerimaan — <?php echo esc_html($u_row['nama']); ?></h3>
+                                        <div class="ppb-sc-grid-3" style="margin-bottom:18px;">
+                                            <?php foreach ($maba_data['jalur'] as $jidx => $jl) : ?>
+                                                <div style="border:1px solid var(--shadcn-border,#e4e4e7);border-radius:var(--shadcn-radius,0.5rem);padding:12px;background:var(--shadcn-surface,#fafafa);display:flex;flex-direction:column;gap:8px;">
+                                                    <div style="display:grid;grid-template-columns:1fr 95px;gap:8px;">
+                                                        <input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][badge]" value="<?php echo esc_attr($jl['badge'] ?? ''); ?>" placeholder="Badge jalur" class="ppb-sc-input">
+                                                        <select name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][tema]" class="ppb-sc-select">
+                                                            <option value="green" <?php selected($jl['tema'] ?? 'green', 'green'); ?>>Hijau</option>
+                                                            <option value="gold" <?php selected($jl['tema'] ?? '', 'gold'); ?>>Emas</option>
+                                                            <option value="blue" <?php selected($jl['tema'] ?? '', 'blue'); ?>>Biru</option>
+                                                        </select>
+                                                    </div>
+                                                    <input type="text" name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][judul]" value="<?php echo esc_attr($jl['judul'] ?? ''); ?>" placeholder="Judul jalur seleksi" class="ppb-sc-input" style="font-weight:600;">
+                                                    <textarea name="maba_unit[<?php echo esc_attr($u_slug); ?>][jalur][<?php echo $jidx; ?>][deskripsi]" rows="2" class="ppb-sc-textarea"><?php echo esc_textarea($jl['deskripsi'] ?? ''); ?></textarea>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        </div>
+
+                                        <h3 style="font-size:14px;font-weight:600;color:var(--shadcn-fg,#09090b);margin:0 0 10px;">Tabel Tren Peminat vs Daya Tampung (<?php echo esc_html(strtoupper($u_slug)); ?>)</h3>
+                                        <div class="ppb-sc-table-wrap">
+                                            <table class="widefat striped" style="border:none;">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Tahun</th>
+                                                        <th>Daya Tampung</th>
+                                                        <th><?php echo esc_html($col_lbls['j1']); ?></th>
+                                                        <th><?php echo esc_html($col_lbls['j2']); ?></th>
+                                                        <th><?php echo esc_html($col_lbls['j3']); ?></th>
+                                                        <th>Total Peminat <small>(0 = auto)</small></th>
+                                                        <th>Rasio Keketatan <small>(kosong = auto)</small></th>
+                                                        <th>Hapus</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <?php foreach ($maba_data['tren'] as $tidx => $tr) : ?>
+                                                        <tr>
+                                                            <td><input type="text" class="ppb-sc-input ppb-sc-mono" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][tahun]" value="<?php echo esc_attr($tr['tahun'] ?? ''); ?>" style="width:74px;font-weight:600;"></td>
+                                                            <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][daya_tampung]" value="<?php echo (int) ($tr['daya_tampung'] ?? 0); ?>" style="width:78px;"></td>
+                                                            <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][peminat_snbp]" value="<?php echo (int) ($tr['peminat_snbp'] ?? 0); ?>" style="width:82px;"></td>
+                                                            <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][peminat_snbt]" value="<?php echo (int) ($tr['peminat_snbt'] ?? 0); ?>" style="width:82px;"></td>
+                                                            <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][peminat_mandiri]" value="<?php echo (int) ($tr['peminat_mandiri'] ?? 0); ?>" style="width:82px;"></td>
+                                                            <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][total_peminat]" value="<?php echo (int) ($tr['total_peminat'] ?? 0); ?>" style="width:86px;font-weight:600;"></td>
+                                                            <td><input type="text" class="ppb-sc-input ppb-sc-mono" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][keketatan]" value="<?php echo esc_attr($tr['keketatan'] ?? ''); ?>" style="width:82px;"></td>
+                                                            <td style="text-align:center;"><input type="checkbox" name="maba_unit[<?php echo esc_attr($u_slug); ?>][tren][<?php echo $tidx; ?>][delete]" value="1"></td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                    <tr style="background:#f0fdf4;">
+                                                        <td><input type="text" class="ppb-sc-input ppb-sc-mono" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][tahun]" placeholder="2025" style="width:74px;"></td>
+                                                        <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][daya_tampung]" placeholder="30" style="width:78px;"></td>
+                                                        <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][peminat_snbp]" placeholder="0" style="width:82px;"></td>
+                                                        <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][peminat_snbt]" placeholder="0" style="width:82px;"></td>
+                                                        <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][peminat_mandiri]" placeholder="0" style="width:82px;"></td>
+                                                        <td><input type="number" class="ppb-sc-input ppb-sc-mono" min="0" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][total_peminat]" placeholder="Auto" style="width:86px;"></td>
+                                                        <td><input type="text" class="ppb-sc-input ppb-sc-mono" name="maba_unit[<?php echo esc_attr($u_slug); ?>][new_tren][keketatan]" placeholder="Auto" style="width:82px;"></td>
+                                                        <td><span class="ppb-sc-badge ppb-sc-badge-success">+ Baru</span></td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+
+                        <div class="ppb-sc-sticky-bar">
+                            <button type="submit" name="ppb_reset_maba_statistik" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" onclick="return confirm('Reset Data Statistik Maba ke bawaan?');">↺ Reset Default</button>
+                            <button type="submit" name="ppb_save_maba_statistik" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Data Statistik Maba Semua Jenjang</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
             <script>
             (function(){
                 function wireAdminSwitcher(btnSel, paneSel, btnAttr, paneAttr) {
@@ -1507,14 +1535,10 @@ function ppb_render_kemahasiswaan_settings_page() {
                         btn.addEventListener('click', function() {
                             var target = btn.getAttribute(btnAttr);
                             btns.forEach(function(b) {
-                                var act = (b === btn);
-                                b.classList.toggle('button-primary', act);
-                                b.style.background = act ? '#0D3B22' : '';
-                                b.style.borderColor = act ? '#0D3B22' : '';
-                                b.style.color = act ? '#F5B82E' : '';
+                                b.classList.toggle('is-active', b === btn);
                             });
                             document.querySelectorAll(paneSel).forEach(function(p) {
-                                p.style.display = (p.getAttribute(paneAttr) === target) ? 'block' : 'none';
+                                p.style.display = (p.getAttribute(paneAttr) === target) ? (p.classList.contains('ppb-sc-stack') ? 'flex' : 'block') : 'none';
                             });
                         });
                     });
@@ -1534,99 +1558,149 @@ function ppb_render_kemahasiswaan_settings_page() {
             <form method="post" action="">
                 <?php wp_nonce_field('ppb_mbkm_nonce_action', 'ppb_mbkm_nonce'); ?>
 
-                <!-- Pameran MBKM -->
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;margin-bottom:20px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:2px solid #E8F0EA;padding-bottom:10px;">
-                        <div>
-                            <h2 style="margin:0;color:#0D3B22;font-size:18px;">🤝 Pameran Inovasi Layanan MBKM (<?php echo count($mbkm_items); ?>)</h2>
-                            <span style="font-size:12px;color:#64748b;">Ditampilkan pada shortcode <code>[ppb_mbkm_kemanusiaan]</code>.</span>
-                        </div>
-                        <div style="display:flex;gap:8px;">
-                            <button type="submit" name="ppb_save_mbkm_kemanusiaan" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;">💾 Simpan MBKM &amp; Kemanusiaan</button>
-                            <button type="submit" name="ppb_reset_mbkm_kemanusiaan" class="button" onclick="return confirm('Reset data MBKM & Kemanusiaan ke bawaan?');">↺ Reset Default</button>
-                        </div>
+                <div data-sc-tabs data-sc-persist="ppb_km_mbkm_sub">
+                    <div class="ppb-sc-tabs-list" role="tablist">
+                        <button type="button" class="ppb-sc-tab-trigger is-active" data-sc-tab-trigger="pameran">🤝 Pameran Inovasi MBKM (<?php echo count($mbkm_items); ?>)</button>
+                        <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="kemanusiaan">❤️ Sorotan Proyek Kemanusiaan</button>
                     </div>
 
-                    <div style="display:grid;gap:12px;margin-bottom:16px;">
-                        <?php foreach ($mbkm_items as $midx => $mk) : ?>
-                            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fcfdfd;">
-                                <div style="display:grid;grid-template-columns:120px 1fr 2fr;gap:10px;margin-bottom:8px;">
-                                    <input type="text" name="mbkm_items[<?php echo $midx; ?>][tahun]" value="<?php echo esc_attr($mk['tahun'] ?? ''); ?>" placeholder="Tahun 2024" class="widefat">
-                                    <input type="text" name="mbkm_items[<?php echo $midx; ?>][lokasi]" value="<?php echo esc_attr($mk['lokasi'] ?? ''); ?>" placeholder="Lokasi Kegiatan" class="widefat">
-                                    <input type="text" name="mbkm_items[<?php echo $midx; ?>][judul]" value="<?php echo esc_attr($mk['judul'] ?? ''); ?>" placeholder="Judul Pameran / Inovasi" class="widefat" style="font-weight:700;">
-                                </div>
-                                <textarea name="mbkm_items[<?php echo $midx; ?>][deskripsi]" rows="2" class="widefat" placeholder="Deskripsi kegiatan..." style="margin-bottom:8px;"><?php echo esc_textarea($mk['deskripsi'] ?? ''); ?></textarea>
-                                <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center;">
-                                    <input type="text" name="mbkm_items[<?php echo $midx; ?>][catatan]" value="<?php echo esc_attr($mk['catatan'] ?? ''); ?>" placeholder="👥 Catatan jumlah peserta / dampak" class="widefat">
-                                    <?php ppb_render_media_url_control(['id' => 'mbkm_dok_' . $midx, 'name' => "mbkm_items[$midx][dok_url]", 'value' => $mk['dok_url'] ?? '', 'placeholder' => 'Link Dokumentasi / Laporan PDF (opsional)', 'btn_label' => '📁 Upload / Drive']); ?>
-                                    <label style="color:#b91c1c;font-size:11.5px;font-weight:600;white-space:nowrap;"><input type="checkbox" name="mbkm_items[<?php echo $midx; ?>][delete]" value="1"> Hapus</label>
-                                </div>
+                    <!-- SUB-TAB 1: PAMERAN MBKM -->
+                    <div class="ppb-sc-tab-panel is-active" data-sc-tab-panel="pameran">
+                        <div class="ppb-sc-toolbar">
+                            <div>
+                                <strong style="font-size:14px;color:var(--shadcn-fg,#09090b);">🤝 Pameran Inovasi Layanan MBKM (<?php echo count($mbkm_items); ?>)</strong>
+                                <p class="ppb-sc-hint" style="margin-top:2px;">Ditampilkan pada shortcode <code>[ppb_mbkm_kemanusiaan]</code>.</p>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" data-sc-details-action="open" data-sc-details-target="#ppb-km-mbkm-acc">Buka Semua</button>
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" data-sc-details-action="close" data-sc-details-target="#ppb-km-mbkm-acc">Tutup Semua</button>
+                            </div>
+                        </div>
 
-                    <div style="background:#f0fdf4;border:1.5px dashed #166534;border-radius:10px;padding:14px;">
-                        <strong style="display:block;color:#0D3B22;margin-bottom:8px;">➕ Tambah Kegiatan Pameran MBKM Baru</strong>
-                        <div style="display:grid;grid-template-columns:120px 1fr 2fr;gap:10px;margin-bottom:8px;">
-                            <input type="text" name="new_mbkm[tahun]" placeholder="Tahun 2025" class="widefat">
-                            <input type="text" name="new_mbkm[lokasi]" placeholder="Lokasi Pameran" class="widefat">
-                            <input type="text" name="new_mbkm[judul]" placeholder="Judul Kegiatan MBKM baru (isi untuk menambah)..." class="widefat">
-                        </div>
-                        <textarea name="new_mbkm[deskripsi]" rows="2" placeholder="Ringkasan karya atau program MBKM..." class="widefat" style="margin-bottom:8px;"></textarea>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                            <input type="text" name="new_mbkm[catatan]" placeholder="👥 Catatan dampak / keterlibatan mahasiswa" class="widefat">
-                            <?php ppb_render_media_url_control(['id' => 'mbkm_dok_new', 'name' => 'new_mbkm[dok_url]', 'value' => '', 'placeholder' => 'Link Dokumentasi / SK (opsional)', 'btn_label' => '📁 Upload / Drive']); ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Proyek Kemanusiaan -->
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;margin-bottom:18px;">
-                    <h2 style="margin:0 0 14px;color:#0D3B22;font-size:18px;border-bottom:2px solid #E8F0EA;padding-bottom:10px;">❤️ Sorotan Proyek Kemanusiaan Mahasiswa BK</h2>
-                    <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:10px;">
-                        <div>
-                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Badge Program</label>
-                            <input type="text" name="pk[badge]" value="<?php echo esc_attr($pk['badge'] ?? ''); ?>" class="widefat">
-                        </div>
-                        <div>
-                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Judul Program Kemanusiaan</label>
-                            <input type="text" name="pk[judul]" value="<?php echo esc_attr($pk['judul'] ?? ''); ?>" class="widefat" style="font-weight:700;">
-                        </div>
-                    </div>
-                    <div style="margin-bottom:10px;">
-                        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Deskripsi Naratif</label>
-                        <textarea name="pk[deskripsi]" rows="3" class="widefat"><?php echo esc_textarea($pk['deskripsi'] ?? ''); ?></textarea>
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:12px;">
-                        <div>
-                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Poin Aksi Lapangan (1 baris = 1 poin)</label>
-                            <textarea name="pk[poin_text]" rows="5" class="widefat"><?php echo esc_textarea(implode("\n", $pk['poin_list'] ?? [])); ?></textarea>
-                        </div>
-                        <div>
-                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Kartu Capaian &amp; Dampak</label>
-                            <div style="display:grid;gap:6px;">
-                                <?php foreach ($pk['capaian_list'] ?? [] as $cidx => $cp) : ?>
-                                    <div style="display:grid;grid-template-columns:1fr 1.6fr auto;gap:6px;align-items:center;">
-                                        <input type="text" name="pk[capaian][<?php echo $cidx; ?>][label]" value="<?php echo esc_attr($cp['label'] ?? ''); ?>" placeholder="Angka/Label" class="widefat">
-                                        <input type="text" name="pk[capaian][<?php echo $cidx; ?>][detail]" value="<?php echo esc_attr($cp['detail'] ?? ''); ?>" placeholder="Uraian dampak" class="widefat">
-                                        <label style="color:#b91c1c;font-size:11px;"><input type="checkbox" name="pk[capaian][<?php echo $cidx; ?>][delete]" value="1"> Hps</label>
+                        <div id="ppb-km-mbkm-acc" class="ppb-sc-stack" style="margin-bottom:16px;">
+                            <?php foreach ($mbkm_items as $midx => $mk) : ?>
+                                <details class="ppb-sc-accordion-card">
+                                    <summary>
+                                        <span class="ppb-sc-accordion-card-left">
+                                            <span class="ppb-sc-badge ppb-sc-badge-default ppb-sc-mono"><?php echo esc_html($mk['tahun'] ?? date('Y')); ?></span>
+                                            <strong style="font-size:13.5px;color:var(--shadcn-fg,#09090b);"><?php echo esc_html($mk['judul'] ?? 'Tanpa Judul'); ?></strong>
+                                        </span>
+                                        <span class="ppb-sc-accordion-card-right">
+                                            <?php if (!empty($mk['lokasi'])) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-outline"><?php echo esc_html($mk['lokasi']); ?></span>
+                                            <?php endif; ?>
+                                        </span>
+                                    </summary>
+                                    <div class="ppb-sc-accordion-card-body">
+                                        <div class="ppb-sc-grid-3" style="margin-bottom:10px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Tahun</label>
+                                                <input type="text" name="mbkm_items[<?php echo $midx; ?>][tahun]" value="<?php echo esc_attr($mk['tahun'] ?? ''); ?>" placeholder="Tahun 2024" class="ppb-sc-input ppb-sc-mono">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Lokasi Kegiatan</label>
+                                                <input type="text" name="mbkm_items[<?php echo $midx; ?>][lokasi]" value="<?php echo esc_attr($mk['lokasi'] ?? ''); ?>" placeholder="Lokasi Kegiatan" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Judul Pameran / Inovasi</label>
+                                                <input type="text" name="mbkm_items[<?php echo $midx; ?>][judul]" value="<?php echo esc_attr($mk['judul'] ?? ''); ?>" placeholder="Judul Pameran / Inovasi" class="ppb-sc-input" style="font-weight:600;">
+                                            </div>
+                                        </div>
+                                        <div class="ppb-sc-field" style="margin-bottom:10px;">
+                                            <label class="ppb-sc-label">Deskripsi Kegiatan</label>
+                                            <textarea name="mbkm_items[<?php echo $midx; ?>][deskripsi]" rows="2" class="ppb-sc-textarea" placeholder="Deskripsi kegiatan..."><?php echo esc_textarea($mk['deskripsi'] ?? ''); ?></textarea>
+                                        </div>
+                                        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                                            <div class="ppb-sc-field" style="flex:1;min-width:200px;">
+                                                <label class="ppb-sc-label">Catatan Peserta / Dampak</label>
+                                                <input type="text" name="mbkm_items[<?php echo $midx; ?>][catatan]" value="<?php echo esc_attr($mk['catatan'] ?? ''); ?>" placeholder="👥 Catatan jumlah peserta / dampak" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field" style="flex:1.2;min-width:240px;">
+                                                <label class="ppb-sc-label">Dokumentasi / Laporan PDF</label>
+                                                <?php ppb_render_media_url_control(['id' => 'mbkm_dok_' . $midx, 'name' => "mbkm_items[$midx][dok_url]", 'value' => $mk['dok_url'] ?? '', 'placeholder' => 'Link Dokumentasi / Laporan PDF (opsional)', 'btn_label' => '📁 Upload / Drive']); ?>
+                                            </div>
+                                            <label class="ppb-sc-delete-chip" style="margin-bottom:4px;"><input type="checkbox" name="mbkm_items[<?php echo $midx; ?>][delete]" value="1"> Hapus</label>
+                                        </div>
                                     </div>
-                                <?php endforeach; ?>
-                                <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:6px;padding-top:4px;border-top:1px dashed #cbd5e1;">
-                                    <input type="text" name="new_capaian[label]" placeholder="+ Tambah Capaian Baru" class="widefat">
-                                    <input type="text" name="new_capaian[detail]" placeholder="Uraian dampak tambahan..." class="widefat">
+                                </details>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <details class="ppb-sc-sub-accordion" style="margin-bottom:18px;">
+                            <summary>➕ Tambah Kegiatan Pameran MBKM Baru</summary>
+                            <div style="padding:16px;background:var(--shadcn-bg,#ffffff);">
+                                <div class="ppb-sc-grid-3" style="margin-bottom:10px;">
+                                    <input type="text" name="new_mbkm[tahun]" placeholder="Tahun 2025" class="ppb-sc-input ppb-sc-mono">
+                                    <input type="text" name="new_mbkm[lokasi]" placeholder="Lokasi Pameran" class="ppb-sc-input">
+                                    <input type="text" name="new_mbkm[judul]" placeholder="Judul Kegiatan MBKM baru (isi untuk menambah)..." class="ppb-sc-input">
+                                </div>
+                                <textarea name="new_mbkm[deskripsi]" rows="2" placeholder="Ringkasan karya atau program MBKM..." class="ppb-sc-textarea" style="margin-bottom:10px;"></textarea>
+                                <div class="ppb-sc-grid-2">
+                                    <input type="text" name="new_mbkm[catatan]" placeholder="👥 Catatan dampak / keterlibatan mahasiswa" class="ppb-sc-input">
+                                    <?php ppb_render_media_url_control(['id' => 'mbkm_dok_new', 'name' => 'new_mbkm[dok_url]', 'value' => '', 'placeholder' => 'Link Dokumentasi / SK (opsional)', 'btn_label' => '📁 Upload / Drive']); ?>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <!-- SUB-TAB 2: PROYEK KEMANUSIAAN -->
+                    <div class="ppb-sc-tab-panel" data-sc-tab-panel="kemanusiaan">
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">❤️ Sorotan Proyek Kemanusiaan Mahasiswa BK</h2>
+                                    <p class="ppb-sc-card-desc">Kelola narasi, poin aksi lapangan, serta metrik capaian dan dampak sosial.</p>
+                                </div>
+                            </div>
+                            <div class="ppb-sc-card-body">
+                                <div class="ppb-sc-grid-2" style="margin-bottom:12px;">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Badge Program</label>
+                                        <input type="text" name="pk[badge]" value="<?php echo esc_attr($pk['badge'] ?? ''); ?>" class="ppb-sc-input">
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Judul Program Kemanusiaan</label>
+                                        <input type="text" name="pk[judul]" value="<?php echo esc_attr($pk['judul'] ?? ''); ?>" class="ppb-sc-input" style="font-weight:600;">
+                                    </div>
+                                </div>
+                                <div class="ppb-sc-field" style="margin-bottom:12px;">
+                                    <label class="ppb-sc-label">Deskripsi Naratif</label>
+                                    <textarea name="pk[deskripsi]" rows="3" class="ppb-sc-textarea"><?php echo esc_textarea($pk['deskripsi'] ?? ''); ?></textarea>
+                                </div>
+                                <div class="ppb-sc-grid-2" style="margin-bottom:14px;">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Poin Aksi Lapangan (1 baris = 1 poin)</label>
+                                        <textarea name="pk[poin_text]" rows="6" class="ppb-sc-textarea"><?php echo esc_textarea(implode("\n", $pk['poin_list'] ?? [])); ?></textarea>
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Kartu Capaian &amp; Dampak</label>
+                                        <div class="ppb-sc-stack" style="gap:8px;">
+                                            <?php foreach ($pk['capaian_list'] ?? [] as $cidx => $cp) : ?>
+                                                <div style="display:grid;grid-template-columns:1fr 1.6fr auto;gap:6px;align-items:center;">
+                                                    <input type="text" name="pk[capaian][<?php echo $cidx; ?>][label]" value="<?php echo esc_attr($cp['label'] ?? ''); ?>" placeholder="Angka/Label" class="ppb-sc-input">
+                                                    <input type="text" name="pk[capaian][<?php echo $cidx; ?>][detail]" value="<?php echo esc_attr($cp['detail'] ?? ''); ?>" placeholder="Uraian dampak" class="ppb-sc-input">
+                                                    <label class="ppb-sc-delete-chip"><input type="checkbox" name="pk[capaian][<?php echo $cidx; ?>][delete]" value="1"> Hps</label>
+                                                </div>
+                                            <?php endforeach; ?>
+                                            <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:6px;padding-top:6px;border-top:1px dashed var(--shadcn-border,#e4e4e7);">
+                                                <input type="text" name="new_capaian[label]" placeholder="+ Tambah Capaian Baru" class="ppb-sc-input">
+                                                <input type="text" name="new_capaian[detail]" placeholder="Uraian dampak tambahan..." class="ppb-sc-input">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ppb-sc-field">
+                                    <label class="ppb-sc-label">Link Dokumen / Foto Laporan Proyek Kemanusiaan (Opsional)</label>
+                                    <?php ppb_render_media_url_control(['id' => 'pk_dok_url', 'name' => 'pk[dok_url]', 'value' => $pk['dok_url'] ?? '', 'placeholder' => 'Link Drive / upload PDF laporan kemanusiaan', 'btn_label' => '📁 Upload / Drive']); ?>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    <div>
-                        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Link Dokumen / Foto Laporan Proyek Kemanusiaan (Opsional)</label>
-                        <?php ppb_render_media_url_control(['id' => 'pk_dok_url', 'name' => 'pk[dok_url]', 'value' => $pk['dok_url'] ?? '', 'placeholder' => 'Link Drive / upload PDF laporan kemanusiaan', 'btn_label' => '📁 Upload / Drive']); ?>
-                    </div>
                 </div>
 
-                <div style="text-align:right;">
-                    <button type="submit" name="ppb_save_mbkm_kemanusiaan" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;padding:7px 22px;height:auto;font-size:13.5px;font-weight:700;border-radius:8px;">💾 Simpan Pameran MBKM &amp; Kemanusiaan</button>
+                <div class="ppb-sc-sticky-bar">
+                    <button type="submit" name="ppb_reset_mbkm_kemanusiaan" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" onclick="return confirm('Reset data MBKM & Kemanusiaan ke bawaan?');">↺ Reset Default</button>
+                    <button type="submit" name="ppb_save_mbkm_kemanusiaan" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Pameran MBKM &amp; Kemanusiaan</button>
                 </div>
             </form>
         <?php endif; ?>

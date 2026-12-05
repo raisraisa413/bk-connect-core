@@ -108,16 +108,17 @@ function ppb_jadwal_render_meta_box($post) {
     $prodi_opts       = function_exists('ppb_get_prodi_units') ? ppb_get_prodi_units(false) : ['s1' => ['kode' => 'S1', 'nama' => 'S1 BK'], 's2' => ['kode' => 'S2', 'nama' => 'S2 BK'], 's3' => ['kode' => 'S3', 'nama' => 'S3 Ilmu Pendidikan (BK)']];
     ?>
     <style>
-        .ppb-jadwal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        .ppb-jadwal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 782px) { .ppb-jadwal-grid { grid-template-columns: 1fr; } .ppb-jadwal-full { grid-column: span 1 !important; } }
         .ppb-jadwal-full { grid-column: span 2; }
-        .ppb-jadwal-field label { display: block; font-weight: 600; margin-bottom: 5px; color: #1e293b; font-size: 13px; }
+        .ppb-jadwal-field label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--shadcn-foreground, #09090b); font-size: 13px; }
         .ppb-jadwal-field input, .ppb-jadwal-field select, .ppb-jadwal-field textarea {
-            width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff;
+            width: 100%; padding: 8px 12px; border: 1px solid var(--shadcn-input, #e4e4e7); border-radius: var(--shadcn-radius-sm, 6px); font-size: 13px; background: var(--shadcn-card, #ffffff); color: var(--shadcn-foreground, #09090b); box-sizing: border-box; transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .ppb-jadwal-field input:focus, .ppb-jadwal-field select:focus, .ppb-jadwal-field textarea:focus {
-            border-color: #0D3B22; outline: none; box-shadow: 0 0 0 2px rgba(13,59,34,0.15);
+            border-color: var(--shadcn-primary, #0D3B22); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--shadcn-primary, #0D3B22) 15%, transparent);
         }
-        .ppb-badge-guide { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin-top: 10px; font-size: 12px; color: #64748b; }
+        .ppb-badge-guide { background: var(--shadcn-muted, #f4f4f5); border: 1px solid var(--shadcn-border, #e4e4e7); border-left: 3px solid var(--shadcn-primary, #0D3B22); border-radius: var(--shadcn-radius-sm, 6px); padding: 12px 14px; margin-top: 12px; font-size: 12.5px; color: var(--shadcn-muted-foreground, #71717a); line-height: 1.5; }
     </style>
 
     <div class="ppb-jadwal-grid">
@@ -897,8 +898,8 @@ function ppb_akademik_render_settings_page() {
     $links = ppb_akademik_get_all_links();
 
     $render_field = function($name, $label, $val, $hint) {
-        echo '<div style="padding-bottom:14px;border-bottom:1px dashed #e2e8f0;">';
-        echo '<label for="' . esc_attr($name) . '" style="display:block;font-weight:700;font-size:13px;color:#1e293b;margin-bottom:6px;">' . esc_html($label) . '</label>';
+        echo '<div class="ppb-sc-field" style="padding-bottom:14px;border-bottom:1px dashed var(--shadcn-border,#e4e4e7);">';
+        echo '<label for="' . esc_attr($name) . '" class="ppb-sc-label">' . esc_html($label) . '</label>';
         if (function_exists('ppb_render_media_url_control')) {
             ppb_render_media_url_control([
                 'id'          => $name,
@@ -909,9 +910,9 @@ function ppb_akademik_render_settings_page() {
                 'btn_label'   => '📁 Upload / Pilih PDF',
             ]);
         } else {
-            echo '<input type="url" id="' . esc_attr($name) . '" name="' . esc_attr($name) . '" value="' . esc_attr($val) . '" style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />';
+            echo '<input type="url" class="ppb-sc-input" id="' . esc_attr($name) . '" name="' . esc_attr($name) . '" value="' . esc_attr($val) . '" />';
         }
-        echo '<span style="display:block;font-size:11.5px;color:#64748b;margin-top:5px;">' . esc_html($hint) . '</span>';
+        echo '<span class="ppb-sc-hint">' . esc_html($hint) . '</span>';
         echo '</div>';
     };
 
@@ -921,22 +922,23 @@ function ppb_akademik_render_settings_page() {
         'jurnal' => '📰 Jurnal & Pengabdian Prodi BK',
     ];
     ?>
-    <div class="wrap" style="max-width:1120px;margin:20px auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
-        <div style="background:linear-gradient(135deg,#0D3B22 0%,#185333 100%);color:#fff;border-radius:16px;padding:24px 28px;margin-bottom:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+    <div class="wrap ppb-sc-wrap" style="max-width:1160px;">
+        <div class="ppb-sc-page-header">
             <div>
-                <h1 style="margin:0 0 6px;color:#fff;font-size:23px;font-weight:800;">⚖️ Pusat Tautan Akademik, Hibah PNBP &amp; Jurnal Prodi BK</h1>
-                <p style="margin:0;color:rgba(255,255,255,0.86);font-size:13px;">Kelola link Drive/PDF Kurikulum, MoA &amp; Roadmap, daftar Hibah Penelitian/PkM MIS PNBP, serta portal OJS Jurnal Prodi BK.</p>
+                <span class="ppb-sc-page-kicker">Akademik, Riset &amp; Publikasi Prodi</span>
+                <h1 class="ppb-sc-page-title">⚖️ Pusat Tautan Akademik, Hibah PNBP &amp; Jurnal Prodi BK</h1>
+                <p class="ppb-sc-page-desc">Kelola link Drive/PDF Kurikulum, MoA &amp; Roadmap, daftar Hibah Penelitian/PkM MIS PNBP, serta portal OJS Jurnal Prodi BK.</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a href="<?php echo esc_url(home_url('/mis-pnbp/')); ?>" target="_blank" class="button" style="border-radius:8px;">↗ Lihat /mis-pnbp/</a>
-                <a href="<?php echo esc_url(home_url('/jurnal-bk/')); ?>" target="_blank" class="button" style="border-radius:8px;">↗ Lihat /jurnal-bk/</a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="button" style="border-radius:8px;">← Pusat Kendali</a>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url(home_url('/mis-pnbp/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">↗ /mis-pnbp/</a>
+                <a href="<?php echo esc_url(home_url('/jurnal-bk/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">↗ /jurnal-bk/</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm">← Pusat Kendali</a>
             </div>
         </div>
 
-        <nav class="nav-tab-wrapper" style="margin-bottom:20px;">
+        <nav class="ppb-sc-tabs-list" aria-label="Menu Akademik">
             <?php foreach ($tabs as $tk => $tl) : ?>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-akademik-settings&tab=' . $tk)); ?>" class="nav-tab <?php echo $active_tab === $tk ? 'nav-tab-active' : ''; ?>" style="<?php echo $active_tab === $tk ? 'background:#0D3B22;color:#fff;border-color:#0D3B22;' : ''; ?>font-weight:700;">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-akademik-settings&tab=' . $tk)); ?>" class="ppb-sc-tab-trigger <?php echo $active_tab === $tk ? 'is-active' : ''; ?>">
                     <?php echo esc_html($tl); ?>
                 </a>
             <?php endforeach; ?>
@@ -949,8 +951,8 @@ function ppb_akademik_render_settings_page() {
             $prodi_units    = function_exists('ppb_get_prodi_units') ? ppb_get_prodi_units(false) : ['s1' => ['kode' => 'S1', 'nama' => 'S1 BK', 'tab_label' => 'S1 Sarjana']];
             $ta_labels      = ['s1' => 'Skripsi (S1)', 's2' => 'Tesis (S2)', 's3' => 'Disertasi (S3)'];
             $render_unit_field = function($input_id, $field_name, $label, $val, $hint) {
-                echo '<div style="padding-bottom:14px;border-bottom:1px dashed #e2e8f0;">';
-                echo '<label for="' . esc_attr($input_id) . '" style="display:block;font-weight:700;font-size:13px;color:#1e293b;margin-bottom:6px;">' . esc_html($label) . '</label>';
+                echo '<div class="ppb-sc-field" style="padding-bottom:14px;border-bottom:1px dashed var(--shadcn-border,#e4e4e7);">';
+                echo '<label for="' . esc_attr($input_id) . '" class="ppb-sc-label">' . esc_html($label) . '</label>';
                 if (function_exists('ppb_render_media_url_control')) {
                     ppb_render_media_url_control([
                         'id'          => $input_id,
@@ -961,93 +963,116 @@ function ppb_akademik_render_settings_page() {
                         'btn_label'   => '📁 Upload / Pilih PDF',
                     ]);
                 } else {
-                    echo '<input type="url" id="' . esc_attr($input_id) . '" name="' . esc_attr($field_name) . '" value="' . esc_attr($val) . '" style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />';
+                    echo '<input type="url" class="ppb-sc-input" id="' . esc_attr($input_id) . '" name="' . esc_attr($field_name) . '" value="' . esc_attr($val) . '" />';
                 }
-                echo '<span style="display:block;font-size:11.5px;color:#64748b;margin-top:5px;">' . esc_html($hint) . '</span>';
+                echo '<span class="ppb-sc-hint">' . esc_html($hint) . '</span>';
                 echo '</div>';
             };
         ?>
             <form method="post" action="">
                 <?php wp_nonce_field('ppb_akademik_options_verify'); ?>
 
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 3px 10px rgba(0,0,0,0.03);">
-                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:2px solid #E8F0EA;padding-bottom:12px;margin-bottom:16px;">
-                        <div>
-                            <h2 style="margin:0;color:#0D3B22;font-size:17px;">📘 1. Dokumen Kurikulum, Pedoman &amp; Rubrik Per Jenjang (S1 / S2 / S3)</h2>
-                            <span style="font-size:12px;color:#64748b;">Pilih tab jenjang untuk mengatur Buku Kurikulum, SK Kurikulum, Pedoman Penilaian, Pedoman Tugas Akhir, dan Rubrik OBE per Prodi.</span>
-                        </div>
-                        <div style="display:flex;flex-wrap:wrap;gap:6px;" id="ppb-akad-unit-tabs">
-                            <?php $first_u = true; foreach ($prodi_units as $uslug => $umeta) : ?>
-                                <button type="button" class="button ppb-akad-utab <?php echo $first_u ? 'button-primary' : ''; ?>" data-akad-unit="<?php echo esc_attr($uslug); ?>" style="<?php echo $first_u ? 'background:#0D3B22;border-color:#0D3B22;color:#F5B82E;font-weight:700;' : 'font-weight:600;'; ?>">
-                                    🎓 <?php echo esc_html($umeta['tab_label'] ?: $umeta['kode']); ?>
-                                </button>
-                            <?php $first_u = false; endforeach; ?>
+                <div data-sc-tabs data-sc-persist="ppb_akad_tautan_sub">
+                    <div class="ppb-sc-tabs-list" role="tablist">
+                        <button type="button" class="ppb-sc-tab-trigger is-active" data-sc-tab-trigger="kurikulum">📘 Kurikulum &amp; Rubrik per Jenjang</button>
+                        <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="moa">🏛️ SK Kepakaran &amp; MoA Tridharma</button>
+                        <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="roadmap">🧭 Roadmap Riset &amp; PkM (3 Pilar)</button>
+                    </div>
+
+                    <div class="ppb-sc-tab-panel is-active" data-sc-tab-panel="kurikulum">
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">📘 Dokumen Kurikulum, Pedoman &amp; Rubrik Per Jenjang</h2>
+                                    <p class="ppb-sc-card-desc">Pilih tab jenjang untuk mengatur Buku Kurikulum, SK Senat, Pedoman Penilaian, Tugas Akhir, dan Rubrik OBE per Prodi.</p>
+                                </div>
+                                <div class="ppb-sc-tabs-list" id="ppb-akad-unit-tabs" style="margin-bottom:0;">
+                                    <?php $first_u = true; foreach ($prodi_units as $uslug => $umeta) : ?>
+                                        <button type="button" class="ppb-sc-tab-trigger ppb-akad-utab <?php echo $first_u ? 'is-active' : ''; ?>" data-akad-unit="<?php echo esc_attr($uslug); ?>">
+                                            🎓 <?php echo esc_html($umeta['tab_label'] ?: $umeta['kode']); ?>
+                                        </button>
+                                    <?php $first_u = false; endforeach; ?>
+                                </div>
+                            </div>
+                            <div class="ppb-sc-card-body">
+                                <?php $first_u = true; foreach ($prodi_units as $uslug => $umeta) :
+                                    $ul = $unit_links_all[$uslug] ?? [];
+                                    $ta_lbl = $ta_labels[$uslug] ?? ('Tugas Akhir (' . $umeta['kode'] . ')');
+                                ?>
+                                    <div class="ppb-akad-upane" data-akad-pane="<?php echo esc_attr($uslug); ?>" style="display:<?php echo $first_u ? 'flex' : 'none'; ?>;flex-direction:column;gap:14px;">
+                                        <?php
+                                        $render_unit_field('ul_' . $uslug . '_buku', 'unit_links[' . $uslug . '][buku_kurikulum]', 'Buku Kurikulum OBE ' . $umeta['kode'], $ul['buku_kurikulum'] ?? '', 'Tampil pada halaman /akademik/kurikulum/?jenjang=' . $uslug);
+                                        $render_unit_field('ul_' . $uslug . '_sk', 'unit_links[' . $uslug . '][sk_kurikulum]', 'SK Senat Pengesahan Kurikulum ' . $umeta['kode'], $ul['sk_kurikulum'] ?? '', 'Tombol SK Senat Kurikulum untuk jenjang ' . $umeta['kode'] . '.');
+                                        $render_unit_field('ul_' . $uslug . '_penilaian', 'unit_links[' . $uslug . '][pedoman_penilaian]', 'Pedoman Penilaian OBE ' . $umeta['kode'], $ul['pedoman_penilaian'] ?? '', 'Tampil pada halaman /akademik/panduan/.');
+                                        $render_unit_field('ul_' . $uslug . '_ta', 'unit_links[' . $uslug . '][pedoman_skripsi]', 'Folder Pedoman & Template ' . $ta_lbl, $ul['pedoman_skripsi'] ?? '', 'Folder panduan dan template tugas akhir ' . $ta_lbl . '.');
+                                        $render_unit_field('ul_' . $uslug . '_rk', 'unit_links[' . $uslug . '][rubrik_konseling]', 'Lembar Rubrik Kinerja Konseling (' . $umeta['kode'] . ')', $ul['rubrik_konseling'] ?? '', 'Tampil pada Tab Rubrik Penilaian OBE.');
+                                        $render_unit_field('ul_' . $uslug . '_rp', 'unit_links[' . $uslug . '][rubrik_project]', 'Lembar Rubrik Team-Based Project (' . $umeta['kode'] . ')', $ul['rubrik_project'] ?? '', 'Tampil pada Tab Rubrik Penilaian OBE.');
+                                        ?>
+                                    </div>
+                                <?php $first_u = false; endforeach; ?>
+                            </div>
                         </div>
                     </div>
 
-                    <?php $first_u = true; foreach ($prodi_units as $uslug => $umeta) :
-                        $ul = $unit_links_all[$uslug] ?? [];
-                        $ta_lbl = $ta_labels[$uslug] ?? ('Tugas Akhir (' . $umeta['kode'] . ')');
-                    ?>
-                        <div class="ppb-akad-upane" data-akad-pane="<?php echo esc_attr($uslug); ?>" style="display:<?php echo $first_u ? 'flex' : 'none'; ?>;flex-direction:column;gap:14px;">
-                            <?php
-                            $render_unit_field('ul_' . $uslug . '_buku', 'unit_links[' . $uslug . '][buku_kurikulum]', 'Buku Kurikulum OBE ' . $umeta['kode'], $ul['buku_kurikulum'] ?? '', 'Tampil pada halaman /akademik/kurikulum/?jenjang=' . $uslug);
-                            $render_unit_field('ul_' . $uslug . '_sk', 'unit_links[' . $uslug . '][sk_kurikulum]', 'SK Senat Pengesahan Kurikulum ' . $umeta['kode'], $ul['sk_kurikulum'] ?? '', 'Tombol SK Senat Kurikulum untuk jenjang ' . $umeta['kode'] . '.');
-                            $render_unit_field('ul_' . $uslug . '_penilaian', 'unit_links[' . $uslug . '][pedoman_penilaian]', 'Pedoman Penilaian OBE ' . $umeta['kode'], $ul['pedoman_penilaian'] ?? '', 'Tampil pada halaman /akademik/panduan/.');
-                            $render_unit_field('ul_' . $uslug . '_ta', 'unit_links[' . $uslug . '][pedoman_skripsi]', 'Folder Pedoman & Template ' . $ta_lbl, $ul['pedoman_skripsi'] ?? '', 'Folder panduan dan template tugas akhir ' . $ta_lbl . '.');
-                            $render_unit_field('ul_' . $uslug . '_rk', 'unit_links[' . $uslug . '][rubrik_konseling]', 'Lembar Rubrik Kinerja Konseling (' . $umeta['kode'] . ')', $ul['rubrik_konseling'] ?? '', 'Tampil pada Tab Rubrik Penilaian OBE.');
-                            $render_unit_field('ul_' . $uslug . '_rp', 'unit_links[' . $uslug . '][rubrik_project]', 'Lembar Rubrik Team-Based Project (' . $umeta['kode'] . ')', $ul['rubrik_project'] ?? '', 'Tampil pada Tab Rubrik Penilaian OBE.');
-                            ?>
+                    <div class="ppb-sc-tab-panel" data-sc-tab-panel="moa">
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">🏛️ Level Jurusan — SK Kepakaran Dosen &amp; Rekapitulasi MoA Tridharma</h2>
+                                    <p class="ppb-sc-card-desc">Tautan dokumen payung tingkat Jurusan untuk profil kepakaran dan kerjasama tridharma.</p>
+                                </div>
+                            </div>
+                            <div class="ppb-sc-card-body ppb-sc-stack">
+                                <?php
+                                $render_field('ppb_link_sk_kepakaran', 'Dokumen SK Kepakaran & Konsentrasi Dosen (Jurusan PPB)', $links['sk_kepakaran'], 'Tampil pada halaman /profil/kepakaran-dosen/.');
+                                $render_field('ppb_link_moa_pendidikan', 'Rekap MoA Bidang Pendidikan & MBKM (PDF)', $links['moa_pendidikan'], 'Menggantikan tombol Rekap MoA Pendidikan PDF di /profil/kerjasama-tridharma/.');
+                                $render_field('ppb_link_moa_penelitian', 'Rekap MoA Bidang Penelitian Kolaboratif (PDF)', $links['moa_penelitian'], 'Menggantikan tombol Rekap MoA Penelitian PDF di /profil/kerjasama-tridharma/.');
+                                $render_field('ppb_link_moa_pkm', 'Rekap MoA Bidang Pengabdian Masyarakat / PkM (PDF)', $links['moa_pkm'], 'Menggantikan tombol Rekap MoA PkM PDF di /profil/kerjasama-tridharma/.');
+                                ?>
+                            </div>
                         </div>
-                    <?php $first_u = false; endforeach; ?>
-                </div>
-                <script>
-                (function(){
-                    var btns = document.querySelectorAll('#ppb-akad-unit-tabs .ppb-akad-utab');
-                    var panes = document.querySelectorAll('.ppb-akad-upane');
-                    btns.forEach(function(b){
-                        b.addEventListener('click', function(){
-                            var t = b.getAttribute('data-akad-unit');
-                            btns.forEach(function(x){
-                                var act = (x === b);
-                                x.classList.toggle('button-primary', act);
-                                x.style.background = act ? '#0D3B22' : '';
-                                x.style.borderColor = act ? '#0D3B22' : '';
-                                x.style.color = act ? '#F5B82E' : '';
-                            });
-                            panes.forEach(function(p){ p.style.display = (p.getAttribute('data-akad-pane') === t) ? 'flex' : 'none'; });
-                        });
-                    });
-                })();
-                </script>
+                    </div>
 
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 3px 10px rgba(0,0,0,0.03);display:flex;flex-direction:column;gap:14px;">
-                    <h2 style="margin:0;color:#0D3B22;font-size:17px;border-bottom:2px solid #E8F0EA;padding-bottom:8px;">🏛️ 2. Level Jurusan — SK Kepakaran Dosen &amp; Rekapitulasi MoA Tridharma</h2>
-                    <?php
-                    $render_field('ppb_link_sk_kepakaran', 'Dokumen SK Kepakaran & Konsentrasi Dosen (Jurusan PPB)', $links['sk_kepakaran'], 'Tampil pada halaman /profil/kepakaran-dosen/.');
-                    $render_field('ppb_link_moa_pendidikan', 'Rekap MoA Bidang Pendidikan & MBKM (PDF)', $links['moa_pendidikan'], 'Menggantikan tombol Rekap MoA Pendidikan PDF di /profil/kerjasama-tridharma/.');
-                    $render_field('ppb_link_moa_penelitian', 'Rekap MoA Bidang Penelitian Kolaboratif (PDF)', $links['moa_penelitian'], 'Menggantikan tombol Rekap MoA Penelitian PDF di /profil/kerjasama-tridharma/.');
-                    $render_field('ppb_link_moa_pkm', 'Rekap MoA Bidang Pengabdian Masyarakat / PkM (PDF)', $links['moa_pkm'], 'Menggantikan tombol Rekap MoA PkM PDF di /profil/kerjasama-tridharma/.');
-                    ?>
+                    <div class="ppb-sc-tab-panel" data-sc-tab-panel="roadmap">
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">🧭 Level Jurusan — Dokumen &amp; SK Roadmap Riset &amp; PkM</h2>
+                                    <p class="ppb-sc-card-desc">Tautan Lembar Pengesahan Senat &amp; Dokumen Roadmap untuk 3 pilar pada halaman <code>/profil/roadmap/</code>.</p>
+                                </div>
+                            </div>
+                            <div class="ppb-sc-card-body ppb-sc-stack">
+                                <?php
+                                $render_field('ppb_link_roadmap_pilar1_sk', 'Pilar 1 — Lembar Pengesahan Senat', $links['roadmap_p1_sk'], 'Tombol Lihat Lembar Pengesahan Senat (Pilar 1) di /profil/roadmap/.');
+                                $render_field('ppb_link_roadmap_pilar1_doc', 'Pilar 1 — Dokumen Roadmap Riset Lengkap', $links['roadmap_p1_doc'], 'Tombol Dokumen Roadmap Lengkap (Pilar 1) di /profil/roadmap/.');
+                                $render_field('ppb_link_roadmap_pilar2_sk', 'Pilar 2 — Lembar Pengesahan Senat', $links['roadmap_p2_sk'], 'Tombol Lihat Lembar Pengesahan Senat (Pilar 2) di /profil/roadmap/.');
+                                $render_field('ppb_link_roadmap_pilar2_doc', 'Pilar 2 — Dokumen Roadmap Riset Lengkap', $links['roadmap_p2_doc'], 'Tombol Dokumen Roadmap Lengkap (Pilar 2) di /profil/roadmap/.');
+                                $render_field('ppb_link_roadmap_pilar3_sk', 'Pilar 3 — Lembar Pengesahan Senat', $links['roadmap_p3_sk'], 'Tombol Lihat Lembar Pengesahan Senat (Pilar 3) di /profil/roadmap/.');
+                                $render_field('ppb_link_roadmap_pilar3_doc', 'Pilar 3 — Dokumen Roadmap Riset Lengkap', $links['roadmap_p3_doc'], 'Tombol Dokumen Roadmap Lengkap (Pilar 3) di /profil/roadmap/.');
+                                ?>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:22px;margin-bottom:20px;box-shadow:0 3px 10px rgba(0,0,0,0.03);display:flex;flex-direction:column;gap:14px;">
-                    <h2 style="margin:0;color:#0D3B22;font-size:17px;border-bottom:2px solid #E8F0EA;padding-bottom:8px;">🧭 3. Level Jurusan — Dokumen &amp; SK Roadmap Riset &amp; PkM (/profil/roadmap/)</h2>
-                    <?php
-                    $render_field('ppb_link_roadmap_pilar1_sk', 'Pilar 1 — Lembar Pengesahan Senat', $links['roadmap_p1_sk'], 'Tombol Lihat Lembar Pengesahan Senat (Pilar 1) di /profil/roadmap/.');
-                    $render_field('ppb_link_roadmap_pilar1_doc', 'Pilar 1 — Dokumen Roadmap Riset Lengkap', $links['roadmap_p1_doc'], 'Tombol Dokumen Roadmap Lengkap (Pilar 1) di /profil/roadmap/.');
-                    $render_field('ppb_link_roadmap_pilar2_sk', 'Pilar 2 — Lembar Pengesahan Senat', $links['roadmap_p2_sk'], 'Tombol Lihat Lembar Pengesahan Senat (Pilar 2) di /profil/roadmap/.');
-                    $render_field('ppb_link_roadmap_pilar2_doc', 'Pilar 2 — Dokumen Roadmap Riset Lengkap', $links['roadmap_p2_doc'], 'Tombol Dokumen Roadmap Lengkap (Pilar 2) di /profil/roadmap/.');
-                    $render_field('ppb_link_roadmap_pilar3_sk', 'Pilar 3 — Lembar Pengesahan Senat', $links['roadmap_p3_sk'], 'Tombol Lihat Lembar Pengesahan Senat (Pilar 3) di /profil/roadmap/.');
-                    $render_field('ppb_link_roadmap_pilar3_doc', 'Pilar 3 — Dokumen Roadmap Riset Lengkap', $links['roadmap_p3_doc'], 'Tombol Dokumen Roadmap Lengkap (Pilar 3) di /profil/roadmap/.');
-                    ?>
-                </div>
-
-                <div style="position:sticky;bottom:14px;background:rgba(255,255,255,0.96);border:1px solid #cbd5e1;border-radius:12px;padding:14px 18px;box-shadow:0 4px 14px rgba(0,0,0,0.08);display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                    <span style="font-size:12.5px;color:#475569;">Kosongkan URL jika dokumen belum tersedia (halaman publik otomatis menandai <em>Segera Tersedia</em> alih-alih tautan mati).</span>
-                    <button type="submit" name="ppb_save_akademik_options" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;padding:7px 22px;height:auto;font-size:13.5px;font-weight:700;border-radius:8px;">💾 Simpan Pengaturan Tautan</button>
+                <div class="ppb-sc-sticky-bar">
+                    <span class="ppb-sc-hint">Kosongkan URL jika dokumen belum tersedia (halaman publik otomatis menandai <em>Segera Tersedia</em>).</span>
+                    <button type="submit" name="ppb_save_akademik_options" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Pengaturan Tautan</button>
                 </div>
             </form>
+            <script>
+            (function(){
+                var btns = document.querySelectorAll('#ppb-akad-unit-tabs .ppb-akad-utab');
+                var panes = document.querySelectorAll('.ppb-akad-upane');
+                btns.forEach(function(b){
+                    b.addEventListener('click', function(){
+                        var t = b.getAttribute('data-akad-unit');
+                        btns.forEach(function(x){ x.classList.toggle('is-active', x === b); });
+                        panes.forEach(function(p){ p.style.display = (p.getAttribute('data-akad-pane') === t) ? 'flex' : 'none'; });
+                    });
+                });
+            })();
+            </script>
 
         <?php elseif ($active_tab === 'pnbp') :
             $pnbp_data  = ppb_get_mis_pnbp_data();
@@ -1059,171 +1084,228 @@ function ppb_akademik_render_settings_page() {
             <form method="post" action="">
                 <?php wp_nonce_field('ppb_pnbp_nonce_action', 'ppb_pnbp_nonce'); ?>
 
-                <!-- Seksi 1: Hibah Penelitian PNBP -->
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:22px;margin-bottom:20px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:2px solid #E8F0EA;padding-bottom:10px;">
-                        <div>
-                            <h2 style="margin:0;color:#0D3B22;font-size:18px;">🔬 Hibah Penelitian PNBP (<?php echo count($riset_list); ?>)</h2>
-                            <span style="font-size:12px;color:#64748b;">Tampil pada shortcode <code>[ppb_mis_pnbp]</code> dan halaman <code>/mis-pnbp/</code>.</span>
-                        </div>
-                        <div style="display:flex;gap:8px;">
-                            <button type="submit" name="ppb_save_mis_pnbp" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;">💾 Simpan Data MIS PNBP</button>
-                            <button type="submit" name="ppb_reset_mis_pnbp" class="button" onclick="return confirm('Kembalikan data Riset & PkM PNBP ke bawaan?');">↺ Reset Default</button>
-                        </div>
+                <div data-sc-tabs data-sc-persist="ppb_akad_pnbp_sub">
+                    <div class="ppb-sc-tabs-list" role="tablist">
+                        <button type="button" class="ppb-sc-tab-trigger is-active" data-sc-tab-trigger="riset">🔬 Hibah Penelitian (<?php echo count($riset_list); ?>)</button>
+                        <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="pkm">🤝 Pengabdian / PkM (<?php echo count($pkm_list); ?>)</button>
                     </div>
 
-                    <div style="display:grid;gap:12px;margin-bottom:16px;">
-                        <?php foreach ($riset_list as $idx => $r) : ?>
-                            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fcfdfd;">
-                                <div style="display:grid;grid-template-columns:80px 1fr 1.6fr;gap:10px;margin-bottom:8px;">
-                                    <div>
-                                        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Tahun</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][tahun]" value="<?php echo esc_attr($r['tahun'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Skema Hibah</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][skema]" value="<?php echo esc_attr($r['skema'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Judul Penelitian</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][judul]" value="<?php echo esc_attr($r['judul'] ?? ''); ?>" class="widefat" style="font-weight:600;">
-                                    </div>
-                                </div>
-                                <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Ketua Peneliti</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][ketua]" value="<?php echo esc_attr($r['ketua'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Anggota / Kolaborator</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][anggota]" value="<?php echo esc_attr($r['anggota'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Besaran Dana</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][dana]" value="<?php echo esc_attr($r['dana'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Luaran Wajib</label>
-                                        <input type="text" name="riset[<?php echo $idx; ?>][luaran]" value="<?php echo esc_attr($r['luaran'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                </div>
-                                <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;">
-                                    <?php ppb_render_media_url_control([
-                                        'id'          => 'riset_dok_' . $idx,
-                                        'name'        => "riset[$idx][dokumen_url]",
-                                        'value'       => $r['dokumen_url'] ?? '',
-                                        'placeholder' => 'Link SK / Laporan Akhir Riset (Google Drive atau Upload PDF)',
-                                        'title'       => 'Pilih / Upload Laporan atau SK Hibah Penelitian',
-                                        'btn_label'   => '📁 Upload / Drive SK',
-                                    ]); ?>
-                                    <label style="color:#b91c1c;font-size:11.5px;font-weight:600;white-space:nowrap;"><input type="checkbox" name="riset[<?php echo $idx; ?>][delete]" value="1"> Hapus</label>
-                                </div>
+                    <!-- SUB-TAB 1: HIBAH PENELITIAN PNBP -->
+                    <div class="ppb-sc-tab-panel is-active" data-sc-tab-panel="riset">
+                        <div class="ppb-sc-toolbar">
+                            <div>
+                                <strong style="font-size:14px;color:var(--shadcn-fg,#09090b);">🔬 Hibah Penelitian PNBP (<?php echo count($riset_list); ?>)</strong>
+                                <p class="ppb-sc-hint" style="margin-top:2px;">Tampil pada shortcode <code>[ppb_mis_pnbp]</code> dan halaman <code>/mis-pnbp/</code>.</p>
                             </div>
-                        <?php endforeach; ?>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" data-sc-details-action="open" data-sc-details-target="#ppb-akad-riset-acc">Buka Semua</button>
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" data-sc-details-action="close" data-sc-details-target="#ppb-akad-riset-acc">Tutup Semua</button>
+                            </div>
+                        </div>
+
+                        <div id="ppb-akad-riset-acc" class="ppb-sc-stack" style="margin-bottom:16px;">
+                            <?php foreach ($riset_list as $idx => $r) : ?>
+                                <details class="ppb-sc-accordion-card">
+                                    <summary>
+                                        <span class="ppb-sc-accordion-card-left">
+                                            <span class="ppb-sc-badge ppb-sc-badge-default ppb-sc-mono"><?php echo esc_html($r['tahun'] ?? date('Y')); ?></span>
+                                            <strong style="font-size:13.5px;color:var(--shadcn-fg,#09090b);"><?php echo esc_html($r['judul'] ?? 'Tanpa Judul'); ?></strong>
+                                        </span>
+                                        <span class="ppb-sc-accordion-card-right">
+                                            <?php if (!empty($r['ketua'])) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-secondary"><?php echo esc_html($r['ketua']); ?></span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($r['skema'])) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-outline"><?php echo esc_html($r['skema']); ?></span>
+                                            <?php endif; ?>
+                                        </span>
+                                    </summary>
+                                    <div class="ppb-sc-accordion-card-body">
+                                        <div class="ppb-sc-grid-3" style="margin-bottom:12px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Tahun</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][tahun]" value="<?php echo esc_attr($r['tahun'] ?? ''); ?>" class="ppb-sc-input ppb-sc-mono">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Skema Hibah</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][skema]" value="<?php echo esc_attr($r['skema'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Judul Penelitian</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][judul]" value="<?php echo esc_attr($r['judul'] ?? ''); ?>" class="ppb-sc-input" style="font-weight:600;">
+                                            </div>
+                                        </div>
+                                        <div class="ppb-sc-grid-4" style="margin-bottom:12px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Ketua Peneliti</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][ketua]" value="<?php echo esc_attr($r['ketua'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Anggota / Kolaborator</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][anggota]" value="<?php echo esc_attr($r['anggota'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Besaran Dana</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][dana]" value="<?php echo esc_attr($r['dana'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Luaran Wajib</label>
+                                                <input type="text" name="riset[<?php echo $idx; ?>][luaran]" value="<?php echo esc_attr($r['luaran'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                        </div>
+                                        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+                                            <div style="flex:1;min-width:260px;">
+                                                <?php ppb_render_media_url_control([
+                                                    'id'          => 'riset_dok_' . $idx,
+                                                    'name'        => "riset[$idx][dokumen_url]",
+                                                    'value'       => $r['dokumen_url'] ?? '',
+                                                    'placeholder' => 'Link SK / Laporan Akhir Riset (Google Drive atau Upload PDF)',
+                                                    'title'       => 'Pilih / Upload Laporan atau SK Hibah Penelitian',
+                                                    'btn_label'   => '📁 Upload / Drive SK',
+                                                ]); ?>
+                                            </div>
+                                            <label class="ppb-sc-delete-chip"><input type="checkbox" name="riset[<?php echo $idx; ?>][delete]" value="1"> Hapus</label>
+                                        </div>
+                                    </div>
+                                </details>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <details class="ppb-sc-sub-accordion" style="margin-bottom:18px;">
+                            <summary>➕ Tambah Hibah Penelitian Baru</summary>
+                            <div style="padding:16px;background:var(--shadcn-bg,#ffffff);">
+                                <div class="ppb-sc-grid-3" style="margin-bottom:10px;">
+                                    <input type="text" name="new_riset[tahun]" placeholder="2025" class="ppb-sc-input ppb-sc-mono">
+                                    <input type="text" name="new_riset[skema]" placeholder="Skema (mis. Penelitian Terapan PNBP)" class="ppb-sc-input">
+                                    <input type="text" name="new_riset[judul]" placeholder="Judul Hibah Penelitian baru (isi untuk menambah)..." class="ppb-sc-input">
+                                </div>
+                                <div class="ppb-sc-grid-4" style="margin-bottom:10px;">
+                                    <input type="text" name="new_riset[ketua]" placeholder="Nama Ketua Peneliti" class="ppb-sc-input">
+                                    <input type="text" name="new_riset[anggota]" placeholder="Kolaborator / Mhs" class="ppb-sc-input">
+                                    <input type="text" name="new_riset[dana]" placeholder="Rp ..." class="ppb-sc-input">
+                                    <input type="text" name="new_riset[luaran]" placeholder="Luaran (Artikel/HKI)" class="ppb-sc-input">
+                                </div>
+                                <?php ppb_render_media_url_control([
+                                    'id'          => 'riset_dok_new',
+                                    'name'        => 'new_riset[dokumen_url]',
+                                    'value'       => '',
+                                    'placeholder' => 'Link SK / Laporan Penelitian (opsional)',
+                                    'btn_label'   => '📁 Upload / Drive SK',
+                                ]); ?>
+                            </div>
+                        </details>
                     </div>
 
-                    <div style="background:#f0fdf4;border:1.5px dashed #166534;border-radius:10px;padding:14px;">
-                        <strong style="display:block;color:#0D3B22;margin-bottom:8px;">➕ Tambah Hibah Penelitian Baru</strong>
-                        <div style="display:grid;grid-template-columns:80px 1fr 1.6fr;gap:10px;margin-bottom:8px;">
-                            <input type="text" name="new_riset[tahun]" placeholder="2025" class="widefat">
-                            <input type="text" name="new_riset[skema]" placeholder="Skema (mis. Penelitian Terapan PNBP)" class="widefat">
-                            <input type="text" name="new_riset[judul]" placeholder="Judul Hibah Penelitian baru (isi untuk menambah)..." class="widefat">
+                    <!-- SUB-TAB 2: HIBAH PKM PNBP -->
+                    <div class="ppb-sc-tab-panel" data-sc-tab-panel="pkm">
+                        <div class="ppb-sc-toolbar">
+                            <div>
+                                <strong style="font-size:14px;color:var(--shadcn-fg,#09090b);">🤝 Pengabdian kepada Masyarakat (PkM) PNBP (<?php echo count($pkm_list); ?>)</strong>
+                                <p class="ppb-sc-hint" style="margin-top:2px;">Klik kartu PkM untuk mengubah detail mitra, dana, luaran, atau berkas SK.</p>
+                            </div>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" data-sc-details-action="open" data-sc-details-target="#ppb-akad-pkm-acc">Buka Semua</button>
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" data-sc-details-action="close" data-sc-details-target="#ppb-akad-pkm-acc">Tutup Semua</button>
+                            </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
-                            <input type="text" name="new_riset[ketua]" placeholder="Nama Ketua Peneliti" class="widefat">
-                            <input type="text" name="new_riset[anggota]" placeholder="Kolaborator / Mhs" class="widefat">
-                            <input type="text" name="new_riset[dana]" placeholder="Rp ..." class="widefat">
-                            <input type="text" name="new_riset[luaran]" placeholder="Luaran (Artikel/HKI)" class="widefat">
+
+                        <div id="ppb-akad-pkm-acc" class="ppb-sc-stack" style="margin-bottom:16px;">
+                            <?php foreach ($pkm_list as $idx => $p) : ?>
+                                <details class="ppb-sc-accordion-card">
+                                    <summary>
+                                        <span class="ppb-sc-accordion-card-left">
+                                            <span class="ppb-sc-badge ppb-sc-badge-warning ppb-sc-mono"><?php echo esc_html($p['tahun'] ?? date('Y')); ?></span>
+                                            <strong style="font-size:13.5px;color:var(--shadcn-fg,#09090b);"><?php echo esc_html($p['judul'] ?? 'Tanpa Judul'); ?></strong>
+                                        </span>
+                                        <span class="ppb-sc-accordion-card-right">
+                                            <?php if (!empty($p['ketua'])) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-secondary"><?php echo esc_html($p['ketua']); ?></span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($p['skema'])) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-outline"><?php echo esc_html($p['skema']); ?></span>
+                                            <?php endif; ?>
+                                        </span>
+                                    </summary>
+                                    <div class="ppb-sc-accordion-card-body">
+                                        <div class="ppb-sc-grid-3" style="margin-bottom:12px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Tahun</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][tahun]" value="<?php echo esc_attr($p['tahun'] ?? ''); ?>" class="ppb-sc-input ppb-sc-mono">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Skema PkM</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][skema]" value="<?php echo esc_attr($p['skema'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Judul Pengabdian</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][judul]" value="<?php echo esc_attr($p['judul'] ?? ''); ?>" class="ppb-sc-input" style="font-weight:600;">
+                                            </div>
+                                        </div>
+                                        <div class="ppb-sc-grid-4" style="margin-bottom:12px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Ketua Pelaksana</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][ketua]" value="<?php echo esc_attr($p['ketua'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Mitra Kegiatan</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][mitra]" value="<?php echo esc_attr($p['mitra'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Besaran Dana</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][dana]" value="<?php echo esc_attr($p['dana'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Luaran Kegiatan</label>
+                                                <input type="text" name="pkm[<?php echo $idx; ?>][luaran]" value="<?php echo esc_attr($p['luaran'] ?? ''); ?>" class="ppb-sc-input">
+                                            </div>
+                                        </div>
+                                        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+                                            <div style="flex:1;min-width:260px;">
+                                                <?php ppb_render_media_url_control([
+                                                    'id'          => 'pkm_dok_' . $idx,
+                                                    'name'        => "pkm[$idx][dokumen_url]",
+                                                    'value'       => $p['dokumen_url'] ?? '',
+                                                    'placeholder' => 'Link SK / Laporan Akhir PkM (Google Drive atau Upload PDF)',
+                                                    'title'       => 'Pilih / Upload Laporan atau SK PkM',
+                                                    'btn_label'   => '📁 Upload / Drive SK',
+                                                ]); ?>
+                                            </div>
+                                            <label class="ppb-sc-delete-chip"><input type="checkbox" name="pkm[<?php echo $idx; ?>][delete]" value="1"> Hapus</label>
+                                        </div>
+                                    </div>
+                                </details>
+                            <?php endforeach; ?>
                         </div>
-                        <?php ppb_render_media_url_control([
-                            'id'          => 'riset_dok_new',
-                            'name'        => 'new_riset[dokumen_url]',
-                            'value'       => '',
-                            'placeholder' => 'Link SK / Laporan Penelitian (opsional)',
-                            'btn_label'   => '📁 Upload / Drive SK',
-                        ]); ?>
+
+                        <details class="ppb-sc-sub-accordion" style="margin-bottom:18px;">
+                            <summary>➕ Tambah Hibah PkM Baru</summary>
+                            <div style="padding:16px;background:var(--shadcn-bg,#ffffff);">
+                                <div class="ppb-sc-grid-3" style="margin-bottom:10px;">
+                                    <input type="text" name="new_pkm[tahun]" placeholder="2025" class="ppb-sc-input ppb-sc-mono">
+                                    <input type="text" name="new_pkm[skema]" placeholder="Skema (mis. PkM Kemitraan)" class="ppb-sc-input">
+                                    <input type="text" name="new_pkm[judul]" placeholder="Judul Kegiatan PkM baru (isi untuk menambah)..." class="ppb-sc-input">
+                                </div>
+                                <div class="ppb-sc-grid-4" style="margin-bottom:10px;">
+                                    <input type="text" name="new_pkm[ketua]" placeholder="Nama Ketua Pelaksana" class="ppb-sc-input">
+                                    <input type="text" name="new_pkm[mitra]" placeholder="Mitra Sekolah / Desa" class="ppb-sc-input">
+                                    <input type="text" name="new_pkm[dana]" placeholder="Rp ..." class="ppb-sc-input">
+                                    <input type="text" name="new_pkm[luaran]" placeholder="Luaran PkM" class="ppb-sc-input">
+                                </div>
+                                <?php ppb_render_media_url_control([
+                                    'id'          => 'pkm_dok_new',
+                                    'name'        => 'new_pkm[dokumen_url]',
+                                    'value'       => '',
+                                    'placeholder' => 'Link SK / Laporan PkM (opsional)',
+                                    'btn_label'   => '📁 Upload / Drive SK',
+                                ]); ?>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
-                <!-- Seksi 2: Hibah PkM PNBP -->
-                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:22px;margin-bottom:20px;">
-                    <h2 style="margin:0 0 14px;color:#0D3B22;font-size:18px;border-bottom:2px solid #E8F0EA;padding-bottom:10px;">🤝 Pengabdian kepada Masyarakat (PkM) PNBP (<?php echo count($pkm_list); ?>)</h2>
-
-                    <div style="display:grid;gap:12px;margin-bottom:16px;">
-                        <?php foreach ($pkm_list as $idx => $p) : ?>
-                            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fcfdfd;">
-                                <div style="display:grid;grid-template-columns:80px 1fr 1.6fr;gap:10px;margin-bottom:8px;">
-                                    <div>
-                                        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Tahun</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][tahun]" value="<?php echo esc_attr($p['tahun'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Skema PkM</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][skema]" value="<?php echo esc_attr($p['skema'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Judul Pengabdian</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][judul]" value="<?php echo esc_attr($p['judul'] ?? ''); ?>" class="widefat" style="font-weight:600;">
-                                    </div>
-                                </div>
-                                <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Ketua Pelaksana</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][ketua]" value="<?php echo esc_attr($p['ketua'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Mitra Kegiatan</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][mitra]" value="<?php echo esc_attr($p['mitra'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Besaran Dana</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][dana]" value="<?php echo esc_attr($p['dana'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                    <div>
-                                        <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Luaran Kegiatan</label>
-                                        <input type="text" name="pkm[<?php echo $idx; ?>][luaran]" value="<?php echo esc_attr($p['luaran'] ?? ''); ?>" class="widefat">
-                                    </div>
-                                </div>
-                                <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;">
-                                    <?php ppb_render_media_url_control([
-                                        'id'          => 'pkm_dok_' . $idx,
-                                        'name'        => "pkm[$idx][dokumen_url]",
-                                        'value'       => $p['dokumen_url'] ?? '',
-                                        'placeholder' => 'Link SK / Laporan Akhir PkM (Google Drive atau Upload PDF)',
-                                        'title'       => 'Pilih / Upload Laporan atau SK PkM',
-                                        'btn_label'   => '📁 Upload / Drive SK',
-                                    ]); ?>
-                                    <label style="color:#b91c1c;font-size:11.5px;font-weight:600;white-space:nowrap;"><input type="checkbox" name="pkm[<?php echo $idx; ?>][delete]" value="1"> Hapus</label>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-
-                    <div style="background:#fefce8;border:1.5px dashed #ca8a04;border-radius:10px;padding:14px;">
-                        <strong style="display:block;color:#854d0e;margin-bottom:8px;">➕ Tambah Hibah PkM Baru</strong>
-                        <div style="display:grid;grid-template-columns:80px 1fr 1.6fr;gap:10px;margin-bottom:8px;">
-                            <input type="text" name="new_pkm[tahun]" placeholder="2025" class="widefat">
-                            <input type="text" name="new_pkm[skema]" placeholder="Skema (mis. PkM Kemitraan)" class="widefat">
-                            <input type="text" name="new_pkm[judul]" placeholder="Judul Kegiatan PkM baru (isi untuk menambah)..." class="widefat">
-                        </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
-                            <input type="text" name="new_pkm[ketua]" placeholder="Nama Ketua Pelaksana" class="widefat">
-                            <input type="text" name="new_pkm[mitra]" placeholder="Mitra Sekolah / Desa" class="widefat">
-                            <input type="text" name="new_pkm[dana]" placeholder="Rp ..." class="widefat">
-                            <input type="text" name="new_pkm[luaran]" placeholder="Luaran PkM" class="widefat">
-                        </div>
-                        <?php ppb_render_media_url_control([
-                            'id'          => 'pkm_dok_new',
-                            'name'        => 'new_pkm[dokumen_url]',
-                            'value'       => '',
-                            'placeholder' => 'Link SK / Laporan PkM (opsional)',
-                            'btn_label'   => '📁 Upload / Drive SK',
-                        ]); ?>
-                    </div>
-                </div>
-
-                <div style="text-align:right;">
-                    <button type="submit" name="ppb_save_mis_pnbp" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;padding:7px 22px;height:auto;font-size:13.5px;font-weight:700;border-radius:8px;">💾 Simpan Semua Data Hibah PNBP</button>
+                <div class="ppb-sc-sticky-bar">
+                    <button type="submit" name="ppb_reset_mis_pnbp" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" onclick="return confirm('Kembalikan data Riset & PkM PNBP ke bawaan?');">↺ Reset Default</button>
+                    <button type="submit" name="ppb_save_mis_pnbp" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Semua Data Hibah PNBP</button>
                 </div>
             </form>
 
@@ -1232,99 +1314,119 @@ function ppb_akademik_render_settings_page() {
         ?>
             <?php if (function_exists('ppb_excel_render_inline_widget')) ppb_excel_render_inline_widget('jurnal'); ?>
 
-            <form method="post" action="" style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:22px;">
+            <form method="post" action="">
                 <?php wp_nonce_field('ppb_jurnal_nonce_action', 'ppb_jurnal_nonce'); ?>
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;border-bottom:2px solid #E8F0EA;padding-bottom:10px;">
+                <div class="ppb-sc-toolbar">
                     <div>
-                        <h2 style="margin:0;color:#0D3B22;font-size:18px;">📰 Daftar Jurnal &amp; Pengabdian Prodi BK (<?php echo count($jurnal_list); ?>)</h2>
-                        <span style="font-size:12px;color:#64748b;">Otomatis tersinkron ke <code>/jurnal-bk/</code> dan shortcode <code>[ppb_jurnal_bk]</code>.</span>
+                        <strong style="font-size:14px;color:var(--shadcn-fg,#09090b);">📰 Daftar Jurnal &amp; Pengabdian Prodi BK (<?php echo count($jurnal_list); ?>)</strong>
+                        <p class="ppb-sc-hint" style="margin-top:2px;">Otomatis tersinkron ke <code>/jurnal-bk/</code> dan shortcode <code>[ppb_jurnal_bk]</code>.</p>
                     </div>
-                    <div style="display:flex;gap:8px;">
-                        <button type="submit" name="ppb_save_jurnal_bk" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;">💾 Simpan Jurnal BK</button>
-                        <button type="submit" name="ppb_reset_jurnal_bk" class="button" onclick="return confirm('Reset Daftar Jurnal ke bawaan?');">↺ Reset Default</button>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" data-sc-details-action="open" data-sc-details-target="#ppb-akad-jurnal-acc">Buka Semua</button>
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" data-sc-details-action="close" data-sc-details-target="#ppb-akad-jurnal-acc">Tutup Semua</button>
                     </div>
                 </div>
 
-                <div style="display:grid;gap:14px;margin-bottom:18px;">
+                <div id="ppb-akad-jurnal-acc" class="ppb-sc-stack" style="margin-bottom:16px;">
                     <?php foreach ($jurnal_list as $idx => $jr) : ?>
-                        <div style="border:1px solid #cbd5e1;border-radius:12px;padding:16px;background:#fcfdfd;">
-                            <div style="display:grid;grid-template-columns:1.5fr 1fr 120px 1fr;gap:10px;margin-bottom:10px;">
-                                <div>
-                                    <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Nama Jurnal</label>
-                                    <input type="text" name="jurnal[<?php echo $idx; ?>][nama]" value="<?php echo esc_attr($jr['nama'] ?? ''); ?>" class="widefat" style="font-weight:700;">
+                        <details class="ppb-sc-accordion-card">
+                            <summary>
+                                <span class="ppb-sc-accordion-card-left">
+                                    <span class="ppb-sc-badge ppb-sc-badge-success"><?php echo esc_html($jr['badge'] ?? 'Jurnal Prodi'); ?></span>
+                                    <strong style="font-size:13.5px;color:var(--shadcn-fg,#09090b);"><?php echo esc_html($jr['nama'] ?? 'Tanpa Nama'); ?></strong>
+                                </span>
+                                <span class="ppb-sc-accordion-card-right">
+                                    <?php if (!empty($jr['issn'])) : ?>
+                                        <span class="ppb-sc-badge ppb-sc-badge-outline ppb-sc-mono"><?php echo esc_html($jr['issn']); ?></span>
+                                    <?php endif; ?>
+                                </span>
+                            </summary>
+                            <div class="ppb-sc-accordion-card-body">
+                                <div class="ppb-sc-grid-4" style="margin-bottom:12px;">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Nama Jurnal</label>
+                                        <input type="text" name="jurnal[<?php echo $idx; ?>][nama]" value="<?php echo esc_attr($jr['nama'] ?? ''); ?>" class="ppb-sc-input" style="font-weight:600;">
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Badge / Akreditasi</label>
+                                        <input type="text" name="jurnal[<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($jr['badge'] ?? ''); ?>" class="ppb-sc-input">
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Warna Badge</label>
+                                        <select name="jurnal[<?php echo $idx; ?>][tema]" class="ppb-sc-select">
+                                            <option value="green" <?php selected($jr['tema'] ?? 'green', 'green'); ?>>Hijau</option>
+                                            <option value="gold" <?php selected($jr['tema'] ?? '', 'gold'); ?>>Emas</option>
+                                            <option value="blue" <?php selected($jr['tema'] ?? '', 'blue'); ?>>Biru</option>
+                                        </select>
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">ISSN / E-ISSN</label>
+                                        <input type="text" name="jurnal[<?php echo $idx; ?>][issn]" value="<?php echo esc_attr($jr['issn'] ?? ''); ?>" class="ppb-sc-input ppb-sc-mono">
+                                    </div>
                                 </div>
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Badge / Akreditasi</label>
-                                    <input type="text" name="jurnal[<?php echo $idx; ?>][badge]" value="<?php echo esc_attr($jr['badge'] ?? ''); ?>" class="widefat">
+                                <div class="ppb-sc-field" style="margin-bottom:12px;">
+                                    <label class="ppb-sc-label">Deskripsi &amp; Fokus Ruang Lingkup</label>
+                                    <textarea name="jurnal[<?php echo $idx; ?>][deskripsi]" rows="2" class="ppb-sc-textarea"><?php echo esc_textarea($jr['deskripsi'] ?? ''); ?></textarea>
                                 </div>
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Warna Badge</label>
-                                    <select name="jurnal[<?php echo $idx; ?>][tema]" class="widefat">
-                                        <option value="green" <?php selected($jr['tema'] ?? 'green', 'green'); ?>>Hijau</option>
-                                        <option value="gold" <?php selected($jr['tema'] ?? '', 'gold'); ?>>Emas</option>
-                                        <option value="blue" <?php selected($jr['tema'] ?? '', 'blue'); ?>>Biru</option>
-                                    </select>
+                                <div class="ppb-sc-grid-3" style="margin-bottom:12px;">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Penerbit</label>
+                                        <input type="text" name="jurnal[<?php echo $idx; ?>][penerbit]" value="<?php echo esc_attr($jr['penerbit'] ?? ''); ?>" class="ppb-sc-input">
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Frekuensi Terbit</label>
+                                        <input type="text" name="jurnal[<?php echo $idx; ?>][frekuensi]" value="<?php echo esc_attr($jr['frekuensi'] ?? ''); ?>" class="ppb-sc-input">
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Pengindeks (SINTA/DOAJ/Garuda)</label>
+                                        <input type="text" name="jurnal[<?php echo $idx; ?>][pengindeks]" value="<?php echo esc_attr($jr['pengindeks'] ?? ''); ?>" class="ppb-sc-input">
+                                    </div>
                                 </div>
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">ISSN / E-ISSN</label>
-                                    <input type="text" name="jurnal[<?php echo $idx; ?>][issn]" value="<?php echo esc_attr($jr['issn'] ?? ''); ?>" class="widefat">
+                                <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+                                    <div class="ppb-sc-field" style="flex:1;min-width:240px;">
+                                        <label class="ppb-sc-label">URL Portal OJS Utama</label>
+                                        <?php ppb_render_media_url_control(['id' => 'jr_ojs_' . $idx, 'name' => "jurnal[$idx][ojs_url]", 'value' => $jr['ojs_url'] ?? '', 'placeholder' => 'https://ojs.unm.ac.id/...', 'btn_label' => '🌐 Pilih / Tes']); ?>
+                                    </div>
+                                    <div class="ppb-sc-field" style="flex:1;min-width:240px;">
+                                        <label class="ppb-sc-label">URL Pedoman Submit / Author Guidelines</label>
+                                        <?php ppb_render_media_url_control(['id' => 'jr_sub_' . $idx, 'name' => "jurnal[$idx][submit_url]", 'value' => $jr['submit_url'] ?? '', 'placeholder' => 'URL Submit OJS atau upload PDF panduan penulis', 'btn_label' => '📁 Upload / Drive']); ?>
+                                    </div>
+                                    <label class="ppb-sc-delete-chip" style="margin-bottom:4px;"><input type="checkbox" name="jurnal[<?php echo $idx; ?>][delete]" value="1"> Hapus</label>
                                 </div>
                             </div>
-                            <div style="margin-bottom:10px;">
-                                <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Deskripsi &amp; Fokus Ruang Lingkup</label>
-                                <textarea name="jurnal[<?php echo $idx; ?>][deskripsi]" rows="2" class="widefat"><?php echo esc_textarea($jr['deskripsi'] ?? ''); ?></textarea>
-                            </div>
-                            <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:10px;margin-bottom:10px;">
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Penerbit</label>
-                                    <input type="text" name="jurnal[<?php echo $idx; ?>][penerbit]" value="<?php echo esc_attr($jr['penerbit'] ?? ''); ?>" class="widefat">
-                                </div>
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Frekuensi Terbit</label>
-                                    <input type="text" name="jurnal[<?php echo $idx; ?>][frekuensi]" value="<?php echo esc_attr($jr['frekuensi'] ?? ''); ?>" class="widefat">
-                                </div>
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">Pengindeks (SINTA/DOAJ/Garuda)</label>
-                                    <input type="text" name="jurnal[<?php echo $idx; ?>][pengindeks]" value="<?php echo esc_attr($jr['pengindeks'] ?? ''); ?>" class="widefat">
-                                </div>
-                            </div>
-                            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;">
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">URL Portal OJS Utama</label>
-                                    <?php ppb_render_media_url_control(['id' => 'jr_ojs_' . $idx, 'name' => "jurnal[$idx][ojs_url]", 'value' => $jr['ojs_url'] ?? '', 'placeholder' => 'https://ojs.unm.ac.id/...', 'btn_label' => '🌐 Pilih / Tes']); ?>
-                                </div>
-                                <div>
-                                    <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px;">URL Pedoman Submit / Author Guidelines</label>
-                                    <?php ppb_render_media_url_control(['id' => 'jr_sub_' . $idx, 'name' => "jurnal[$idx][submit_url]", 'value' => $jr['submit_url'] ?? '', 'placeholder' => 'URL Submit OJS atau upload PDF panduan penulis', 'btn_label' => '📁 Upload / Drive']); ?>
-                                </div>
-                                <label style="color:#b91c1c;font-size:11.5px;font-weight:600;white-space:nowrap;padding-bottom:8px;"><input type="checkbox" name="jurnal[<?php echo $idx; ?>][delete]" value="1"> Hapus</label>
-                            </div>
-                        </div>
+                        </details>
                     <?php endforeach; ?>
                 </div>
 
-                <div style="background:#f0fdf4;border:1.5px dashed #166534;border-radius:12px;padding:16px;">
-                    <strong style="display:block;color:#0D3B22;margin-bottom:10px;">➕ Tambah Jurnal Ilmiah / Pengabdian Baru</strong>
-                    <div style="display:grid;grid-template-columns:1.5fr 1fr 120px 1fr;gap:10px;margin-bottom:8px;">
-                        <input type="text" name="new_jurnal[nama]" placeholder="Nama Jurnal Baru (isi untuk menambah)..." class="widefat">
-                        <input type="text" name="new_jurnal[badge]" placeholder="🏅 Terakreditasi SINTA ..." class="widefat">
-                        <select name="new_jurnal[tema]" class="widefat">
-                            <option value="green">Hijau</option>
-                            <option value="gold">Emas</option>
-                            <option value="blue">Biru</option>
-                        </select>
-                        <input type="text" name="new_jurnal[issn]" placeholder="E-ISSN: ..." class="widefat">
+                <details class="ppb-sc-sub-accordion" style="margin-bottom:18px;">
+                    <summary>➕ Tambah Jurnal Ilmiah / Pengabdian Baru</summary>
+                    <div style="padding:16px;background:var(--shadcn-bg,#ffffff);">
+                        <div class="ppb-sc-grid-4" style="margin-bottom:10px;">
+                            <input type="text" name="new_jurnal[nama]" placeholder="Nama Jurnal Baru (isi untuk menambah)..." class="ppb-sc-input">
+                            <input type="text" name="new_jurnal[badge]" placeholder="🏅 Terakreditasi SINTA ..." class="ppb-sc-input">
+                            <select name="new_jurnal[tema]" class="ppb-sc-select">
+                                <option value="green">Hijau</option>
+                                <option value="gold">Emas</option>
+                                <option value="blue">Biru</option>
+                            </select>
+                            <input type="text" name="new_jurnal[issn]" placeholder="E-ISSN: ..." class="ppb-sc-input ppb-sc-mono">
+                        </div>
+                        <textarea name="new_jurnal[deskripsi]" rows="2" placeholder="Deskripsi singkat ruang lingkup jurnal..." class="ppb-sc-textarea" style="margin-bottom:10px;"></textarea>
+                        <div class="ppb-sc-grid-3" style="margin-bottom:10px;">
+                            <input type="text" name="new_jurnal[penerbit]" placeholder="Penerbit" class="ppb-sc-input">
+                            <input type="text" name="new_jurnal[frekuensi]" placeholder="2 Kali / Tahun" class="ppb-sc-input">
+                            <input type="text" name="new_jurnal[pengindeks]" placeholder="SINTA, Google Scholar, Garuda" class="ppb-sc-input">
+                        </div>
+                        <div class="ppb-sc-grid-2">
+                            <?php ppb_render_media_url_control(['id' => 'jr_ojs_new', 'name' => 'new_jurnal[ojs_url]', 'value' => '', 'placeholder' => 'URL Portal OJS', 'btn_label' => '🌐 Pilih URL']); ?>
+                            <?php ppb_render_media_url_control(['id' => 'jr_sub_new', 'name' => 'new_jurnal[submit_url]', 'value' => '', 'placeholder' => 'URL Panduan Submit / PDF', 'btn_label' => '📁 Upload / Drive']); ?>
+                        </div>
                     </div>
-                    <textarea name="new_jurnal[deskripsi]" rows="2" placeholder="Deskripsi singkat ruang lingkup jurnal..." class="widefat" style="margin-bottom:8px;"></textarea>
-                    <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:10px;margin-bottom:8px;">
-                        <input type="text" name="new_jurnal[penerbit]" placeholder="Penerbit" class="widefat">
-                        <input type="text" name="new_jurnal[frekuensi]" placeholder="2 Kali / Tahun" class="widefat">
-                        <input type="text" name="new_jurnal[pengindeks]" placeholder="SINTA, Google Scholar, Garuda" class="widefat">
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                        <?php ppb_render_media_url_control(['id' => 'jr_ojs_new', 'name' => 'new_jurnal[ojs_url]', 'value' => '', 'placeholder' => 'URL Portal OJS', 'btn_label' => '🌐 Pilih URL']); ?>
-                        <?php ppb_render_media_url_control(['id' => 'jr_sub_new', 'name' => 'new_jurnal[submit_url]', 'value' => '', 'placeholder' => 'URL Panduan Submit / PDF', 'btn_label' => '📁 Upload / Drive']); ?>
-                    </div>
+                </details>
+
+                <div class="ppb-sc-sticky-bar">
+                    <button type="submit" name="ppb_reset_jurnal_bk" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" onclick="return confirm('Reset Daftar Jurnal ke bawaan?');">↺ Reset Default</button>
+                    <button type="submit" name="ppb_save_jurnal_bk" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Daftar Jurnal BK</button>
                 </div>
             </form>
         <?php endif; ?>

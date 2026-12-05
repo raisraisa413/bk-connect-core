@@ -123,103 +123,97 @@ function ppb_dosen_render_meta_box($post) {
         wp_enqueue_media();
     }
     ?>
-    <style>
-        .ppb-form-row { margin-bottom: 18px; }
-        .ppb-form-row label { display: block; font-weight: 600; margin-bottom: 6px; color: #1e293b; font-size: 13px; }
-        .ppb-form-row input[type="text"],
-        .ppb-form-row input[type="url"],
-        .ppb-form-row select,
-        .ppb-form-row textarea { width: 100%; max-width: 700px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; }
-        .ppb-form-hint { display: block; font-size: 11.5px; color: #64748b; margin-top: 4px; }
-        .ppb-badge-preview { display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; margin-top: 4px; }
-    </style>
+    <div class="ppb-sc-stack" style="padding:8px 0;">
+        <div class="ppb-sc-grid-2">
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dosen_nip">Nomor Induk Pegawai (NIP)</label>
+                <input type="text" class="ppb-sc-input ppb-sc-mono" id="ppb_dosen_nip" name="ppb_dosen_nip" value="<?php echo esc_attr($nip); ?>" placeholder="Contoh: 19720817 200212 1 001">
+                <span class="ppb-sc-hint">Format NIP 18 digit dengan spasi yang rapi.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_nip">Nomor Induk Pegawai (NIP):</label>
-        <input type="text" id="ppb_dosen_nip" name="ppb_dosen_nip" value="<?php echo esc_attr($nip); ?>" placeholder="Contoh: 19720817 200212 1 001">
-        <span class="ppb-form-hint">Format NIP 18 digit dengan spasi yang rapi.</span>
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dosen_kategori">Kategori / Pangkat Akademik (Badge)</label>
+                <select class="ppb-sc-select" id="ppb_dosen_kategori" name="ppb_dosen_kategori">
+                    <option value="GURU BESAR" <?php selected($kategori, 'GURU BESAR'); ?>>GURU BESAR</option>
+                    <option value="KETUA JURUSAN" <?php selected($kategori, 'KETUA JURUSAN'); ?>>KETUA JURUSAN</option>
+                    <option value="SEKRETARIS JURUSAN" <?php selected($kategori, 'SEKRETARIS JURUSAN'); ?>>SEKRETARIS JURUSAN</option>
+                    <option value="LEKTOR KEPALA" <?php selected($kategori, 'LEKTOR KEPALA'); ?>>LEKTOR KEPALA</option>
+                    <option value="LEKTOR" <?php selected($kategori, 'LEKTOR'); ?>>LEKTOR</option>
+                    <option value="ASISTEN AHLI" <?php selected($kategori, 'ASISTEN AHLI'); ?>>ASISTEN AHLI</option>
+                    <option value="TENAGA KEPENDIDIKAN" <?php selected($kategori, 'TENAGA KEPENDIDIKAN'); ?>>TENAGA KEPENDIDIKAN</option>
+                </select>
+                <span class="ppb-sc-hint">Badge penanda kategori dosen di atas kartu profil.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_kategori">Kategori / Pangkat Akademik (Badge):</label>
-        <select id="ppb_dosen_kategori" name="ppb_dosen_kategori">
-            <option value="GURU BESAR" <?php selected($kategori, 'GURU BESAR'); ?>>GURU BESAR</option>
-            <option value="KETUA JURUSAN" <?php selected($kategori, 'KETUA JURUSAN'); ?>>KETUA JURUSAN</option>
-            <option value="SEKRETARIS JURUSAN" <?php selected($kategori, 'SEKRETARIS JURUSAN'); ?>>SEKRETARIS JURUSAN</option>
-            <option value="LEKTOR KEPALA" <?php selected($kategori, 'LEKTOR KEPALA'); ?>>LEKTOR KEPALA</option>
-            <option value="LEKTOR" <?php selected($kategori, 'LEKTOR'); ?>>LEKTOR</option>
-            <option value="ASISTEN AHLI" <?php selected($kategori, 'ASISTEN AHLI'); ?>>ASISTEN AHLI</option>
-            <option value="TENAGA KEPENDIDIKAN" <?php selected($kategori, 'TENAGA KEPENDIDIKAN'); ?>>TENAGA KEPENDIDIKAN</option>
-        </select>
-        <span class="ppb-form-hint">Badge warna penanda kategori dosen di atas kartu profil.</span>
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dosen_jabatan">Jabatan Struktural / Bidang Keahlian Pokok</label>
+                <input type="text" class="ppb-sc-input" id="ppb_dosen_jabatan" name="ppb_dosen_jabatan" value="<?php echo esc_attr($jabatan); ?>" placeholder="Contoh: Dekan FIP UNM · Guru Besar BK">
+                <span class="ppb-sc-hint">Keterangan yang tampil di bawah nama dosen.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_jabatan">Jabatan Struktural / Bidang Keahlian Pokok:</label>
-        <input type="text" id="ppb_dosen_jabatan" name="ppb_dosen_jabatan" value="<?php echo esc_attr($jabatan); ?>" placeholder="Contoh: Dekan FIP UNM · Guru Besar BK atau Dosen Bidang Bimbingan Belajar">
-        <span class="ppb-form-hint">Teks jabatan atau keterangan yang tampil di bawah nama dosen.</span>
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dosen_inisial">Inisial Avatar (2 Huruf)</label>
+                <input type="text" class="ppb-sc-input ppb-sc-mono" id="ppb_dosen_inisial" name="ppb_dosen_inisial" value="<?php echo esc_attr($inisial); ?>" placeholder="Contoh: AS (kosong = otomatis)">
+                <span class="ppb-sc-hint">Fallback jika foto profil belum tersedia.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_inisial">Inisial Avatar (2 Huruf):</label>
-        <input type="text" id="ppb_dosen_inisial" name="ppb_dosen_inisial" value="<?php echo esc_attr($inisial); ?>" placeholder="Contoh: AS (Biarkan kosong untuk otomatis dari nama)">
-        <span class="ppb-form-hint">Inisial huruf pada lingkaran emas avatar dosen (fallback jika foto tidak tersedia).</span>
-    </div>
+            <div class="ppb-sc-field" style="grid-column:1 / -1;">
+                <label class="ppb-sc-label" for="ppb_dosen_foto_link">Foto Potret Dosen (URL / Path Aset Tema)</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="text" class="ppb-sc-input" id="ppb_dosen_foto_link" name="ppb_dosen_foto_link" value="<?php echo esc_attr($foto_link); ?>" placeholder="Contoh: assets/img/dosen-abid.jpg atau https://..." style="flex:1;">
+                    <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" id="ppb_dosen_foto_picker" style="min-height:36px;white-space:nowrap;">📁 Pilih Media</button>
+                </div>
+                <span class="ppb-sc-hint">Mendukung URL Media Library atau path aset tema (<code>assets/img/...</code>). Fokus wajah default <code>50% 22%</code>.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_foto_link">Foto Potret Dosen (URL / Path Aset Tema):</label>
-        <div style="display:flex;gap:8px;max-width:700px;align-items:center;">
-            <input type="text" id="ppb_dosen_foto_link" name="ppb_dosen_foto_link" value="<?php echo esc_attr($foto_link); ?>" placeholder="Contoh: assets/img/dosen-abid.jpg atau https://...">
-            <button type="button" class="button" id="ppb_dosen_foto_picker">Pilih Media</button>
+            <div class="ppb-sc-field" style="grid-column:1 / -1;">
+                <label class="ppb-sc-label" for="ppb_dosen_kepakaran">Bidang Kepakaran (Pisahkan dengan koma)</label>
+                <textarea class="ppb-sc-textarea" id="ppb_dosen_kepakaran" name="ppb_dosen_kepakaran" rows="2" placeholder="Contoh: Psikometri & Asesmen, Konseling Multikultural, Manajemen BK"><?php echo esc_textarea($kepakaran); ?></textarea>
+                <span class="ppb-sc-hint">Otomatis dibuatkan chip/badge kepakaran di kartu dosen.</span>
+            </div>
+
+            <div class="ppb-sc-field" style="grid-column:1 / -1;">
+                <label class="ppb-sc-label" for="ppb_dosen_sinta_url">Tautan Profil SINTA / Google Scholar / Dikti</label>
+                <input type="url" class="ppb-sc-input" id="ppb_dosen_sinta_url" name="ppb_dosen_sinta_url" value="<?php echo esc_url($sinta_url); ?>" placeholder="https://sinta.kemdiktisaintek.go.id/authors/detail?id=...">
+                <span class="ppb-sc-hint">Link publikasi ilmiah dosen yang terbuka di tab baru.</span>
+            </div>
         </div>
-        <span class="ppb-form-hint">Mendukung URL dari Pustaka Media atau path relatif aset tema (mis. <code>assets/img/dosen-abid.jpg</code>). Ditampilkan 4:5 &amp; avatar bulat dengan fokus wajah <code>50% 22%</code>.</span>
-    </div>
-    <script>
-    jQuery(function($){
-        var frame;
-        $('#ppb_dosen_foto_picker').on('click', function(e){
-            e.preventDefault();
-            if (frame) { frame.open(); return; }
-            frame = wp.media({ title: 'Pilih Foto Dosen', button: { text: 'Gunakan Foto' }, multiple: false });
-            frame.on('select', function(){
-                var att = frame.state().get('selection').first().toJSON();
-                if (att && att.url) { $('#ppb_dosen_foto_link').val(att.url); }
+
+        <script>
+        jQuery(function($){
+            var frame;
+            $('#ppb_dosen_foto_picker').on('click', function(e){
+                e.preventDefault();
+                if (frame) { frame.open(); return; }
+                frame = wp.media({ title: 'Pilih Foto Dosen', button: { text: 'Gunakan Foto' }, multiple: false });
+                frame.on('select', function(){
+                    var att = frame.state().get('selection').first().toJSON();
+                    if (att && att.url) { $('#ppb_dosen_foto_link').val(att.url); }
+                });
+                frame.open();
             });
-            frame.open();
         });
-    });
-    </script>
+        </script>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_kepakaran">Bidang Kepakaran (Pisahkan dengan tanda koma):</label>
-        <textarea id="ppb_dosen_kepakaran" name="ppb_dosen_kepakaran" rows="2" placeholder="Contoh: Psikometri & Asesmen, Konseling Multikultural, Manajemen BK"><?php echo esc_textarea($kepakaran); ?></textarea>
-        <span class="ppb-form-hint">Setiap kepakaran yang dipisahkan koma akan otomatis dibuatkan tombol chip di kartu.</span>
-    </div>
-
-    <div class="ppb-form-row">
-        <label for="ppb_dosen_sinta_url">Tautan Profil SINTA / Google Scholar / Dikti:</label>
-        <input type="url" id="ppb_dosen_sinta_url" name="ppb_dosen_sinta_url" value="<?php echo esc_url($sinta_url); ?>" placeholder="https://sinta.kemdiktisaintek.go.id/authors/detail?id=...">
-        <span class="ppb-form-hint">Link publikasi ilmiah dosen yang terbuka di tab baru saat tombol diklik.</span>
-    </div>
-
-    <?php
-    $dosen_jenjang = get_post_meta($post->ID, '_ppb_dosen_jenjang', true);
-    if (!is_array($dosen_jenjang)) {
-        $dosen_jenjang = is_string($dosen_jenjang) && $dosen_jenjang !== '' ? array_map('trim', explode(',', $dosen_jenjang)) : array('s1');
-    }
-    $prodi_opts = function_exists('ppb_get_prodi_units') ? ppb_get_prodi_units(false) : array('s1' => array('kode' => 'S1', 'nama' => 'S1 BK'), 's2' => array('kode' => 'S2', 'nama' => 'S2 BK'), 's3' => array('kode' => 'S3', 'nama' => 'S3 BK'));
-    ?>
-    <div class="ppb-form-row">
-        <label>Homebase / Jenjang Pengajaran (di bawah Jurusan PPB):</label>
-        <div style="display:flex;flex-wrap:wrap;gap:14px;padding:8px 0;">
-            <?php foreach ($prodi_opts as $pslug => $pmeta) : ?>
-                <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;margin:0;cursor:pointer;">
-                    <input type="checkbox" name="ppb_dosen_jenjang[]" value="<?php echo esc_attr($pslug); ?>" <?php checked(in_array($pslug, $dosen_jenjang, true)); ?> />
-                    <?php echo esc_html($pmeta['kode'] . ' — ' . $pmeta['nama']); ?>
-                </label>
-            <?php endforeach; ?>
+        <?php
+        $dosen_jenjang = get_post_meta($post->ID, '_ppb_dosen_jenjang', true);
+        if (!is_array($dosen_jenjang)) {
+            $dosen_jenjang = is_string($dosen_jenjang) && $dosen_jenjang !== '' ? array_map('trim', explode(',', $dosen_jenjang)) : array('s1');
+        }
+        $prodi_opts = function_exists('ppb_get_prodi_units') ? ppb_get_prodi_units(false) : array('s1' => array('kode' => 'S1', 'nama' => 'S1 BK'), 's2' => array('kode' => 'S2', 'nama' => 'S2 BK'), 's3' => array('kode' => 'S3', 'nama' => 'S3 BK'));
+        ?>
+        <div class="ppb-sc-field">
+            <label class="ppb-sc-label">Homebase / Jenjang Pengajaran (di bawah Jurusan PPB)</label>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;padding:4px 0;">
+                <?php foreach ($prodi_opts as $pslug => $pmeta) : ?>
+                    <label class="ppb-sc-badge ppb-sc-badge-outline" style="padding:6px 12px;cursor:pointer;font-size:12px;">
+                        <input type="checkbox" name="ppb_dosen_jenjang[]" value="<?php echo esc_attr($pslug); ?>" <?php checked(in_array($pslug, $dosen_jenjang, true)); ?> style="margin:0 4px 0 0;" />
+                        <?php echo esc_html($pmeta['kode'] . ' — ' . $pmeta['nama']); ?>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <span class="ppb-sc-hint">Digunakan untuk filter jenjang pada Direktori Dosen dan keterkaitan borang LAMDIK S1/S2/S3.</span>
         </div>
-        <span class="ppb-form-hint">Digunakan untuk filter jenjang pengajaran pada Direktori Dosen dan keterkaitan borang LAMDIK S1/S2/S3.</span>
     </div>
     <?php
 }
@@ -347,82 +341,80 @@ function ppb_dokumen_render_meta_box($post) {
     $deskripsi    = get_post_meta($post->ID, '_ppb_dokumen_deskripsi', true);
     $unit_opts    = function_exists('ppb_get_unit_options') ? ppb_get_unit_options(true, false) : array('jurusan' => '🏛️ Level Jurusan PPB', 's1' => 'S1 — Bimbingan dan Konseling', 's2' => 'S2 — Bimbingan dan Konseling', 's3' => 'S3 — Ilmu Pendidikan (BK)');
     ?>
-    <style>
-        .ppb-callout { background: #E8F0EA; border-left: 4px solid #0D3B22; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; color: #1e293b; }
-        .ppb-callout strong { color: #0D3B22; }
-    </style>
+    <div class="ppb-sc-stack" style="padding:8px 0;">
+        <div class="ppb-sc-callout">
+            <strong>💡 Panduan Input Link Google Drive:</strong><br>
+            Buka file di Google Drive &rarr; Klik kanan <strong>Bagikan (Share)</strong> &rarr; Setel ke <em>"Siapa saja yang memiliki link sebagai Pelihat (Viewer)"</em> &rarr; <strong>Salin Link</strong> dan tempelkan pada kolom di bawah.
+        </div>
 
-    <div class="ppb-callout">
-        <strong>💡 Panduan Input Link Google Drive:</strong><br>
-        Buka file di Google Drive &rarr; Klik kanan <strong>Bagikan (Share)</strong> &rarr; Setel ke <em>"Siapa saja yang memiliki link sebagai Pelihat (Viewer)"</em> &rarr; <strong>Salin Link</strong> dan tempelkan pada kolom di bawah.
-    </div>
+        <div class="ppb-sc-field">
+            <label class="ppb-sc-label" for="ppb_dokumen_link">Tautan Berkas (Link Google Drive / Upload PDF WP Media)</label>
+            <?php if (function_exists('ppb_render_media_url_control')) : ?>
+                <?php ppb_render_media_url_control([
+                    'id'          => 'ppb_dokumen_link',
+                    'name'        => 'ppb_dokumen_link',
+                    'value'       => $drive_link,
+                    'placeholder' => 'https://drive.google.com/file/d/XXXXXX/view?usp=sharing atau upload PDF',
+                    'title'       => 'Pilih / Upload Dokumen Mutu PDF',
+                    'btn_label'   => '📁 Upload / Pilih PDF',
+                ]); ?>
+            <?php else : ?>
+                <input type="url" class="ppb-sc-input" id="ppb_dokumen_link" name="ppb_dokumen_link" value="<?php echo esc_url($drive_link); ?>" placeholder="https://drive.google.com/file/d/XXXXXX/view?usp=sharing">
+            <?php endif; ?>
+            <span class="ppb-sc-hint">Tautan resmi Google Drive atau unggah berkas PDF langsung dari Media Library WordPress.</span>
+        </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_link"><strong style="color:#0D3B22;">Tautan Berkas (Link Google Drive / Upload PDF WP Media):</strong></label>
-        <?php if (function_exists('ppb_render_media_url_control')) : ?>
-            <?php ppb_render_media_url_control([
-                'id'          => 'ppb_dokumen_link',
-                'name'        => 'ppb_dokumen_link',
-                'value'       => $drive_link,
-                'placeholder' => 'https://drive.google.com/file/d/XXXXXX/view?usp=sharing atau upload PDF',
-                'title'       => 'Pilih / Upload Dokumen Mutu PDF',
-                'btn_label'   => '📁 Upload / Pilih PDF',
-                'input_style' => 'border: 2px solid #0D3B22; background: #fff;',
-            ]); ?>
-        <?php else : ?>
-            <input type="url" id="ppb_dokumen_link" name="ppb_dokumen_link" value="<?php echo esc_url($drive_link); ?>" placeholder="https://drive.google.com/file/d/XXXXXX/view?usp=sharing" style="border: 2px solid #0D3B22; background: #fff;">
-        <?php endif; ?>
-        <span class="ppb-form-hint">Tautan resmi Google Drive atau unggah berkas PDF langsung dari Media Library WordPress.</span>
-    </div>
+        <div class="ppb-sc-grid-2">
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dokumen_unit">Unit / Jenjang Pemilik Dokumen</label>
+                <select class="ppb-sc-select" id="ppb_dokumen_unit" name="ppb_dokumen_unit">
+                    <?php foreach ($unit_opts as $uslug => $ulabel) : ?>
+                        <option value="<?php echo esc_attr($uslug); ?>" <?php selected($unit, $uslug); ?>><?php echo esc_html($ulabel); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <span class="ppb-sc-hint">Pilih <strong>Level Jurusan</strong> untuk Renstra/Renop/SOP bersama, atau pilih jenjang <strong>S1 / S2 / S3</strong>.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_unit">Unit / Jenjang Pemilik Dokumen:</label>
-        <select id="ppb_dokumen_unit" name="ppb_dokumen_unit">
-            <?php foreach ($unit_opts as $uslug => $ulabel) : ?>
-                <option value="<?php echo esc_attr($uslug); ?>" <?php selected($unit, $uslug); ?>><?php echo esc_html($ulabel); ?></option>
-            <?php endforeach; ?>
-        </select>
-        <span class="ppb-form-hint">Pilih <strong>Level Jurusan</strong> untuk Renstra/Renop/SOP bersama, atau pilih jenjang <strong>S1 / S2 / S3</strong> untuk dokumen khusus program studi.</span>
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dokumen_kategori">Kategori Dokumen</label>
+                <select class="ppb-sc-select" id="ppb_dokumen_kategori" name="ppb_dokumen_kategori">
+                    <option value="renstra" <?php selected($kategori, 'renstra'); ?>>Rencana Strategis (Renstra)</option>
+                    <option value="renop" <?php selected($kategori, 'renop'); ?>>Rencana Operasional (Renop)</option>
+                    <option value="sk_senat" <?php selected($kategori, 'sk_senat'); ?>>SK Senat Fakultas</option>
+                    <option value="pedoman_penilaian" <?php selected($kategori, 'pedoman_penilaian'); ?>>Pedoman Penilaian / Kurikulum OBE</option>
+                    <option value="sk_mahasiswa_aktif" <?php selected($kategori, 'sk_mahasiswa_aktif'); ?>>SK Mahasiswa Aktif Rektorat</option>
+                    <option value="perlindungan_mahasiswa" <?php selected($kategori, 'perlindungan_mahasiswa'); ?>>SOP Perlindungan Mahasiswa &amp; PPKS</option>
+                    <option value="akreditasi" <?php selected($kategori, 'akreditasi'); ?>>Sertifikat / Dokumen Akreditasi</option>
+                    <option value="lainnya" <?php selected($kategori, 'lainnya'); ?>>Dokumen &amp; Kebijakan Lainnya</option>
+                </select>
+                <span class="ppb-sc-hint">Kategori untuk filter tab interaktif pada halaman Dokumen Mutu.</span>
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_kategori">Kategori Dokumen:</label>
-        <select id="ppb_dokumen_kategori" name="ppb_dokumen_kategori">
-            <option value="renstra" <?php selected($kategori, 'renstra'); ?>>Rencana Strategis (Renstra)</option>
-            <option value="renop" <?php selected($kategori, 'renop'); ?>>Rencana Operasional (Renop)</option>
-            <option value="sk_senat" <?php selected($kategori, 'sk_senat'); ?>>SK Senat Fakultas</option>
-            <option value="pedoman_penilaian" <?php selected($kategori, 'pedoman_penilaian'); ?>>Pedoman Penilaian / Kurikulum OBE</option>
-            <option value="sk_mahasiswa_aktif" <?php selected($kategori, 'sk_mahasiswa_aktif'); ?>>SK Mahasiswa Aktif Rektorat</option>
-            <option value="perlindungan_mahasiswa" <?php selected($kategori, 'perlindungan_mahasiswa'); ?>>SOP Perlindungan Mahasiswa &amp; PPKS</option>
-            <option value="akreditasi" <?php selected($kategori, 'akreditasi'); ?>>Sertifikat / Dokumen Akreditasi</option>
-            <option value="lainnya" <?php selected($kategori, 'lainnya'); ?>>Dokumen &amp; Kebijakan Lainnya</option>
-        </select>
-        <span class="ppb-form-hint">Kategori untuk filter tab interaktif pada halaman Dokumen Mutu.</span>
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dokumen_nomor">Nomor Dokumen / SK Resmi</label>
+                <input type="text" class="ppb-sc-input ppb-sc-mono" id="ppb_dokumen_nomor" name="ppb_dokumen_nomor" value="<?php echo esc_attr($nomor_sk); ?>" placeholder="Contoh: RENSTRA-BK/UN36.2/2024">
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_nomor">Nomor Dokumen / SK Resmi:</label>
-        <input type="text" id="ppb_dokumen_nomor" name="ppb_dokumen_nomor" value="<?php echo esc_attr($nomor_sk); ?>" placeholder="Contoh: RENSTRA-BK/UN36.2/2024 atau SK-SENAT/UN36.2/08/2024">
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dokumen_tahun">Tahun Dokumen / Penetapan</label>
+                <input type="text" class="ppb-sc-input ppb-sc-mono" id="ppb_dokumen_tahun" name="ppb_dokumen_tahun" value="<?php echo esc_attr($tahun); ?>" placeholder="Contoh: 2025">
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_tahun">Tahun Dokumen / Penetapan:</label>
-        <input type="text" id="ppb_dokumen_tahun" name="ppb_dokumen_tahun" value="<?php echo esc_attr($tahun); ?>" placeholder="Contoh: 2025" style="max-width: 150px;">
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dokumen_pengesah">Instansi / Pejabat yang Mengesahkan</label>
+                <input type="text" class="ppb-sc-input" id="ppb_dokumen_pengesah" name="ppb_dokumen_pengesah" value="<?php echo esc_attr($pengesah); ?>" placeholder="Contoh: Dekan Fakultas Ilmu Pendidikan & Senat Fakultas">
+            </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_pengesah">Instansi / Pejabat yang Mengesahkan:</label>
-        <input type="text" id="ppb_dokumen_pengesah" name="ppb_dokumen_pengesah" value="<?php echo esc_attr($pengesah); ?>" placeholder="Contoh: Dekan Fakultas Ilmu Pendidikan & Senat Fakultas">
-    </div>
+            <div class="ppb-sc-field">
+                <label class="ppb-sc-label" for="ppb_dokumen_size">Ukuran File / Format</label>
+                <input type="text" class="ppb-sc-input" id="ppb_dokumen_size" name="ppb_dokumen_size" value="<?php echo esc_attr($size); ?>" placeholder="Contoh: 4.5 MB">
+            </div>
+        </div>
 
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_size">Ukuran File / Format:</label>
-        <input type="text" id="ppb_dokumen_size" name="ppb_dokumen_size" value="<?php echo esc_attr($size); ?>" placeholder="Contoh: 4.5 MB" style="max-width: 150px;">
-    </div>
-
-    <div class="ppb-form-row">
-        <label for="ppb_dokumen_deskripsi">Deskripsi Singkat / Ringkasan Dokumen:</label>
-        <textarea id="ppb_dokumen_deskripsi" name="ppb_dokumen_deskripsi" rows="3" placeholder="Ringkasan poin utama dokumen atau dasar hukum penetapan..."><?php echo esc_textarea($deskripsi); ?></textarea>
+        <div class="ppb-sc-field">
+            <label class="ppb-sc-label" for="ppb_dokumen_deskripsi">Deskripsi Singkat / Ringkasan Dokumen</label>
+            <textarea class="ppb-sc-textarea" id="ppb_dokumen_deskripsi" name="ppb_dokumen_deskripsi" rows="3" placeholder="Ringkasan poin utama dokumen atau dasar hukum penetapan..."><?php echo esc_textarea($deskripsi); ?></textarea>
+        </div>
     </div>
     <?php
 }

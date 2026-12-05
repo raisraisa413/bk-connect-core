@@ -1948,10 +1948,17 @@ function ppb_render_nomor_surat_admin_page() {
     $stats_approved = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE status = 'approved' AND tahun = %d", $cur_year));
     $last_seq       = ppb_surat_get_current_last_seq($cur_year);
     ?>
-    <div class="wrap" style="max-width:1240px;">
-        <h1 style="display:flex;align-items:center;gap:10px;font-size:24px;color:#0D3B22;">
-            📨 Permintaan &amp; Buku Registrasi Nomor Surat
-        </h1>
+    <div class="wrap ppb-sc-wrap" style="max-width:1280px;">
+        <div class="ppb-sc-page-header">
+            <div>
+                <span class="ppb-sc-page-kicker">Administrasi Persuratan Prodi BK</span>
+                <h1 class="ppb-sc-page-title">📨 Permintaan &amp; Buku Registrasi Nomor Surat</h1>
+                <p class="ppb-sc-page-desc">Kelola antrean persetujuan nomor surat mahasiswa &amp; dosen, reservasi nomor admin, master jenis surat, dan penomoran otomatis.</p>
+            </div>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>" class="ppb-sc-btn ppb-sc-btn-gold">🎓 Master Mahasiswa (NIM) &rarr;</a>
+            </div>
+        </div>
 
         <?php if ($notice !== '') : ?>
             <div class="notice notice-<?php echo $notice_type === 'error' ? 'error' : 'success'; ?> is-dismissible">
@@ -1961,19 +1968,21 @@ function ppb_render_nomor_surat_admin_page() {
 
         <!-- Ringkasan Statistik -->
         <?php $next_preview = ppb_surat_format_number($last_seq + 1, 'XX', $cur_year, $settings); ?>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0 14px;">
-            <div style="background:#fff;border:1px solid #D4E3D8;border-left:4px solid #D97706;border-radius:10px;padding:14px 16px;">
-                <div style="font-size:12px;color:#6B7280;font-weight:600;">Antrean Menunggu Approval</div>
-                <div style="font-size:24px;font-weight:800;color:#92400E;"><?php echo (int) $stats_pending; ?> pengajuan</div>
+        <div class="ppb-sc-kpi-grid">
+            <div class="ppb-sc-kpi-card">
+                <div class="ppb-sc-kpi-label">Antrean Menunggu Approval</div>
+                <div class="ppb-sc-kpi-value" style="color:var(--shadcn-warning);"><?php echo (int) $stats_pending; ?></div>
+                <div class="ppb-sc-kpi-sub">Pengajuan perlu tindak lanjut</div>
             </div>
-            <div style="background:#fff;border:1px solid #D4E3D8;border-left:4px solid #059669;border-radius:10px;padding:14px 16px;">
-                <div style="font-size:12px;color:#6B7280;font-weight:600;">Nomor Terbit Tahun <?php echo $cur_year; ?></div>
-                <div style="font-size:24px;font-weight:800;color:#065F46;"><?php echo (int) $stats_approved; ?> nomor</div>
+            <div class="ppb-sc-kpi-card">
+                <div class="ppb-sc-kpi-label">Nomor Terbit Tahun <?php echo $cur_year; ?></div>
+                <div class="ppb-sc-kpi-value" style="color:var(--shadcn-success);"><?php echo (int) $stats_approved; ?></div>
+                <div class="ppb-sc-kpi-sub">Surat disetujui / terbit</div>
             </div>
-            <div style="background:#fff;border:1px solid #D4E3D8;border-left:4px solid #0D3B22;border-radius:10px;padding:14px 16px;">
-                <div style="font-size:12px;color:#6B7280;font-weight:600;">Nomor Urut Terakhir &amp; Berikutnya</div>
-                <div style="font-size:22px;font-weight:800;color:#0D3B22;font-family:monospace;"><?php echo esc_html(str_pad((string) $last_seq, (int) $settings['pad_digits'], '0', STR_PAD_LEFT)); ?></div>
-                <div style="font-size:11px;color:#6B7280;font-family:monospace;">Berikutnya: <?php echo esc_html($next_preview); ?></div>
+            <div class="ppb-sc-kpi-card is-primary">
+                <div class="ppb-sc-kpi-label">Nomor Urut Terakhir &amp; Berikutnya</div>
+                <div class="ppb-sc-kpi-value ppb-sc-mono"><?php echo esc_html(str_pad((string) $last_seq, (int) $settings['pad_digits'], '0', STR_PAD_LEFT)); ?></div>
+                <div class="ppb-sc-kpi-sub ppb-sc-mono">Berikutnya: <?php echo esc_html($next_preview); ?></div>
             </div>
         </div>
 
@@ -1987,46 +1996,52 @@ function ppb_render_nomor_surat_admin_page() {
             $cur_year
         ), ARRAY_A);
         if (!empty($rekap_hal)) : ?>
-        <details style="background:#fff;border:1px solid #D4E3D8;border-radius:10px;padding:10px 16px;margin-bottom:16px;">
-            <summary style="cursor:pointer;font-weight:700;color:#0D3B22;font-size:13px;">📊 Rekap Statistik Surat Tahun <?php echo $cur_year; ?> (per Kode Hal &amp; Bulan)</summary>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:12px;">
-                <table class="widefat striped">
-                    <thead><tr><th>Kode Hal</th><th>Total</th><th>Terbit</th><th>Pending</th><th>Reservasi</th><th>Freeze</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($rekap_hal as $rh) : ?>
-                        <tr>
-                            <td><strong><?php echo esc_html($rh['kode_hal']); ?></strong></td>
-                            <td><?php echo (int) $rh['total']; ?></td>
-                            <td><?php echo (int) $rh['terbit']; ?></td>
-                            <td><?php echo (int) $rh['pending']; ?></td>
-                            <td><?php echo (int) $rh['reservasi']; ?></td>
-                            <td><?php echo (int) $rh['frozen']; ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-                <table class="widefat striped">
-                    <thead><tr><th>Bulan (<?php echo $cur_year; ?>)</th><th>Jumlah Pengajuan/Nomor</th></tr></thead>
-                    <tbody>
-                    <?php
-                    $bulan_names = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
-                    foreach ($rekap_bln as $rb) : ?>
-                        <tr>
-                            <td><?php echo esc_html($bulan_names[(int)$rb['bln']] ?? $rb['bln']); ?></td>
-                            <td><strong><?php echo (int) $rb['total']; ?></strong></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
+        <details class="ppb-sc-sub-accordion" style="margin-bottom:16px;">
+            <summary>📊 Rekap Statistik Surat Tahun <?php echo $cur_year; ?> (per Kode Hal &amp; Bulan)</summary>
+            <div class="ppb-sc-sub-accordion-body">
+                <div class="ppb-sc-grid-2">
+                    <div class="ppb-sc-table-wrap">
+                        <table class="widefat striped" style="border:none;">
+                            <thead><tr><th>Kode Hal</th><th>Total</th><th>Terbit</th><th>Pending</th><th>Reservasi</th><th>Freeze</th></tr></thead>
+                            <tbody>
+                            <?php foreach ($rekap_hal as $rh) : ?>
+                                <tr>
+                                    <td><strong class="ppb-sc-mono"><?php echo esc_html($rh['kode_hal']); ?></strong></td>
+                                    <td><?php echo (int) $rh['total']; ?></td>
+                                    <td><?php echo (int) $rh['terbit']; ?></td>
+                                    <td><?php echo (int) $rh['pending']; ?></td>
+                                    <td><?php echo (int) $rh['reservasi']; ?></td>
+                                    <td><?php echo (int) $rh['frozen']; ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="ppb-sc-table-wrap">
+                        <table class="widefat striped" style="border:none;">
+                            <thead><tr><th>Bulan (<?php echo $cur_year; ?>)</th><th>Jumlah Pengajuan/Nomor</th></tr></thead>
+                            <tbody>
+                            <?php
+                            $bulan_names = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
+                            foreach ($rekap_bln as $rb) : ?>
+                                <tr>
+                                    <td><?php echo esc_html($bulan_names[(int)$rb['bln']] ?? $rb['bln']); ?></td>
+                                    <td><strong><?php echo (int) $rb['total']; ?></strong></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </details>
         <?php endif; ?>
 
-        <h2 class="nav-tab-wrapper" style="margin-bottom:18px;">
-            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=registrasi')); ?>" class="nav-tab <?php echo $tab === 'registrasi' ? 'nav-tab-active' : ''; ?>">📋 Antrean &amp; Buku Registrasi</a>
-            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=jenis')); ?>" class="nav-tab <?php echo $tab === 'jenis' ? 'nav-tab-active' : ''; ?>">🗂️ Master Jenis Surat</a>
-            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=pengaturan')); ?>" class="nav-tab <?php echo $tab === 'pengaturan' ? 'nav-tab-active' : ''; ?>">⚙️ Pengaturan Penomoran</a>
-        </h2>
+        <nav class="ppb-sc-tabs-list" role="tablist" style="margin-bottom:20px;">
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=registrasi')); ?>" class="ppb-sc-tab-trigger<?php echo $tab === 'registrasi' ? ' is-active' : ''; ?>" aria-selected="<?php echo $tab === 'registrasi' ? 'true' : 'false'; ?>">📋 Antrean &amp; Buku Registrasi</a>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=jenis')); ?>" class="ppb-sc-tab-trigger<?php echo $tab === 'jenis' ? ' is-active' : ''; ?>" aria-selected="<?php echo $tab === 'jenis' ? 'true' : 'false'; ?>">🗂️ Master Jenis Surat</a>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=pengaturan')); ?>" class="ppb-sc-tab-trigger<?php echo $tab === 'pengaturan' ? ' is-active' : ''; ?>" aria-selected="<?php echo $tab === 'pengaturan' ? 'true' : 'false'; ?>">⚙️ Pengaturan Penomoran</a>
+        </nav>
 
         <?php if ($tab === 'registrasi') :
             $f_status = isset($_GET['status']) ? sanitize_key(wp_unslash($_GET['status'])) : '';
@@ -2054,49 +2069,51 @@ function ppb_render_nomor_surat_admin_page() {
             ], admin_url('admin.php')), 'ppb_surat_export_nonce');
         ?>
             <!-- Reservasi Nomor oleh Admin -->
-            <details style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:12px 16px;margin-bottom:14px;">
-                <summary style="cursor:pointer;font-weight:700;color:#0D3B22;font-size:13.5px;">📌 Reservasi / Booking Nomor Surat oleh Admin</summary>
-                <form method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px;">
-                    <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
-                    <input type="hidden" name="ppb_surat_action" value="reserve_numbers">
-                    <div style="min-width:210px;flex:1;">
-                        <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:3px;">Jenis Surat</label>
-                        <select name="r_jenis_id" style="width:100%;">
-                            <?php foreach (ppb_surat_get_jenis_list(false) as $rj) : ?>
-                                <option value="<?php echo esc_attr($rj['id']); ?>">[<?php echo esc_html($rj['kode_hal']); ?>] <?php echo esc_html($rj['nama']); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div style="width:95px;">
-                        <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:3px;">Jumlah</label>
-                        <input type="number" name="r_jumlah" min="1" max="100" value="1" style="width:100%;">
-                    </div>
-                    <div style="width:155px;">
-                        <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:3px;">No. Urut Awal (Opsional)</label>
-                        <input type="number" name="r_start_seq" min="1" placeholder="Otomatis" style="width:100%;">
-                    </div>
-                    <div style="min-width:210px;flex:1;">
-                        <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:3px;">Keterangan / Peruntukan</label>
-                        <input type="text" name="r_perihal" placeholder="Mis. Disimpan untuk SK / Surat Tugas" style="width:100%;">
-                    </div>
-                    <div style="width:140px;">
-                        <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:3px;">Status Awal</label>
-                        <select name="r_status" style="width:100%;">
-                            <option value="reserved">📌 Direservasi</option>
-                            <option value="approved">✓ Langsung Terbit</option>
-                        </select>
-                    </div>
-                    <div>
-                        <button type="submit" class="button button-primary">📌 Reservasi Nomor</button>
-                    </div>
-                </form>
+            <details class="ppb-sc-sub-accordion" style="margin-bottom:14px;">
+                <summary>📌 Reservasi / Booking Nomor Surat oleh Admin</summary>
+                <div class="ppb-sc-sub-accordion-body">
+                    <form method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                        <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
+                        <input type="hidden" name="ppb_surat_action" value="reserve_numbers">
+                        <div class="ppb-sc-field" style="min-width:210px;flex:1;">
+                            <label class="ppb-sc-field-label">Jenis Surat</label>
+                            <select name="r_jenis_id" class="ppb-sc-select">
+                                <?php foreach (ppb_surat_get_jenis_list(false) as $rj) : ?>
+                                    <option value="<?php echo esc_attr($rj['id']); ?>">[<?php echo esc_html($rj['kode_hal']); ?>] <?php echo esc_html($rj['nama']); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="ppb-sc-field" style="width:95px;">
+                            <label class="ppb-sc-field-label">Jumlah</label>
+                            <input type="number" name="r_jumlah" min="1" max="100" value="1" class="ppb-sc-input">
+                        </div>
+                        <div class="ppb-sc-field" style="width:155px;">
+                            <label class="ppb-sc-field-label">No. Urut Awal</label>
+                            <input type="number" name="r_start_seq" min="1" placeholder="Otomatis" class="ppb-sc-input">
+                        </div>
+                        <div class="ppb-sc-field" style="min-width:210px;flex:1;">
+                            <label class="ppb-sc-field-label">Keterangan / Peruntukan</label>
+                            <input type="text" name="r_perihal" placeholder="Mis. Disimpan untuk SK / Surat Tugas" class="ppb-sc-input">
+                        </div>
+                        <div class="ppb-sc-field" style="width:150px;">
+                            <label class="ppb-sc-field-label">Status Awal</label>
+                            <select name="r_status" class="ppb-sc-select">
+                                <option value="reserved">📌 Direservasi</option>
+                                <option value="approved">✓ Langsung Terbit</option>
+                            </select>
+                        </div>
+                        <div>
+                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">📌 Reservasi Nomor</button>
+                        </div>
+                    </form>
+                </div>
             </details>
 
             <!-- Filter & Export Bar -->
-            <form method="get" style="background:#fff;border:1px solid #D4E3D8;border-radius:10px;padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <form method="get" class="ppb-sc-toolbar">
                 <input type="hidden" name="page" value="ppb-nomor-surat">
                 <input type="hidden" name="tab" value="registrasi">
-                <select name="status">
+                <select name="status" class="ppb-sc-select" style="width:auto;">
                     <option value="">Semua Status</option>
                     <option value="pending" <?php selected($f_status, 'pending'); ?>>Menunggu Approval</option>
                     <option value="approved" <?php selected($f_status, 'approved'); ?>>Disetujui / Terbit</option>
@@ -2104,291 +2121,351 @@ function ppb_render_nomor_surat_admin_page() {
                     <option value="frozen" <?php selected($f_status, 'frozen'); ?>>Dibekukan (Freeze)</option>
                     <option value="rejected" <?php selected($f_status, 'rejected'); ?>>Ditolak</option>
                 </select>
-                <select name="peran">
+                <select name="peran" class="ppb-sc-select" style="width:auto;">
                     <option value="">Semua Peran</option>
                     <option value="mahasiswa" <?php selected($f_peran, 'mahasiswa'); ?>>Mahasiswa</option>
                     <option value="dosen" <?php selected($f_peran, 'dosen'); ?>>Dosen</option>
                     <option value="admin" <?php selected($f_peran, 'admin'); ?>>Admin / Reservasi</option>
                 </select>
-                <input type="number" name="tahun" value="<?php echo $f_tahun ?: ''; ?>" placeholder="Tahun (<?php echo $cur_year; ?>)" style="width:120px;">
-                <input type="text" name="kode_hal" value="<?php echo esc_attr($f_hal); ?>" placeholder="Kode Hal (PP/PT)" style="width:130px;">
-                <input type="search" name="s" value="<?php echo esc_attr($f_search); ?>" placeholder="Cari Nama / NIM / NIP / Tracking / Nomor..." style="min-width:240px;flex:1;">
-                <button type="submit" class="button button-primary">Filter</button>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=registrasi')); ?>" class="button">Reset</a>
-                <a href="<?php echo esc_url(add_query_arg('ppb_surat_export', 'xlsx', $export_base)); ?>" class="button" style="background:#0D3B22;color:#F5B82E;border-color:#0D3B22;font-weight:700;">📥 Export Excel (.xlsx)</a>
-                <a href="<?php echo esc_url(add_query_arg('ppb_surat_export', 'csv', $export_base)); ?>" class="button">📄 Export CSV</a>
+                <input type="number" name="tahun" value="<?php echo $f_tahun ?: ''; ?>" placeholder="Tahun (<?php echo $cur_year; ?>)" class="ppb-sc-input" style="width:120px;">
+                <input type="text" name="kode_hal" value="<?php echo esc_attr($f_hal); ?>" placeholder="Kode Hal (PP/PT)" class="ppb-sc-input" style="width:130px;">
+                <input type="search" name="s" value="<?php echo esc_attr($f_search); ?>" placeholder="Cari Nama / NIM / NIP / Tracking / Nomor..." class="ppb-sc-input" style="min-width:240px;flex:1;">
+                <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">Filter</button>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat&tab=registrasi')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">Reset</a>
+                <a href="<?php echo esc_url(add_query_arg('ppb_surat_export', 'xlsx', $export_base)); ?>" class="ppb-sc-btn ppb-sc-btn-gold">📥 Export Excel (.xlsx)</a>
+                <a href="<?php echo esc_url(add_query_arg('ppb_surat_export', 'csv', $export_base)); ?>" class="ppb-sc-btn ppb-sc-btn-outline">📄 Export CSV</a>
             </form>
 
             <!-- Tabel Registrasi -->
-            <table class="wp-list-table widefat fixed striped">
-                <thead>
-                    <tr>
-                        <th style="width:130px;">Tracking &amp; Tgl</th>
-                        <th style="width:190px;">Nomor Surat</th>
-                        <th style="width:205px;">Pemohon</th>
-                        <th>Jenis &amp; Perihal</th>
-                        <th style="width:110px;">Status</th>
-                        <th style="width:255px;">Aksi Admin</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (empty($rows)) : ?>
-                    <tr><td colspan="6" style="text-align:center;padding:24px;color:#6B7280;">Belum ada data pengajuan nomor surat.</td></tr>
-                <?php else :
-                    $rendered_pending_batches = [];
-                    foreach ($rows as $r) :
-                        $tc = $r['tracking_code'];
-                        $is_pending  = ($r['status'] === 'pending');
-                        $is_frozen   = ($r['status'] === 'frozen');
-                        $is_reserved = ($r['status'] === 'reserved');
-                        $b_total     = (int) $r['batch_total'];
-                        $wa_raw      = trim((string) ($r['pemohon_wa'] ?? ''));
-                        $wa_digits   = preg_replace('/[^0-9]/', '', $wa_raw);
-                        if (strpos($wa_digits, '0') === 0) {
-                            $wa_digits = '62' . substr($wa_digits, 1);
-                        }
-                ?>
-                    <tr>
-                        <td>
-                            <code style="font-weight:700;color:#0D3B22;"><?php echo esc_html($tc); ?></code>
-                            <?php if ($b_total > 1) : ?>
-                                <br><span style="font-size:11px;background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-weight:700;">Batch <?php echo (int) $r['batch_index'] . '/' . $b_total; ?></span>
-                            <?php endif; ?>
-                            <div style="font-size:11px;color:#6B7280;margin-top:2px;"><?php echo esc_html($r['created_at']); ?></div>
-                        </td>
-                        <td>
-                            <?php if (!empty($r['nomor_surat'])) : ?>
-                                <strong style="font-family:monospace;font-size:13px;color:<?php echo $is_frozen ? '#075985;text-decoration:line-through' : ($is_reserved ? '#5B21B6' : '#0D3B22'); ?>;"><?php echo esc_html($r['nomor_surat']); ?></strong>
-                            <?php else : ?>
-                                <span style="color:#9CA3AF;font-style:italic;">Belum terbit</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <strong><?php echo esc_html($r['pemohon_nama']); ?></strong>
-                            <span style="font-size:10.5px;background:#E8F0EA;color:#0D3B22;padding:1px 6px;border-radius:4px;font-weight:700;"><?php echo esc_html(strtoupper($r['pemohon_peran'])); ?></span>
-                            <div style="font-size:11.5px;color:#4B5563;"><?php echo esc_html($r['pemohon_identitas']); ?> &bull; <?php echo esc_html(strtoupper($r['unit_jenjang'])); ?></div>
-                            <?php if (!empty($r['pemohon_email'])) : ?>
-                                <div style="font-size:11px;"><a href="mailto:<?php echo esc_attr($r['pemohon_email']); ?>" style="color:#6B7280;text-decoration:none;"><?php echo esc_html($r['pemohon_email']); ?></a></div>
-                            <?php endif; ?>
-                            <?php if ($wa_digits !== '') :
-                                $wa_msg = ($r['status'] === 'approved' && !empty($r['nomor_surat']))
-                                    ? sprintf("Halo %s, pengajuan %s (%s) Anda telah terbit dengan Nomor Surat: %s", $r['pemohon_nama'], $r['jenis_surat_nama'], $tc, $r['nomor_surat'])
-                                    : sprintf("Halo %s, terkait pengajuan %s (%s) Anda di BK FIP UNM.", $r['pemohon_nama'], $r['jenis_surat_nama'], $tc);
-                            ?>
-                                <div style="font-size:11px;margin-top:2px;"><a href="<?php echo esc_url('https://wa.me/' . $wa_digits . '?text=' . rawurlencode($wa_msg)); ?>" target="_blank" rel="noopener noreferrer" style="color:#059669;font-weight:700;text-decoration:none;">💬 WA: <?php echo esc_html($wa_raw); ?> &#8599;</a></div>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <strong>[<?php echo esc_html($r['kode_hal']); ?>] <?php echo esc_html($r['jenis_surat_nama']); ?></strong>
-                            <div style="font-size:12px;color:#374151;margin-top:2px;"><?php echo esc_html($r['perihal_tujuan']); ?></div>
-                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;">
-                                <?php if (!empty($r['link_berkas'])) : ?>
-                                    <a href="<?php echo esc_url($r['link_berkas']); ?>" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;font-weight:700;">📎 Berkas Syarat &#8599;</a>
-                                <?php endif; ?>
-                                <?php if (!empty($r['link_arsip_final'])) : ?>
-                                    <a href="<?php echo esc_url($r['link_arsip_final']); ?>" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;font-weight:700;color:#059669;">📄 Arsip PDF Final &#8599;</a>
-                                <?php endif; ?>
-                            </div>
-                            <?php if (!empty($r['audit_log'])) : ?>
-                                <details style="margin-top:4px;"><summary style="font-size:10.5px;color:#6B7280;cursor:pointer;">🕒 Riwayat Audit</summary><pre style="font-size:10px;color:#4B5563;white-space:pre-wrap;margin:3px 0 0;background:#F8FAFC;padding:4px 6px;border-radius:4px;"><?php echo esc_html($r['audit_log']); ?></pre></details>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ($r['status'] === 'approved') : ?>
-                                <span style="background:#D1FAE5;color:#065F46;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">Terbit</span>
-                            <?php elseif ($r['status'] === 'reserved') : ?>
-                                <span style="background:#EDE9FE;color:#5B21B6;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">📌 Reservasi</span>
-                            <?php elseif ($r['status'] === 'frozen') : ?>
-                                <span style="background:#E0F2FE;color:#075985;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">❄️ Freeze</span>
-                            <?php elseif ($r['status'] === 'rejected') : ?>
-                                <span style="background:#FEE2E2;color:#991B1B;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">Ditolak</span>
-                            <?php else : ?>
-                                <span style="background:#FEF3C7;color:#92400E;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">Pending</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ($is_pending && !isset($rendered_pending_batches[$tc])) :
-                                $rendered_pending_batches[$tc] = true;
-                            ?>
-                                <form method="post" style="display:flex;flex-direction:column;gap:5px;margin-bottom:6px;">
-                                    <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
-                                    <input type="hidden" name="tracking_code" value="<?php echo esc_attr($tc); ?>">
-                                    <input type="text" name="catatan_admin" placeholder="Catatan / alasan penolakan" style="font-size:11.5px;">
-                                    <input type="number" name="manual_start_seq" min="1" placeholder="Override No. Urut (opsional)" style="font-size:11.5px;">
-                                    <div style="display:flex;gap:5px;">
-                                        <button type="submit" name="ppb_surat_action" value="approve_batch" class="button button-primary button-small" style="flex:1;">
-                                            ✓ Setujui<?php echo $b_total > 1 ? " ({$b_total})" : ''; ?>
-                                        </button>
-                                        <button type="submit" name="ppb_surat_action" value="reject_batch" class="button button-small" style="color:#991B1B;">Tolak</button>
+            <div class="ppb-sc-card ppb-sc-table-wrap">
+                <div style="overflow-x:auto;">
+                    <table class="wp-list-table widefat fixed striped" style="border:none;">
+                        <thead>
+                            <tr>
+                                <th style="width:135px;">Tracking &amp; Tgl</th>
+                                <th style="width:195px;">Nomor Surat</th>
+                                <th style="width:210px;">Pemohon</th>
+                                <th>Jenis &amp; Perihal</th>
+                                <th style="width:110px;">Status</th>
+                                <th style="width:265px;">Aksi Admin</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php if (empty($rows)) : ?>
+                            <tr><td colspan="6"><div class="ppb-sc-empty-state">Belum ada data pengajuan nomor surat.</div></td></tr>
+                        <?php else :
+                            $rendered_pending_batches = [];
+                            foreach ($rows as $r) :
+                                $tc = $r['tracking_code'];
+                                $is_pending  = ($r['status'] === 'pending');
+                                $is_frozen   = ($r['status'] === 'frozen');
+                                $is_reserved = ($r['status'] === 'reserved');
+                                $b_total     = (int) $r['batch_total'];
+                                $wa_raw      = trim((string) ($r['pemohon_wa'] ?? ''));
+                                $wa_digits   = preg_replace('/[^0-9]/', '', $wa_raw);
+                                if (strpos($wa_digits, '0') === 0) {
+                                    $wa_digits = '62' . substr($wa_digits, 1);
+                                }
+                        ?>
+                            <tr>
+                                <td>
+                                    <code class="ppb-sc-mono" style="font-weight:700;color:var(--shadcn-primary);"><?php echo esc_html($tc); ?></code>
+                                    <?php if ($b_total > 1) : ?>
+                                        <div style="margin-top:4px;"><span class="ppb-sc-badge-warning">Batch <?php echo (int) $r['batch_index'] . '/' . $b_total; ?></span></div>
+                                    <?php endif; ?>
+                                    <div class="ppb-sc-muted" style="margin-top:3px;"><?php echo esc_html($r['created_at']); ?></div>
+                                </td>
+                                <td>
+                                    <?php if (!empty($r['nomor_surat'])) : ?>
+                                        <strong class="ppb-sc-mono" style="font-size:12.5px;color:<?php echo $is_frozen ? 'var(--shadcn-info);text-decoration:line-through' : ($is_reserved ? '#6d28d9' : 'var(--shadcn-primary)'); ?>;"><?php echo esc_html($r['nomor_surat']); ?></strong>
+                                    <?php else : ?>
+                                        <span class="ppb-sc-muted" style="font-style:italic;">Belum terbit</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <strong><?php echo esc_html($r['pemohon_nama']); ?></strong>
+                                    <span class="ppb-sc-badge-success" style="margin-left:4px;"><?php echo esc_html(strtoupper($r['pemohon_peran'])); ?></span>
+                                    <div class="ppb-sc-muted" style="margin-top:2px;"><?php echo esc_html($r['pemohon_identitas']); ?> &bull; <?php echo esc_html(strtoupper($r['unit_jenjang'])); ?></div>
+                                    <?php if (!empty($r['pemohon_email'])) : ?>
+                                        <div style="font-size:11px;"><a href="mailto:<?php echo esc_attr($r['pemohon_email']); ?>" class="ppb-sc-muted" style="text-decoration:none;"><?php echo esc_html($r['pemohon_email']); ?></a></div>
+                                    <?php endif; ?>
+                                    <?php if ($wa_digits !== '') :
+                                        $wa_msg = ($r['status'] === 'approved' && !empty($r['nomor_surat']))
+                                            ? sprintf("Halo %s, pengajuan %s (%s) Anda telah terbit dengan Nomor Surat: %s", $r['pemohon_nama'], $r['jenis_surat_nama'], $tc, $r['nomor_surat'])
+                                            : sprintf("Halo %s, terkait pengajuan %s (%s) Anda di BK FIP UNM.", $r['pemohon_nama'], $r['jenis_surat_nama'], $tc);
+                                    ?>
+                                        <div style="font-size:11px;margin-top:3px;"><a href="<?php echo esc_url('https://wa.me/' . $wa_digits . '?text=' . rawurlencode($wa_msg)); ?>" target="_blank" rel="noopener noreferrer" style="color:var(--shadcn-success);font-weight:700;text-decoration:none;">💬 WA: <?php echo esc_html($wa_raw); ?> &#8599;</a></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <strong>[<?php echo esc_html($r['kode_hal']); ?>] <?php echo esc_html($r['jenis_surat_nama']); ?></strong>
+                                    <div style="font-size:12px;color:var(--shadcn-foreground);margin-top:2px;"><?php echo esc_html($r['perihal_tujuan']); ?></div>
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+                                        <?php if (!empty($r['link_berkas'])) : ?>
+                                            <a href="<?php echo esc_url($r['link_berkas']); ?>" target="_blank" rel="noopener noreferrer" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">📎 Berkas Syarat &#8599;</a>
+                                        <?php endif; ?>
+                                        <?php if (!empty($r['link_arsip_final'])) : ?>
+                                            <a href="<?php echo esc_url($r['link_arsip_final']); ?>" target="_blank" rel="noopener noreferrer" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-secondary">📄 Arsip PDF Final &#8599;</a>
+                                        <?php endif; ?>
                                     </div>
-                                </form>
-                            <?php elseif ($is_pending) : ?>
-                                <div style="font-size:11.5px;color:#6B7280;margin-bottom:5px;">Batch <code><?php echo esc_html($tc); ?></code></div>
-                            <?php elseif (!empty($r['catatan_admin'])) : ?>
-                                <div style="font-size:11.5px;color:#6B7280;margin-bottom:5px;"><?php echo esc_html($r['catatan_admin']); ?></div>
-                            <?php endif; ?>
+                                    <?php if (!empty($r['audit_log'])) : ?>
+                                        <details style="margin-top:6px;"><summary class="ppb-sc-muted" style="cursor:pointer;">🕒 Riwayat Audit</summary><pre class="ppb-sc-mono" style="font-size:10px;color:var(--shadcn-muted-foreground);white-space:pre-wrap;margin:4px 0 0;background:var(--shadcn-muted);padding:6px 8px;border-radius:var(--shadcn-radius-sm);border:1px solid var(--shadcn-border);"><?php echo esc_html($r['audit_log']); ?></pre></details>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($r['status'] === 'approved') : ?>
+                                        <span class="ppb-sc-badge-success">Terbit</span>
+                                    <?php elseif ($r['status'] === 'reserved') : ?>
+                                        <span class="ppb-sc-badge-purple">📌 Reservasi</span>
+                                    <?php elseif ($r['status'] === 'frozen') : ?>
+                                        <span class="ppb-sc-badge-info">❄️ Freeze</span>
+                                    <?php elseif ($r['status'] === 'rejected') : ?>
+                                        <span class="ppb-sc-badge-danger">Ditolak</span>
+                                    <?php else : ?>
+                                        <span class="ppb-sc-badge-warning">Pending</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($is_pending && !isset($rendered_pending_batches[$tc])) :
+                                        $rendered_pending_batches[$tc] = true;
+                                    ?>
+                                        <form method="post" class="ppb-sc-stack" style="gap:6px;margin-bottom:8px;">
+                                            <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
+                                            <input type="hidden" name="tracking_code" value="<?php echo esc_attr($tc); ?>">
+                                            <input type="text" name="catatan_admin" placeholder="Catatan / alasan penolakan" class="ppb-sc-input" style="font-size:11.5px;">
+                                            <input type="number" name="manual_start_seq" min="1" placeholder="Override No. Urut (opsional)" class="ppb-sc-input" style="font-size:11.5px;">
+                                            <div style="display:flex;gap:6px;">
+                                                <button type="submit" name="ppb_surat_action" value="approve_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-primary" style="flex:1;">
+                                                    ✓ Setujui<?php echo $b_total > 1 ? " ({$b_total})" : ''; ?>
+                                                </button>
+                                                <button type="submit" name="ppb_surat_action" value="reject_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger">Tolak</button>
+                                            </div>
+                                        </form>
+                                    <?php elseif ($is_pending) : ?>
+                                        <div class="ppb-sc-muted" style="margin-bottom:5px;">Batch <code class="ppb-sc-mono"><?php echo esc_html($tc); ?></code></div>
+                                    <?php elseif (!empty($r['catatan_admin'])) : ?>
+                                        <div class="ppb-sc-muted" style="margin-bottom:5px;"><?php echo esc_html($r['catatan_admin']); ?></div>
+                                    <?php endif; ?>
 
-                            <?php if ($is_reserved) : ?>
-                                <details style="margin-bottom:6px;background:#F5F3FF;padding:5px 7px;border-radius:6px;border:1px solid #DDD6FE;">
-                                    <summary style="font-size:11px;font-weight:700;color:#5B21B6;cursor:pointer;">✏️ Assign ke Pemohon</summary>
-                                    <form method="post" style="display:flex;flex-direction:column;gap:4px;margin-top:5px;">
+                                    <?php if ($is_reserved) : ?>
+                                        <details class="ppb-sc-subcard" style="margin-bottom:6px;padding:8px 10px;">
+                                            <summary style="font-size:11.5px;font-weight:700;color:#6d28d9;cursor:pointer;">✏️ Assign ke Pemohon</summary>
+                                            <form method="post" class="ppb-sc-stack" style="gap:6px;margin-top:8px;">
+                                                <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
+                                                <input type="hidden" name="row_id" value="<?php echo (int) $r['id']; ?>">
+                                                <input type="text" name="a_nama" required placeholder="Nama Pemohon *" class="ppb-sc-input" style="font-size:11.5px;">
+                                                <input type="text" name="a_identitas" placeholder="NIM / NIP" class="ppb-sc-input" style="font-size:11.5px;">
+                                                <input type="text" name="a_perihal" placeholder="Perihal / Tujuan" class="ppb-sc-input" style="font-size:11.5px;">
+                                                <input type="email" name="a_email" placeholder="Email (opsional)" class="ppb-sc-input" style="font-size:11.5px;">
+                                                <input type="text" name="a_wa" placeholder="No. WA (opsional)" class="ppb-sc-input" style="font-size:11.5px;">
+                                                <button type="submit" name="ppb_surat_action" value="assign_reserved_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-primary">✓ Simpan &amp; Terbitkan</button>
+                                            </form>
+                                        </details>
+                                    <?php endif; ?>
+
+                                    <details style="margin-bottom:6px;">
+                                        <summary style="font-size:11.5px;color:var(--shadcn-primary);cursor:pointer;font-weight:600;">📄 Tautkan Arsip PDF Final</summary>
+                                        <form method="post" style="display:flex;gap:6px;margin-top:6px;">
+                                            <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
+                                            <input type="hidden" name="row_id" value="<?php echo (int) $r['id']; ?>">
+                                            <input type="url" name="link_arsip_final" value="<?php echo esc_attr($r['link_arsip_final'] ?? ''); ?>" placeholder="https://drive.google.com/..." class="ppb-sc-input" style="font-size:11.5px;flex:1;min-width:0;">
+                                            <button type="submit" name="ppb_surat_action" value="save_arsip_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">Simpan</button>
+                                        </form>
+                                    </details>
+
+                                    <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
                                         <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
                                         <input type="hidden" name="row_id" value="<?php echo (int) $r['id']; ?>">
-                                        <input type="text" name="a_nama" required placeholder="Nama Pemohon *" style="font-size:11px;">
-                                        <input type="text" name="a_identitas" placeholder="NIM / NIP" style="font-size:11px;">
-                                        <input type="text" name="a_perihal" placeholder="Perihal / Tujuan" style="font-size:11px;">
-                                        <input type="email" name="a_email" placeholder="Email (opsional)" style="font-size:11px;">
-                                        <input type="text" name="a_wa" placeholder="No. WA (opsional)" style="font-size:11px;">
-                                        <button type="submit" name="ppb_surat_action" value="assign_reserved_row" class="button button-primary button-small">✓ Simpan &amp; Terbitkan</button>
+                                        <input type="hidden" name="tracking_code" value="<?php echo esc_attr($tc); ?>">
+                                        <?php if ($is_frozen || $is_reserved) : ?>
+                                            <button type="submit" name="ppb_surat_action" value="unfreeze_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">✓ Aktifkan</button>
+                                        <?php endif; ?>
+                                        <?php if (!$is_frozen) : ?>
+                                            <button type="submit" name="ppb_surat_action" value="freeze_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">❄️ Freeze</button>
+                                        <?php endif; ?>
+                                        <button type="submit" name="ppb_surat_action" value="delete_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Yakin hapus data nomor surat ini?');">🗑️ Hapus</button>
+                                        <?php if ($b_total > 1) : ?>
+                                            <button type="submit" name="ppb_surat_action" value="delete_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Yakin hapus SELURUH batch <?php echo esc_js($tc); ?> (<?php echo $b_total; ?> nomor)?');">🗑️ Batch (<?php echo $b_total; ?>)</button>
+                                        <?php endif; ?>
                                     </form>
-                                </details>
-                            <?php endif; ?>
-
-                            <details style="margin-bottom:6px;">
-                                <summary style="font-size:11px;color:#0D3B22;cursor:pointer;font-weight:600;">📄 Tautkan Arsip PDF Final</summary>
-                                <form method="post" style="display:flex;gap:4px;margin-top:4px;">
-                                    <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
-                                    <input type="hidden" name="row_id" value="<?php echo (int) $r['id']; ?>">
-                                    <input type="url" name="link_arsip_final" value="<?php echo esc_attr($r['link_arsip_final'] ?? ''); ?>" placeholder="https://drive.google.com/..." style="font-size:11px;flex:1;min-width:0;">
-                                    <button type="submit" name="ppb_surat_action" value="save_arsip_row" class="button button-small">Simpan</button>
-                                </form>
-                            </details>
-
-                            <form method="post" style="display:flex;gap:5px;flex-wrap:wrap;">
-                                <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
-                                <input type="hidden" name="row_id" value="<?php echo (int) $r['id']; ?>">
-                                <input type="hidden" name="tracking_code" value="<?php echo esc_attr($tc); ?>">
-                                <?php if ($is_frozen || $is_reserved) : ?>
-                                    <button type="submit" name="ppb_surat_action" value="unfreeze_row" class="button button-small" style="color:#065F46;">✓ Aktifkan</button>
-                                <?php endif; ?>
-                                <?php if (!$is_frozen) : ?>
-                                    <button type="submit" name="ppb_surat_action" value="freeze_row" class="button button-small" style="color:#075985;">❄️ Freeze</button>
-                                <?php endif; ?>
-                                <button type="submit" name="ppb_surat_action" value="delete_row" class="button button-small" style="color:#991B1B;" onclick="return confirm('Yakin hapus data nomor surat ini?');">🗑️ Hapus</button>
-                                <?php if ($b_total > 1) : ?>
-                                    <button type="submit" name="ppb_surat_action" value="delete_batch" class="button button-small" style="color:#991B1B;border-color:#FCA5A5;background:#FEF2F2;" onclick="return confirm('Yakin hapus SELURUH batch <?php echo esc_js($tc); ?> (<?php echo $b_total; ?> nomor)?');">🗑️ Hapus Batch (<?php echo $b_total; ?>)</button>
-                                <?php endif; ?>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
+                                </td>
+                            </tr>
+                        <?php endforeach; endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
         <?php elseif ($tab === 'jenis') :
             $jenis_list = ppb_surat_get_jenis_list(false);
         ?>
-            <form method="post">
+            <form method="post" class="ppb-sc-card">
                 <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
                 <input type="hidden" name="ppb_surat_action" value="save_jenis">
-                <p class="description">Atur jenis surat yang tersedia di formulir publik, kode klasifikasi UNM (`PP`, `PT`, `KM`, `LL`), serta apakah nomor terbit otomatis atau menunggu persetujuan Admin/TU.</p>
-                <table class="wp-list-table widefat fixed striped" id="ppb-jenis-table" style="margin:12px 0;">
-                    <thead>
-                        <tr>
-                            <th style="width:120px;">ID Slug</th>
-                            <th>Nama Jenis Surat</th>
-                            <th style="width:85px;">Kode Hal</th>
-                            <th style="width:150px;">Mode Penerbitan</th>
-                            <th style="width:135px;">Link Berkas</th>
-                            <th>Deskripsi Singkat</th>
-                            <th style="width:65px;">Aktif</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($jenis_list as $idx => $j) : ?>
-                        <tr>
-                            <td><input type="text" name="j_id[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['id']); ?>" class="regular-text" style="width:100%;"></td>
-                            <td><input type="text" name="j_nama[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['nama']); ?>" class="regular-text" style="width:100%;"></td>
-                            <td><input type="text" name="j_hal[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['kode_hal']); ?>" style="width:100%;text-transform:uppercase;"></td>
-                            <td>
-                                <select name="j_mode[<?php echo $idx; ?>]" style="width:100%;">
-                                    <option value="auto" <?php selected($j['mode'], 'auto'); ?>>Otomatis</option>
-                                    <option value="approval" <?php selected($j['mode'], 'approval'); ?>>Perlu Approval</option>
-                                </select>
-                            </td>
-                            <td>
-                                <select name="j_berkas[<?php echo $idx; ?>]" style="width:100%;">
-                                    <option value="required" <?php selected($j['berkas_mode'], 'required'); ?>>Wajib</option>
-                                    <option value="optional" <?php selected($j['berkas_mode'], 'optional'); ?>>Opsional</option>
-                                    <option value="hidden" <?php selected($j['berkas_mode'], 'hidden'); ?>>Sembunyikan</option>
-                                </select>
-                            </td>
-                            <td><input type="text" name="j_desc[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['deskripsi']); ?>" style="width:100%;"></td>
-                            <td style="text-align:center;"><input type="checkbox" name="j_active[<?php echo $idx; ?>]" value="1" <?php checked(!empty($j['active'])); ?>></td>
-                        </tr>
-                    <?php endforeach; ?>
-                        <tr style="background:#F0F6F2;">
-                            <td><input type="text" name="j_id[new]" value="" placeholder="otomatis" style="width:100%;"></td>
-                            <td><input type="text" name="j_nama[new]" value="" placeholder="+ Tambah Jenis Surat Baru..." style="width:100%;"></td>
-                            <td><input type="text" name="j_hal[new]" value="PP" style="width:100%;text-transform:uppercase;"></td>
-                            <td>
-                                <select name="j_mode[new]" style="width:100%;">
-                                    <option value="approval">Perlu Approval</option>
-                                    <option value="auto">Otomatis</option>
-                                </select>
-                            </td>
-                            <td>
-                                <select name="j_berkas[new]" style="width:100%;">
-                                    <option value="optional">Opsional</option>
-                                    <option value="required">Wajib</option>
-                                    <option value="hidden">Sembunyikan</option>
-                                </select>
-                            </td>
-                            <td><input type="text" name="j_desc[new]" value="" placeholder="Keterangan singkat" style="width:100%;"></td>
-                            <td style="text-align:center;"><input type="checkbox" name="j_active[new]" value="1" checked></td>
-                        </tr>
-                    </tbody>
-                </table>
-                <button type="submit" class="button button-primary">💾 Simpan Master Jenis Surat</button>
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">🗂️ Master Jenis Surat</h2>
+                        <p class="ppb-sc-card-desc">Atur jenis surat yang tersedia di formulir publik, kode klasifikasi UNM (<code>PP</code>, <code>PT</code>, <code>KM</code>, <code>LL</code>), serta mode penerbitan otomatis atau approval Admin/TU.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body">
+                    <div class="ppb-sc-table-wrap">
+                        <table class="wp-list-table widefat fixed striped" id="ppb-jenis-table" style="border:none;">
+                            <thead>
+                                <tr>
+                                    <th style="width:125px;">ID Slug</th>
+                                    <th>Nama Jenis Surat</th>
+                                    <th style="width:90px;">Kode Hal</th>
+                                    <th style="width:155px;">Mode Penerbitan</th>
+                                    <th style="width:140px;">Link Berkas</th>
+                                    <th>Deskripsi Singkat</th>
+                                    <th style="width:75px;text-align:center;">Aktif</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($jenis_list as $idx => $j) : ?>
+                                <tr>
+                                    <td><input type="text" name="j_id[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['id']); ?>" class="ppb-sc-input ppb-sc-mono"></td>
+                                    <td><input type="text" name="j_nama[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['nama']); ?>" class="ppb-sc-input"></td>
+                                    <td><input type="text" name="j_hal[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['kode_hal']); ?>" class="ppb-sc-input ppb-sc-mono" style="text-transform:uppercase;"></td>
+                                    <td>
+                                        <select name="j_mode[<?php echo $idx; ?>]" class="ppb-sc-select">
+                                            <option value="auto" <?php selected($j['mode'], 'auto'); ?>>Otomatis</option>
+                                            <option value="approval" <?php selected($j['mode'], 'approval'); ?>>Perlu Approval</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select name="j_berkas[<?php echo $idx; ?>]" class="ppb-sc-select">
+                                            <option value="required" <?php selected($j['berkas_mode'], 'required'); ?>>Wajib</option>
+                                            <option value="optional" <?php selected($j['berkas_mode'], 'optional'); ?>>Opsional</option>
+                                            <option value="hidden" <?php selected($j['berkas_mode'], 'hidden'); ?>>Sembunyikan</option>
+                                        </select>
+                                    </td>
+                                    <td><input type="text" name="j_desc[<?php echo $idx; ?>]" value="<?php echo esc_attr($j['deskripsi']); ?>" class="ppb-sc-input"></td>
+                                    <td style="text-align:center;">
+                                        <label class="ppb-sc-switch" style="justify-content:center;">
+                                            <input type="checkbox" name="j_active[<?php echo $idx; ?>]" value="1" <?php checked(!empty($j['active'])); ?>>
+                                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                                        </label>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                                <tr style="background:var(--shadcn-muted);">
+                                    <td><input type="text" name="j_id[new]" value="" placeholder="otomatis" class="ppb-sc-input ppb-sc-mono"></td>
+                                    <td><input type="text" name="j_nama[new]" value="" placeholder="+ Tambah Jenis Surat Baru..." class="ppb-sc-input"></td>
+                                    <td><input type="text" name="j_hal[new]" value="PP" class="ppb-sc-input ppb-sc-mono" style="text-transform:uppercase;"></td>
+                                    <td>
+                                        <select name="j_mode[new]" class="ppb-sc-select">
+                                            <option value="approval">Perlu Approval</option>
+                                            <option value="auto">Otomatis</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select name="j_berkas[new]" class="ppb-sc-select">
+                                            <option value="optional">Opsional</option>
+                                            <option value="required">Wajib</option>
+                                            <option value="hidden">Sembunyikan</option>
+                                        </select>
+                                    </td>
+                                    <td><input type="text" name="j_desc[new]" value="" placeholder="Keterangan singkat" class="ppb-sc-input"></td>
+                                    <td style="text-align:center;">
+                                        <label class="ppb-sc-switch" style="justify-content:center;">
+                                            <input type="checkbox" name="j_active[new]" value="1" checked>
+                                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                                        </label>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-footer">
+                    <span class="ppb-sc-muted">Perubahan langsung aktif di formulir permintaan nomor surat publik.</span>
+                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Master Jenis Surat</button>
+                </div>
             </form>
 
         <?php else :
             $cur_offset = isset($settings['offsets'][(string) $cur_year]) ? (int) $settings['offsets'][(string) $cur_year] : 0;
         ?>
-            <form method="post" style="background:#fff;border:1px solid #D4E3D8;border-radius:12px;padding:20px;max-width:760px;">
+            <form method="post" class="ppb-sc-card" style="max-width:860px;">
                 <?php wp_nonce_field('ppb_surat_admin_action', 'ppb_surat_admin_nonce'); ?>
                 <input type="hidden" name="ppb_surat_action" value="save_settings">
-                <table class="form-table">
-                    <tr>
-                        <th>Prefix &amp; Kode Unit</th>
-                        <td>
-                            <input type="text" name="prefix" value="<?php echo esc_attr($settings['prefix']); ?>" style="width:70px;"> / [No] /
-                            <input type="text" name="kode_unit" value="<?php echo esc_attr($settings['kode_unit']); ?>" style="width:110px;"> / [Kode Hal] / [Tahun]
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Digit Nomor Urut</th>
-                        <td><input type="number" name="pad_digits" min="1" max="6" value="<?php echo (int) $settings['pad_digits']; ?>" style="width:80px;"> <span class="description">Contoh: 3 digit &rarr; 001</span></td>
-                    </tr>
-                    <tr>
-                        <th>Offset Nomor Awal (Tahun <?php echo $cur_year; ?>)</th>
-                        <td><input type="number" name="offset_current_year" min="0" value="<?php echo (int) $cur_offset; ?>" style="width:110px;"> <span class="description">Isi jika sudah ada nomor surat keluar sebelumnya dari buku manual (mis. 45 agar nomor berikutnya mulai dari 046).</span></td>
-                    </tr>
-                    <tr>
-                        <th>Maks. Batch Dosen</th>
-                        <td><input type="number" name="max_batch_dosen" min="2" max="200" value="<?php echo (int) $settings['max_batch_dosen']; ?>" style="width:80px;"> <span class="description">Maksimal nomor sekaligus dalam 1 pengajuan Dosen.</span></td>
-                    </tr>
-                    <tr>
-                        <th>Validasi NIP Dosen</th>
-                        <td><label><input type="checkbox" name="validate_dosen_nip" value="1" <?php checked(!empty($settings['validate_dosen_nip'])); ?>> Wajibkan NIP cocok dengan direktori Dosen (<code>ppb_dosen</code>) saat meminta &gt;1 nomor sekaligus</label></td>
-                    </tr>
-                    <tr>
-                        <th>Validasi NIM Mahasiswa</th>
-                        <td>
-                            <label style="display:block;margin-bottom:6px;"><input type="checkbox" name="require_registered_nim" value="1" <?php checked(!empty($settings['require_registered_nim'])); ?>> Wajibkan NIM terdaftar di <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>"><strong>Master Mahasiswa</strong></a> (matikan sementara jika ada maba belum diimpor)</label>
-                            <label style="display:block;"><input type="checkbox" name="require_active_student" value="1" <?php checked(!empty($settings['require_active_student'])); ?>> Hanya izinkan mahasiswa berstatus <strong>Aktif</strong> (tolak Cuti / Lulus / Nonaktif)</label>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>Kuota Pengajuan per NIM</th>
-                        <td>
-                            Maksimal <input type="number" name="mhs_quota_limit" min="0" max="50" value="<?php echo (int) $settings['mhs_quota_limit']; ?>" style="width:65px;"> kali
-                            untuk jenis surat yang sama dalam <input type="number" name="mhs_quota_days" min="1" max="365" value="<?php echo (int) $settings['mhs_quota_days']; ?>" style="width:70px;"> hari terakhir
-                            <p class="description">Isi <code>0</code> untuk menonaktifkan pembatasan kuota. Pengajuan yang berstatus <em>Ditolak</em> atau dihapus tidak mengurangi kuota.</p>
-                        </td>
-                    </tr>
-                </table>
-                <button type="submit" class="button button-primary">💾 Simpan Pengaturan</button>
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">⚙️ Pengaturan Penomoran &amp; Validasi Pemohon</h2>
+                        <p class="ppb-sc-card-desc">Konfigurasikan format nomor surat keluar, offset buku manual, serta aturan validasi NIP dosen dan NIM mahasiswa.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body ppb-sc-stack">
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Format Prefix &amp; Kode Unit</label>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <input type="text" name="prefix" value="<?php echo esc_attr($settings['prefix']); ?>" class="ppb-sc-input ppb-sc-mono" style="width:85px;">
+                            <span class="ppb-sc-muted">/ [No] /</span>
+                            <input type="text" name="kode_unit" value="<?php echo esc_attr($settings['kode_unit']); ?>" class="ppb-sc-input ppb-sc-mono" style="width:130px;">
+                            <span class="ppb-sc-muted">/ [Kode Hal] / [Tahun]</span>
+                        </div>
+                    </div>
+
+                    <div class="ppb-sc-grid-3">
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Digit Nomor Urut</label>
+                            <input type="number" name="pad_digits" min="1" max="6" value="<?php echo (int) $settings['pad_digits']; ?>" class="ppb-sc-input">
+                            <p class="ppb-sc-field-desc">Contoh: 3 digit &rarr; 001</p>
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Offset Nomor Awal (<?php echo $cur_year; ?>)</label>
+                            <input type="number" name="offset_current_year" min="0" value="<?php echo (int) $cur_offset; ?>" class="ppb-sc-input">
+                            <p class="ppb-sc-field-desc">Mis. 45 agar nomor mulai dari 046.</p>
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Maks. Batch Dosen</label>
+                            <input type="number" name="max_batch_dosen" min="2" max="200" value="<?php echo (int) $settings['max_batch_dosen']; ?>" class="ppb-sc-input">
+                            <p class="ppb-sc-field-desc">Maks. nomor dalam 1 pengajuan Dosen.</p>
+                        </div>
+                    </div>
+
+                    <div class="ppb-sc-divider"></div>
+
+                    <div class="ppb-sc-stack">
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="validate_dosen_nip" value="1" <?php checked(!empty($settings['validate_dosen_nip'])); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                            <span class="ppb-sc-switch-label">Wajibkan NIP cocok dengan direktori Dosen (<code>ppb_dosen</code>) saat meminta &gt;1 nomor sekaligus</span>
+                        </label>
+
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_registered_nim" value="1" <?php checked(!empty($settings['require_registered_nim'])); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                            <span class="ppb-sc-switch-label">Wajibkan NIM terdaftar di <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>"><strong>Master Mahasiswa</strong></a> (matikan sementara jika ada maba belum diimpor)</span>
+                        </label>
+
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_active_student" value="1" <?php checked(!empty($settings['require_active_student'])); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                            <span class="ppb-sc-switch-label">Hanya izinkan mahasiswa berstatus <strong>Aktif</strong> (tolak Cuti / Lulus / Nonaktif)</span>
+                        </label>
+                    </div>
+
+                    <div class="ppb-sc-divider"></div>
+
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label">Kuota Pengajuan per NIM</label>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;">
+                            <span>Maksimal</span>
+                            <input type="number" name="mhs_quota_limit" min="0" max="50" value="<?php echo (int) $settings['mhs_quota_limit']; ?>" class="ppb-sc-input" style="width:75px;">
+                            <span>kali untuk jenis surat yang sama dalam</span>
+                            <input type="number" name="mhs_quota_days" min="1" max="365" value="<?php echo (int) $settings['mhs_quota_days']; ?>" class="ppb-sc-input" style="width:80px;">
+                            <span>hari terakhir</span>
+                        </div>
+                        <p class="ppb-sc-field-desc">Isi <code>0</code> untuk menonaktifkan pembatasan kuota. Pengajuan yang berstatus <em>Ditolak</em> atau dihapus tidak mengurangi kuota.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-footer">
+                    <span class="ppb-sc-muted">Format berikutnya: <code class="ppb-sc-mono"><?php echo esc_html($next_preview); ?></code></span>
+                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Pengaturan</button>
+                </div>
             </form>
         <?php endif; ?>
     </div>
@@ -2535,11 +2612,17 @@ function ppb_render_master_mahasiswa_admin_page() {
     $m_rows      = $wpdb->get_results("SELECT * FROM {$mhs_table} WHERE {$m_sql_where} ORDER BY angkatan DESC, nim ASC LIMIT 300", ARRAY_A);
     $m_exp_url   = wp_nonce_url(admin_url('admin.php?page=ppb-master-mahasiswa'), 'ppb_mhs_export_nonce');
     ?>
-    <div class="wrap" style="max-width:1200px;">
-        <h1 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:24px;color:#0D3B22;">
-            <span>🎓 Master Data Mahasiswa (NIM)</span>
-            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat')); ?>" class="button">📨 Buka Permintaan Nomor Surat &rarr;</a>
-        </h1>
+    <div class="wrap ppb-sc-wrap" style="max-width:1240px;">
+        <div class="ppb-sc-page-header">
+            <div>
+                <span class="ppb-sc-page-kicker">Direktori Persuratan Mahasiswa</span>
+                <h1 class="ppb-sc-page-title">🎓 Master Data Mahasiswa (NIM)</h1>
+                <p class="ppb-sc-page-desc">Kelola basis data NIM mahasiswa aktif untuk validasi otomatis pengajuan nomor surat.</p>
+            </div>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-nomor-surat')); ?>" class="ppb-sc-btn ppb-sc-btn-gold">📨 Buka Permintaan Nomor Surat &rarr;</a>
+            </div>
+        </div>
 
         <?php if ($notice !== '') : ?>
             <div class="notice notice-<?php echo $notice_type === 'error' ? 'error' : 'success'; ?> is-dismissible">
@@ -2547,107 +2630,154 @@ function ppb_render_master_mahasiswa_admin_page() {
             </div>
         <?php endif; ?>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:16px 0 18px;">
+        <div class="ppb-sc-kpi-grid" style="margin-bottom:16px;">
+            <div class="ppb-sc-kpi-card is-primary">
+                <div class="ppb-sc-kpi-label">Total Mahasiswa Terdata</div>
+                <div class="ppb-sc-kpi-value"><?php echo (int) $m_total_all; ?></div>
+                <div class="ppb-sc-kpi-sub">Jenjang S1 / S2 / S3</div>
+            </div>
+            <div class="ppb-sc-kpi-card">
+                <div class="ppb-sc-kpi-label">Mahasiswa Berstatus Aktif</div>
+                <div class="ppb-sc-kpi-value" style="color:var(--shadcn-success);"><?php echo (int) $m_total_act; ?></div>
+                <div class="ppb-sc-kpi-sub">Terverifikasi untuk pengajuan surat</div>
+            </div>
+        </div>
+
+        <div class="ppb-sc-grid-2" style="margin-bottom:18px;align-items:stretch;">
             <!-- Import Excel -->
-            <div style="background:#fff;border:1px solid #D4E3D8;border-radius:12px;padding:16px;">
-                <h3 style="margin:0 0 8px;color:#0D3B22;font-size:15px;">📥 Import Massal Data Mahasiswa (.xlsx / .csv)</h3>
-                <p style="font-size:12px;color:#4B5563;margin:0 0 10px;">Total terdata: <strong><?php echo $m_total_all; ?></strong> mahasiswa (<strong><?php echo $m_total_act; ?></strong> Aktif). Kolom berurutan: <code>NIM | Nama Lengkap | Jenjang | Angkatan | Status</code>.</p>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-                    <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'template', $m_exp_url)); ?>" class="button">⬇️ Unduh Template .xlsx</a>
-                    <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'xlsx', $m_exp_url)); ?>" class="button">📤 Export Semua (.xlsx)</a>
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h3 class="ppb-sc-card-title">📥 Import Massal Data Mahasiswa (.xlsx / .csv)</h3>
+                        <p class="ppb-sc-card-desc">Kolom berurutan: <code>NIM | Nama Lengkap | Jenjang | Angkatan | Status</code>.</p>
+                    </div>
                 </div>
-                <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                    <input type="hidden" name="ppb_mhs_action" value="import_mhs_excel">
-                    <input type="file" name="mhs_excel_file" accept=".xlsx,.csv" required style="flex:1;min-width:180px;">
-                    <button type="submit" class="button button-primary">⬆️ Upload &amp; Import</button>
-                </form>
+                <div class="ppb-sc-card-body ppb-sc-stack">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'template', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">⬇️ Unduh Template .xlsx</a>
+                        <a href="<?php echo esc_url(add_query_arg('ppb_mhs_export', 'xlsx', $m_exp_url)); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">📤 Export Semua (.xlsx)</a>
+                    </div>
+                    <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                        <input type="hidden" name="ppb_mhs_action" value="import_mhs_excel">
+                        <input type="file" name="mhs_excel_file" accept=".xlsx,.csv" required class="ppb-sc-input" style="flex:1;min-width:180px;">
+                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">⬆️ Upload &amp; Import</button>
+                    </form>
+                </div>
             </div>
 
             <!-- Tambah / Edit Satuan -->
-            <div style="background:#fff;border:1px solid #D4E3D8;border-radius:12px;padding:16px;">
-                <h3 style="margin:0 0 8px;color:#0D3B22;font-size:15px;">➕ Tambah / Perbarui 1 Mahasiswa</h3>
-                <form method="post" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                    <input type="hidden" name="ppb_mhs_action" value="save_mhs_single">
-                    <input type="text" name="m_nim" required placeholder="NIM *" style="width:100%;">
-                    <input type="text" name="m_nama" required placeholder="Nama Lengkap *" style="width:100%;">
-                    <select name="m_jenjang" style="width:100%;">
-                        <option value="s1">S1</option>
-                        <option value="s2">S2</option>
-                        <option value="s3">S3</option>
-                    </select>
-                    <input type="number" name="m_angkatan" placeholder="Angkatan (mis. 2023)" style="width:100%;">
-                    <select name="m_status" style="width:100%;">
-                        <option value="aktif">Aktif</option>
-                        <option value="cuti">Cuti</option>
-                        <option value="lulus">Lulus</option>
-                        <option value="nonaktif">Nonaktif</option>
-                    </select>
-                    <button type="submit" class="button button-primary">💾 Simpan</button>
-                </form>
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h3 class="ppb-sc-card-title">➕ Tambah / Perbarui 1 Mahasiswa</h3>
+                        <p class="ppb-sc-card-desc">Jika NIM sudah ada, data nama/jenjang/status akan diperbarui.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body">
+                    <form method="post" class="ppb-sc-grid-2">
+                        <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                        <input type="hidden" name="ppb_mhs_action" value="save_mhs_single">
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">NIM *</label>
+                            <input type="text" name="m_nim" required placeholder="NIM *" class="ppb-sc-input ppb-sc-mono">
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Nama Lengkap *</label>
+                            <input type="text" name="m_nama" required placeholder="Nama Lengkap *" class="ppb-sc-input">
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Jenjang</label>
+                            <select name="m_jenjang" class="ppb-sc-select">
+                                <option value="s1">S1</option>
+                                <option value="s2">S2</option>
+                                <option value="s3">S3</option>
+                            </select>
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Angkatan</label>
+                            <input type="number" name="m_angkatan" placeholder="mis. 2023" class="ppb-sc-input">
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label">Status</label>
+                            <select name="m_status" class="ppb-sc-select">
+                                <option value="aktif">Aktif</option>
+                                <option value="cuti">Cuti</option>
+                                <option value="lulus">Lulus</option>
+                                <option value="nonaktif">Nonaktif</option>
+                            </select>
+                        </div>
+                        <div class="ppb-sc-field" style="justify-content:flex-end;">
+                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary" style="width:100%;">💾 Simpan</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 
         <!-- Filter Mahasiswa -->
-        <form method="get" style="background:#fff;border:1px solid #D4E3D8;border-radius:10px;padding:12px;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <form method="get" class="ppb-sc-toolbar">
             <input type="hidden" name="page" value="ppb-master-mahasiswa">
-            <select name="m_jenjang">
+            <select name="m_jenjang" class="ppb-sc-select" style="width:auto;">
                 <option value="">Semua Jenjang</option>
                 <option value="s1" <?php selected($m_jenjang, 's1'); ?>>S1</option>
                 <option value="s2" <?php selected($m_jenjang, 's2'); ?>>S2</option>
                 <option value="s3" <?php selected($m_jenjang, 's3'); ?>>S3</option>
             </select>
-            <select name="m_status">
+            <select name="m_status" class="ppb-sc-select" style="width:auto;">
                 <option value="">Semua Status</option>
                 <option value="aktif" <?php selected($m_status, 'aktif'); ?>>Aktif</option>
                 <option value="cuti" <?php selected($m_status, 'cuti'); ?>>Cuti</option>
                 <option value="lulus" <?php selected($m_status, 'lulus'); ?>>Lulus</option>
                 <option value="nonaktif" <?php selected($m_status, 'nonaktif'); ?>>Nonaktif</option>
             </select>
-            <input type="search" name="m_s" value="<?php echo esc_attr($m_search); ?>" placeholder="Cari NIM atau Nama Mahasiswa..." style="flex:1;min-width:220px;">
-            <button type="submit" class="button button-primary">Filter</button>
-            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>" class="button">Reset</a>
+            <input type="search" name="m_s" value="<?php echo esc_attr($m_search); ?>" placeholder="Cari NIM atau Nama Mahasiswa..." class="ppb-sc-input" style="flex:1;min-width:220px;">
+            <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">Filter</button>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-master-mahasiswa')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">Reset</a>
         </form>
 
-        <table class="wp-list-table widefat fixed striped">
-            <thead>
-                <tr>
-                    <th style="width:150px;">NIM</th>
-                    <th>Nama Lengkap</th>
-                    <th style="width:90px;">Jenjang</th>
-                    <th style="width:95px;">Angkatan</th>
-                    <th style="width:105px;">Status</th>
-                    <th style="width:110px;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php if (empty($m_rows)) : ?>
-                <tr><td colspan="6" style="text-align:center;padding:24px;color:#6B7280;">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</td></tr>
-            <?php else : foreach ($m_rows as $mr) : ?>
-                <tr>
-                    <td><code><?php echo esc_html($mr['nim']); ?></code></td>
-                    <td><strong><?php echo esc_html($mr['nama']); ?></strong></td>
-                    <td><?php echo esc_html(strtoupper($mr['jenjang'])); ?></td>
-                    <td><?php echo $mr['angkatan'] ? (int) $mr['angkatan'] : '-'; ?></td>
-                    <td>
-                        <?php if ($mr['status'] === 'aktif') : ?>
-                            <span style="background:#D1FAE5;color:#065F46;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">Aktif</span>
-                        <?php else : ?>
-                            <span style="background:#F3F4F6;color:#4B5563;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;"><?php echo esc_html(ucfirst($mr['status'])); ?></span>
-                        <?php endif; ?>
-                    </td>
-                    <td>
-                        <form method="post" style="display:inline;">
-                            <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
-                            <input type="hidden" name="m_id" value="<?php echo (int) $mr['id']; ?>">
-                            <button type="submit" name="ppb_mhs_action" value="delete_mhs_row" class="button button-small" style="color:#991B1B;" onclick="return confirm('Hapus mahasiswa <?php echo esc_js($mr['nim']); ?>?');">🗑️ Hapus</button>
-                        </form>
-                    </td>
-                </tr>
-            <?php endforeach; endif; ?>
-            </tbody>
-        </table>
+        <div class="ppb-sc-card ppb-sc-table-wrap">
+            <div style="overflow-x:auto;">
+                <table class="wp-list-table widefat fixed striped" style="border:none;">
+                    <thead>
+                        <tr>
+                            <th style="width:155px;">NIM</th>
+                            <th>Nama Lengkap</th>
+                            <th style="width:90px;">Jenjang</th>
+                            <th style="width:95px;">Angkatan</th>
+                            <th style="width:110px;">Status</th>
+                            <th style="width:115px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php if (empty($m_rows)) : ?>
+                        <tr><td colspan="6"><div class="ppb-sc-empty-state">Belum ada data mahasiswa. Silakan impor melalui Excel (.xlsx/.csv) atau tambah manual di atas.</div></td></tr>
+                    <?php else : foreach ($m_rows as $mr) : ?>
+                        <tr>
+                            <td><code class="ppb-sc-mono"><?php echo esc_html($mr['nim']); ?></code></td>
+                            <td><strong><?php echo esc_html($mr['nama']); ?></strong></td>
+                            <td><span class="ppb-sc-badge"><?php echo esc_html(strtoupper($mr['jenjang'])); ?></span></td>
+                            <td><?php echo $mr['angkatan'] ? (int) $mr['angkatan'] : '-'; ?></td>
+                            <td>
+                                <?php if ($mr['status'] === 'aktif') : ?>
+                                    <span class="ppb-sc-badge-success">Aktif</span>
+                                <?php else : ?>
+                                    <span class="ppb-sc-badge"><?php echo esc_html(ucfirst($mr['status'])); ?></span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <form method="post" style="display:inline;">
+                                    <?php wp_nonce_field('ppb_mhs_admin_action', 'ppb_mhs_admin_nonce'); ?>
+                                    <input type="hidden" name="m_id" value="<?php echo (int) $mr['id']; ?>">
+                                    <button type="submit" name="ppb_mhs_action" value="delete_mhs_row" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger" onclick="return confirm('Hapus mahasiswa <?php echo esc_js($mr['nim']); ?>?');">🗑️ Hapus</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
     <?php
 }

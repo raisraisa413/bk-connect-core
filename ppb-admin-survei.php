@@ -513,198 +513,230 @@ function ppb_render_survei_admin_page() {
         ), admin_url('admin-post.php')),
         'ppb_export_survei_csv_nonce'
     );
+    $default_sc_tab = isset($_POST['ppb_save_survei_settings']) ? 'pengaturan' : 'responden';
     ?>
-    <div class="wrap" style="max-width:1240px;margin:20px auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
-        <div style="background:linear-gradient(135deg,#0D3B22 0%,#185333 100%);color:#fff;border-radius:16px;padding:24px 28px;margin-bottom:20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;box-shadow:0 8px 20px rgba(13,59,34,0.16);">
+    <div class="wrap ppb-sc-wrap" style="max-width:1240px;">
+        <div class="ppb-sc-page-header">
             <div>
-                <span style="display:inline-block;background:rgba(245,184,46,0.2);color:#F5B82E;border:1px solid rgba(245,184,46,0.4);padding:3px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;margin-bottom:8px;">SPMI &amp; Evaluasi GPM FIP UNM</span>
-                <h1 style="margin:0 0 6px;color:#fff;font-size:23px;font-weight:800;">📊 Rekap &amp; Analitik Survei Kepuasan Mahasiswa</h1>
-                <p style="margin:0;color:rgba(255,255,255,0.85);font-size:13px;">Data isian instrumen /survei/ tersimpan otomatis di database WordPress dan siap diekspor ke Excel (CSV UTF-8) per Program Studi untuk dokumen LAMDIK &amp; AMI.</p>
+                <span class="ppb-sc-page-kicker">SPMI &amp; Evaluasi GPM FIP UNM</span>
+                <h1 class="ppb-sc-page-title">📊 Rekap &amp; Analitik Survei Kepuasan Mahasiswa</h1>
+                <p class="ppb-sc-page-desc">
+                    Data isian instrumen <code>/survei/</code> tersimpan otomatis di database WordPress dan siap diekspor ke Excel (CSV UTF-8) per Program Studi untuk dokumen LAMDIK &amp; AMI.
+                </p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a href="<?php echo esc_url($csv_export_url); ?>" class="button" style="background:#F5B82E;color:#0D3B22;border:none;font-weight:700;padding:6px 15px;border-radius:8px;height:auto;">📥 Export CSV (<?php echo count($visible_subs); ?>)</a>
-                <a href="<?php echo esc_url(home_url('/survei/')); ?>" target="_blank" class="button" style="border-radius:8px;">↗ Buka Halaman /survei/</a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="button" style="border-radius:8px;">← Pusat Kendali</a>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url($csv_export_url); ?>" class="ppb-sc-btn ppb-sc-btn-gold ppb-sc-btn-sm">📥 Export CSV (<?php echo count($visible_subs); ?>)</a>
+                <a href="<?php echo esc_url(home_url('/survei/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">↗ Buka /survei/</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm">← Pusat Kendali</a>
             </div>
         </div>
 
         <?php echo $notice; ?>
 
         <!-- KPI Ringkas GPM -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px;">
-            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px 18px;">
-                <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;display:block;">Total Responden</span>
-                <strong style="font-size:26px;font-weight:800;color:#0D3B22;display:block;margin-top:4px;"><?php echo (int) $summary['count']; ?></strong>
-                <span style="font-size:11.5px;color:#059669;font-weight:600;"><?php echo $periode_filter ? esc_html($periode_filter) : 'Semua Periode'; ?><?php echo $prodi_filter ? ' · ' . esc_html(strtoupper($prodi_filter)) : ''; ?></span>
+        <div class="ppb-sc-kpi-grid">
+            <div class="ppb-sc-kpi-card">
+                <span class="ppb-sc-kpi-label">Total Responden</span>
+                <strong class="ppb-sc-kpi-value"><?php echo (int) $summary['count']; ?></strong>
+                <span class="ppb-sc-kpi-sub"><?php echo $periode_filter ? esc_html($periode_filter) : 'Semua Periode'; ?><?php echo $prodi_filter ? ' · ' . esc_html(strtoupper($prodi_filter)) : ''; ?></span>
             </div>
-            <div style="background:#0D3B22;color:#fff;border-radius:12px;padding:16px 18px;">
-                <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#F5B82E;display:block;">Indeks Kepuasan (IKM)</span>
-                <strong style="font-size:26px;font-weight:800;color:#fff;display:block;margin-top:4px;"><?php echo esc_html(number_format($summary['ikm_pct'], 1)); ?>%</strong>
-                <span style="font-size:11.5px;color:rgba(255,255,255,0.85);">Skor Rata: <?php echo esc_html(number_format($summary['avg_total'], 2)); ?> / 4.00</span>
+            <div class="ppb-sc-kpi-card is-primary">
+                <span class="ppb-sc-kpi-label">Indeks Kepuasan (IKM)</span>
+                <strong class="ppb-sc-kpi-value"><?php echo esc_html(number_format($summary['ikm_pct'], 1)); ?>%</strong>
+                <span class="ppb-sc-kpi-sub">Skor Rata: <?php echo esc_html(number_format($summary['avg_total'], 2)); ?> / 4.00</span>
             </div>
-            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px 18px;">
-                <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;display:block;">Dosen &amp; Tendik (Q1–Q4)</span>
-                <strong style="font-size:24px;font-weight:800;color:#0D3B22;display:block;margin-top:4px;"><?php echo esc_html(number_format($summary['sections']['dosen'] ?? 0, 2)); ?> / 4</strong>
+            <div class="ppb-sc-kpi-card">
+                <span class="ppb-sc-kpi-label">Dosen &amp; Tendik (Q1–Q4)</span>
+                <strong class="ppb-sc-kpi-value"><?php echo esc_html(number_format($summary['sections']['dosen'] ?? 0, 2)); ?> / 4</strong>
             </div>
-            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px 18px;">
-                <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;display:block;">Kemahasiswaan (Q5–Q7)</span>
-                <strong style="font-size:24px;font-weight:800;color:#0D3B22;display:block;margin-top:4px;"><?php echo esc_html(number_format($summary['sections']['kemahasiswaan'] ?? 0, 2)); ?> / 4</strong>
+            <div class="ppb-sc-kpi-card">
+                <span class="ppb-sc-kpi-label">Kemahasiswaan (Q5–Q7)</span>
+                <strong class="ppb-sc-kpi-value"><?php echo esc_html(number_format($summary['sections']['kemahasiswaan'] ?? 0, 2)); ?> / 4</strong>
             </div>
-            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px 18px;">
-                <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;display:block;">Tata Pamong &amp; Sarpras</span>
-                <strong style="font-size:24px;font-weight:800;color:#0D3B22;display:block;margin-top:4px;"><?php echo esc_html(number_format($summary['sections']['tatapamong'] ?? 0, 2)); ?> · <?php echo esc_html(number_format($summary['sections']['sarpras'] ?? 0, 2)); ?></strong>
+            <div class="ppb-sc-kpi-card">
+                <span class="ppb-sc-kpi-label">Tata Pamong &amp; Sarpras</span>
+                <strong class="ppb-sc-kpi-value"><?php echo esc_html(number_format($summary['sections']['tatapamong'] ?? 0, 2)); ?> · <?php echo esc_html(number_format($summary['sections']['sarpras'] ?? 0, 2)); ?></strong>
             </div>
         </div>
 
         <!-- Breakdown IKM per Program Studi (S1/S2/S3) -->
         <?php if (!empty($summary['by_prodi'])) : ?>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:22px;">
+        <div class="ppb-sc-grid-4" style="margin-bottom:18px;">
             <?php foreach ($summary['by_prodi'] as $pslug => $pstat) :
                 $is_p_sel = ($prodi_filter === $pslug);
             ?>
-                <a href="<?php echo esc_url(add_query_arg(array('page' => 'ppb-survei-manager', 'f_periode' => $periode_filter, 'f_prodi' => $is_p_sel ? '' : $pslug, 'f_angkatan' => $angkatan_filter, 'f_q' => $search_kw), admin_url('admin.php'))); ?>" style="text-decoration:none;background:<?php echo $is_p_sel ? '#FAF8F5' : '#ffffff'; ?>;border:<?php echo $is_p_sel ? '2px solid #0D3B22' : '1px solid #cbd5e1'; ?>;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+                <a href="<?php echo esc_url(add_query_arg(array('page' => 'ppb-survei-manager', 'f_periode' => $periode_filter, 'f_prodi' => $is_p_sel ? '' : $pslug, 'f_angkatan' => $angkatan_filter, 'f_q' => $search_kw), admin_url('admin.php'))); ?>"
+                   class="ppb-sc-card"
+                   style="text-decoration:none;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;<?php echo $is_p_sel ? 'border-color:var(--shadcn-primary,#0D3B22);box-shadow:0 0 0 1px var(--shadcn-primary,#0D3B22);background:#f9fbf9;' : ''; ?>">
                     <div>
-                        <span style="font-size:11px;font-weight:700;color:#64748b;display:block;"><?php echo esc_html($pstat['label']); ?></span>
-                        <strong style="font-size:15px;color:#0D3B22;"><?php echo (int) $pstat['count']; ?> responden</strong>
+                        <span class="ppb-sc-hint" style="display:block;font-size:11px;font-weight:600;"><?php echo esc_html($pstat['label']); ?></span>
+                        <strong style="font-size:15px;color:var(--shadcn-fg,#09090b);font-variant-numeric:tabular-nums;"><?php echo (int) $pstat['count']; ?> responden</strong>
                     </div>
                     <div style="text-align:right;">
-                        <span style="display:inline-block;background:#dcfce7;color:#166534;font-weight:800;font-size:12px;padding:3px 9px;border-radius:999px;">IKM <?php echo esc_html(number_format($pstat['ikm_pct'], 1)); ?>%</span>
-                        <div style="font-size:10.5px;color:#64748b;margin-top:2px;">Skor <?php echo esc_html(number_format($pstat['avg_total'], 2)); ?>/4</div>
+                        <span class="ppb-sc-badge ppb-sc-badge-success">IKM <?php echo esc_html(number_format($pstat['ikm_pct'], 1)); ?>%</span>
+                        <div class="ppb-sc-hint" style="font-size:11px;margin-top:3px;">Skor <?php echo esc_html(number_format($pstat['avg_total'], 2)); ?>/4</div>
                     </div>
                 </a>
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
 
-        <!-- Pengaturan Periode Survei -->
-        <form method="post" style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:20px 22px;margin-bottom:22px;">
-            <?php wp_nonce_field('ppb_survei_admin_action', 'ppb_survei_nonce'); ?>
-            <h2 style="margin:0 0 12px;font-size:16px;color:#0D3B22;">⚙️ Pengaturan Periode &amp; Status Pengisian Survei</h2>
-            <div style="display:grid;grid-template-columns:1.2fr 1.6fr 1.2fr auto;gap:12px;align-items:end;flex-wrap:wrap;">
-                <div>
-                    <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Periode / Semester Aktif</label>
-                    <input type="text" name="periode_aktif" value="<?php echo esc_attr($settings['periode_aktif']); ?>" class="widefat" placeholder="Semester Genap 2025/2026">
-                </div>
-                <div>
-                    <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Subjudul Pengantar GPM</label>
-                    <input type="text" name="judul_pengantar" value="<?php echo esc_attr($settings['judul_pengantar']); ?>" class="widefat">
-                </div>
-                <div>
-                    <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Tautan Backup Google Form (Opsional)</label>
-                    <input type="url" name="backup_form_url" value="<?php echo esc_attr($settings['backup_form_url']); ?>" class="widefat" placeholder="https://forms.gle/...">
-                </div>
-                <div style="display:flex;align-items:center;gap:12px;">
-                    <label style="font-size:12.5px;font-weight:700;white-space:nowrap;">
-                        <input type="checkbox" name="is_open" value="1" <?php checked($settings['is_open'], '1'); ?>> Formulir Dibuka
-                    </label>
-                    <button type="submit" name="ppb_save_survei_settings" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;">💾 Simpan</button>
-                </div>
+        <div data-sc-tabs>
+            <div class="ppb-sc-tabs-list" role="tablist">
+                <button type="button" class="ppb-sc-tab-trigger <?php echo $default_sc_tab === 'responden' ? 'is-active' : ''; ?>" data-sc-tab-trigger="responden">
+                    📋 Daftar Responden &amp; Filter (<?php echo count($visible_subs); ?>)
+                </button>
+                <button type="button" class="ppb-sc-tab-trigger <?php echo $default_sc_tab === 'pengaturan' ? 'is-active' : ''; ?>" data-sc-tab-trigger="pengaturan">
+                    ⚙️ Pengaturan Periode &amp; Status
+                </button>
             </div>
-        </form>
 
-        <!-- Filter & Daftar Responden -->
-        <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
-                <h2 style="margin:0;font-size:17px;color:#0D3B22;">📋 Daftar Responden &amp; Masukan Mahasiswa (<?php echo count($visible_subs); ?>)</h2>
-                <form method="get" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <!-- TAB 1: FILTER & DAFTAR RESPONDEN -->
+            <div class="ppb-sc-tab-panel <?php echo $default_sc_tab === 'responden' ? 'is-active' : ''; ?>" data-sc-tab-panel="responden">
+                <form method="get" class="ppb-sc-toolbar">
                     <input type="hidden" name="page" value="ppb-survei-manager">
-                    <select name="f_periode">
-                        <option value="">Semua Periode</option>
-                        <?php foreach ($summary['periodes'] as $per) : ?>
-                            <option value="<?php echo esc_attr($per); ?>" <?php selected($periode_filter, $per); ?>><?php echo esc_html($per); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <select name="f_prodi">
-                        <option value="">Semua Prodi / Jenjang</option>
-                        <?php foreach ($prodi_units as $pu_slug => $pu_row) : ?>
-                            <option value="<?php echo esc_attr($pu_slug); ?>" <?php selected($prodi_filter, $pu_slug); ?>><?php echo esc_html($pu_row['nama']); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <select name="f_angkatan">
-                        <option value="">Semua Angkatan</option>
-                        <?php foreach (array_keys($all_angkatans) as $ang) : ?>
-                            <option value="<?php echo esc_attr($ang); ?>" <?php selected($angkatan_filter, $ang); ?>>Angkatan <?php echo esc_html($ang); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <input type="search" name="f_q" value="<?php echo esc_attr($search_kw); ?>" placeholder="Cari NIM, nama, saran..." style="min-width:210px;">
-                    <button type="submit" class="button">Filter</button>
-                    <?php if ($periode_filter || $prodi_filter || $angkatan_filter || $search_kw) : ?>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-survei-manager')); ?>" class="button">Reset</a>
-                    <?php endif; ?>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;">
+                        <select name="f_periode" class="ppb-sc-select" style="width:auto;min-width:160px;">
+                            <option value="">Semua Periode</option>
+                            <?php foreach ($summary['periodes'] as $per) : ?>
+                                <option value="<?php echo esc_attr($per); ?>" <?php selected($periode_filter, $per); ?>><?php echo esc_html($per); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <select name="f_prodi" class="ppb-sc-select" style="width:auto;min-width:170px;">
+                            <option value="">Semua Prodi / Jenjang</option>
+                            <?php foreach ($prodi_units as $pu_slug => $pu_row) : ?>
+                                <option value="<?php echo esc_attr($pu_slug); ?>" <?php selected($prodi_filter, $pu_slug); ?>><?php echo esc_html($pu_row['nama']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <select name="f_angkatan" class="ppb-sc-select" style="width:auto;min-width:140px;">
+                            <option value="">Semua Angkatan</option>
+                            <?php foreach (array_keys($all_angkatans) as $ang) : ?>
+                                <option value="<?php echo esc_attr($ang); ?>" <?php selected($angkatan_filter, $ang); ?>>Angkatan <?php echo esc_html($ang); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="search" name="f_q" class="ppb-sc-input" value="<?php echo esc_attr($search_kw); ?>" placeholder="Cari NIM, nama, saran..." style="flex:1;min-width:200px;max-width:280px;">
+                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">Filter</button>
+                        <?php if ($periode_filter || $prodi_filter || $angkatan_filter || $search_kw) : ?>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-survei-manager')); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">Reset</a>
+                        <?php endif; ?>
+                    </div>
+                    <span class="ppb-sc-badge ppb-sc-badge-secondary"><?php echo count($visible_subs); ?> hasil</span>
+                </form>
+
+                <?php if (empty($visible_subs)) : ?>
+                    <div class="ppb-sc-empty-state">
+                        Belum ada data respon survei mahasiswa yang tersimpan untuk filter ini. Kunjungi <a href="<?php echo esc_url(home_url('/survei/')); ?>" target="_blank">/survei/</a> untuk menguji pengisian instrumen GPM.
+                    </div>
+                <?php else : ?>
+                    <div class="ppb-sc-table-wrap">
+                        <table class="widefat striped" style="border:none;">
+                            <thead>
+                                <tr>
+                                    <th>Tiket &amp; Waktu</th>
+                                    <th>Responden (NIM / Nama)</th>
+                                    <th>Prodi &amp; Angkatan</th>
+                                    <th>Skor (Q1–Q11)</th>
+                                    <th>Rata-Rata</th>
+                                    <th>Saran Perbaikan</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($visible_subs as $idx => $s) :
+                                    $answers = isset($s['answers']) && is_array($s['answers']) ? $s['answers'] : array();
+                                    $avg = (float) ($s['avg_score'] ?? 0);
+                                    $badge_cls = $avg >= 3.25 ? 'ppb-sc-badge-success' : ($avg >= 2.5 ? 'ppb-sc-badge-warning' : 'ppb-sc-badge-destructive');
+                                ?>
+                                <tr>
+                                    <td>
+                                        <strong class="ppb-sc-mono" style="color:var(--shadcn-primary,#0D3B22);"><?php echo esc_html($s['ticket'] ?? '-'); ?></strong><br>
+                                        <span class="ppb-sc-hint" style="font-size:11px;"><?php echo esc_html($s['submitted_at'] ?? ''); ?></span><br>
+                                        <span class="ppb-sc-badge ppb-sc-badge-secondary" style="margin-top:3px;"><?php echo esc_html($s['periode'] ?? '-'); ?></span>
+                                    </td>
+                                    <td>
+                                        <strong><?php echo esc_html($s['nama'] ?? '-'); ?></strong><br>
+                                        <span class="ppb-sc-mono ppb-sc-hint" style="font-size:11.5px;">NIM: <?php echo esc_html($s['nim'] ?? '-'); ?></span>
+                                    </td>
+                                    <td>
+                                        <span style="font-size:12.5px;font-weight:600;"><?php echo esc_html($s['prodi'] ?? 'S1 BK'); ?></span><br>
+                                        <span class="ppb-sc-hint" style="font-size:11.5px;">Angkatan <?php echo esc_html($s['angkatan'] ?? '-'); ?></span>
+                                    </td>
+                                    <td>
+                                        <div style="display:flex;flex-wrap:wrap;gap:4px;max-width:260px;">
+                                            <?php foreach ($questions as $qk => $qmeta) :
+                                                $qv = isset($answers[$qk]) ? (int) $answers[$qk] : 0;
+                                            ?>
+                                                <span title="<?php echo esc_attr('Q' . $qmeta['no'] . ': ' . $qmeta['text']); ?>" class="ppb-sc-badge ppb-sc-badge-outline ppb-sc-mono" style="padding:1px 6px;font-size:10.5px;">
+                                                    Q<?php echo (int) $qmeta['no']; ?>:<?php echo $qv ?: '-'; ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="ppb-sc-badge <?php echo esc_attr($badge_cls); ?>" style="font-size:12px;">
+                                            <?php echo esc_html(number_format($avg, 2)); ?> / 4
+                                        </span>
+                                    </td>
+                                    <td style="max-width:260px;font-size:12.5px;">
+                                        <?php echo !empty($s['saran']) ? esc_html($s['saran']) : '<em style="color:var(--shadcn-muted-fg,#71717a);">(Tidak ada saran tertulis)</em>'; ?>
+                                    </td>
+                                    <td>
+                                        <form method="post" onsubmit="return confirm('Hapus respon survei ini secara permanen?');">
+                                            <?php wp_nonce_field('ppb_survei_admin_action', 'ppb_survei_nonce'); ?>
+                                            <input type="hidden" name="ppb_delete_survei_ticket" value="<?php echo esc_attr($s['ticket'] ?? ''); ?>">
+                                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-destructive ppb-sc-btn-sm">Hapus</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- TAB 2: PENGATURAN PERIODE SURVEI -->
+            <div class="ppb-sc-tab-panel <?php echo $default_sc_tab === 'pengaturan' ? 'is-active' : ''; ?>" data-sc-tab-panel="pengaturan">
+                <form method="post" class="ppb-sc-card" style="max-width:860px;">
+                    <?php wp_nonce_field('ppb_survei_admin_action', 'ppb_survei_nonce'); ?>
+                    <div class="ppb-sc-card-header">
+                        <div>
+                            <h2 class="ppb-sc-card-title">⚙️ Pengaturan Periode &amp; Status Pengisian Survei</h2>
+                            <p class="ppb-sc-card-desc">Atur periode semester berjalan, subjudul pengantar GPM, status buka/tutup formulir, dan tautan cadangan Google Form.</p>
+                        </div>
+                    </div>
+                    <div class="ppb-sc-card-body">
+                        <div class="ppb-sc-grid-2" style="margin-bottom:14px;">
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-label">Periode / Semester Aktif</label>
+                                <input type="text" name="periode_aktif" value="<?php echo esc_attr($settings['periode_aktif']); ?>" class="ppb-sc-input" placeholder="Semester Genap 2025/2026">
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-label">Tautan Backup Google Form (Opsional)</label>
+                                <input type="url" name="backup_form_url" value="<?php echo esc_attr($settings['backup_form_url']); ?>" class="ppb-sc-input" placeholder="https://forms.gle/...">
+                            </div>
+                            <div class="ppb-sc-field" style="grid-column:1 / -1;">
+                                <label class="ppb-sc-label">Subjudul Pengantar GPM</label>
+                                <input type="text" name="judul_pengantar" value="<?php echo esc_attr($settings['judul_pengantar']); ?>" class="ppb-sc-input">
+                            </div>
+                        </div>
+                        <label class="ppb-sc-switch-row">
+                            <span class="ppb-sc-switch">
+                                <input type="checkbox" name="is_open" value="1" <?php checked($settings['is_open'], '1'); ?>>
+                                <span class="ppb-sc-switch-track"></span>
+                            </span>
+                            <span>
+                                <strong style="display:block;font-size:13px;color:var(--shadcn-fg,#09090b);">Formulir Survei Dibuka untuk Mahasiswa</strong>
+                                <span class="ppb-sc-hint">Nonaktifkan apabila periode pengisian sedang ditutup untuk finalisasi rekapitulasi AMI/GPM.</span>
+                            </span>
+                        </label>
+                    </div>
+                    <div class="ppb-sc-card-footer">
+                        <span class="ppb-sc-hint">Perubahan langsung diterapkan pada halaman publik <code>/survei/</code>.</span>
+                        <button type="submit" name="ppb_save_survei_settings" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Pengaturan Survei</button>
+                    </div>
                 </form>
             </div>
-
-            <?php if (empty($visible_subs)) : ?>
-                <div style="padding:26px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;color:#64748b;">
-                    Belum ada data respon survei mahasiswa yang tersimpan untuk filter ini. Kunjungi <a href="<?php echo esc_url(home_url('/survei/')); ?>" target="_blank">/survei/</a> untuk menguji pengisian instrumen GPM.
-                </div>
-            <?php else : ?>
-                <div style="overflow-x:auto;">
-                    <table class="widefat striped" style="border-radius:8px;overflow:hidden;">
-                        <thead>
-                            <tr>
-                                <th>Tiket &amp; Waktu</th>
-                                <th>Responden (NIM / Nama)</th>
-                                <th>Prodi &amp; Angkatan</th>
-                                <th>Skor (Q1–Q11)</th>
-                                <th>Rata-Rata</th>
-                                <th>Saran Perbaikan</th>
-                                <th>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($visible_subs as $idx => $s) :
-                                $answers = isset($s['answers']) && is_array($s['answers']) ? $s['answers'] : array();
-                                $avg = (float) ($s['avg_score'] ?? 0);
-                                $badge_bg = $avg >= 3.25 ? '#dcfce7' : ($avg >= 2.5 ? '#fef3c7' : '#fee2e2');
-                                $badge_fg = $avg >= 3.25 ? '#166534' : ($avg >= 2.5 ? '#92400e' : '#991b1b');
-                            ?>
-                            <tr>
-                                <td>
-                                    <strong style="font-family:monospace;color:#0D3B22;"><?php echo esc_html($s['ticket'] ?? '-'); ?></strong><br>
-                                    <span style="font-size:11px;color:#64748b;"><?php echo esc_html($s['submitted_at'] ?? ''); ?></span><br>
-                                    <span style="font-size:11px;background:#E8F0EA;color:#0D3B22;padding:1px 6px;border-radius:4px;font-weight:600;"><?php echo esc_html($s['periode'] ?? '-'); ?></span>
-                                </td>
-                                <td>
-                                    <strong><?php echo esc_html($s['nama'] ?? '-'); ?></strong><br>
-                                    <span style="font-family:monospace;font-size:12px;color:#475569;">NIM: <?php echo esc_html($s['nim'] ?? '-'); ?></span>
-                                </td>
-                                <td>
-                                    <span style="font-size:12px;font-weight:600;"><?php echo esc_html($s['prodi'] ?? 'S1 BK'); ?></span><br>
-                                    <span style="font-size:11.5px;color:#64748b;">Angkatan <?php echo esc_html($s['angkatan'] ?? '-'); ?></span>
-                                </td>
-                                <td>
-                                    <div style="display:flex;flex-wrap:wrap;gap:4px;max-width:260px;">
-                                        <?php foreach ($questions as $qk => $qmeta) :
-                                            $qv = isset($answers[$qk]) ? (int) $answers[$qk] : 0;
-                                        ?>
-                                            <span title="<?php echo esc_attr('Q' . $qmeta['no'] . ': ' . $qmeta['text']); ?>" style="font-size:10.5px;font-family:monospace;background:#f1f5f9;padding:2px 5px;border-radius:4px;border:1px solid #e2e8f0;">
-                                                Q<?php echo (int) $qmeta['no']; ?>:<strong><?php echo $qv ?: '-'; ?></strong>
-                                            </span>
-                                        <?php endforeach; ?>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span style="display:inline-block;padding:4px 10px;border-radius:8px;font-weight:800;font-size:13px;background:<?php echo esc_attr($badge_bg); ?>;color:<?php echo esc_attr($badge_fg); ?>;">
-                                        <?php echo esc_html(number_format($avg, 2)); ?> / 4
-                                    </span>
-                                </td>
-                                <td style="max-width:260px;font-size:12.5px;color:#334155;">
-                                    <?php echo !empty($s['saran']) ? esc_html($s['saran']) : '<em style="color:#94a3b8;">(Tidak ada saran tertulis)</em>'; ?>
-                                </td>
-                                <td>
-                                    <form method="post" onsubmit="return confirm('Hapus respon survei ini secara permanen?');">
-                                        <?php wp_nonce_field('ppb_survei_admin_action', 'ppb_survei_nonce'); ?>
-                                        <input type="hidden" name="ppb_delete_survei_ticket" value="<?php echo esc_attr($s['ticket'] ?? ''); ?>">
-                                        <button type="submit" class="button button-small" style="color:#b91c1c;border-color:#fecaca;">Hapus</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php endif; ?>
         </div>
     </div>
     <?php

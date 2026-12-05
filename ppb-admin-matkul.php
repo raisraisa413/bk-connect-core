@@ -572,127 +572,139 @@ function ppb_render_mata_kuliah_admin_page() {
         $filtered[] = $c;
     }
     ?>
-    <div class="wrap ppb-mk-wrap" style="max-width:1280px;margin:20px auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
+    <div class="wrap ppb-sc-wrap ppb-mk-wrap" style="max-width:1280px;">
         <style>
-            .ppb-mk-hero { background: linear-gradient(135deg, #0D3B22 0%, #185333 100%); color:#fff; border-radius:16px; padding:26px 28px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; margin-bottom:20px; box-shadow:0 8px 22px rgba(13,59,34,0.16); }
-            .ppb-mk-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:20px; }
-            .ppb-mk-kpi { background:#fff; border:1px solid #D4E3D8; border-radius:12px; padding:16px 18px; box-shadow:0 2px 6px rgba(0,0,0,0.03); }
-            .ppb-mk-kpi small { display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#64748b; }
-            .ppb-mk-kpi strong { display:block; font-size:28px; font-weight:800; color:#0D3B22; margin-top:4px; }
-            .ppb-mk-toolbar { background:#fff; border:1px solid #cbd5e1; border-radius:12px; padding:16px 18px; margin-bottom:18px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
-            .ppb-mk-table-wrap { background:#fff; border:1px solid #cbd5e1; border-radius:14px; overflow:hidden; box-shadow:0 3px 10px rgba(0,0,0,0.04); }
-            .ppb-mk-pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
-            .ppb-mk-dosen-chip { display:inline-flex; align-items:center; gap:4px; background:#E8F0EA; color:#0D3B22; border:1px solid #C5DACB; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; margin:2px 4px 2px 0; text-decoration:none; }
-            .ppb-mk-dosen-picker { border:1px solid #cbd5e1; border-radius:10px; padding:10px; background:#f8fafc; max-height:210px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:6px; }
-            .ppb-mk-dosen-opt { display:flex; align-items:center; gap:7px; padding:6px 8px; background:#fff; border:1px solid #e2e8f0; border-radius:7px; font-size:12px; cursor:pointer; }
-            .ppb-mk-dosen-opt input:checked + span { font-weight:700; color:#0D3B22; }
+            .ppb-mk-dosen-chip { display:inline-flex; align-items:center; gap:4px; background:var(--shadcn-secondary); color:var(--shadcn-secondary-foreground); border:1px solid var(--shadcn-border); padding:2px 8px; border-radius:var(--shadcn-radius-sm); font-size:11px; font-weight:600; margin:2px 4px 2px 0; text-decoration:none; transition:border-color .15s ease; }
+            .ppb-mk-dosen-chip:hover { border-color:var(--shadcn-primary); color:var(--shadcn-primary); }
+            .ppb-mk-dosen-picker { border:1px solid var(--shadcn-border); border-radius:var(--shadcn-radius-md); padding:10px; background:var(--shadcn-muted); max-height:210px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:6px; }
+            .ppb-mk-dosen-opt { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--shadcn-card); border:1px solid var(--shadcn-border); border-radius:var(--shadcn-radius-sm); font-size:12px; color:var(--shadcn-foreground); cursor:pointer; }
+            .ppb-mk-dosen-opt:hover { border-color:var(--shadcn-primary); }
+            .ppb-mk-dosen-opt input:checked + span { font-weight:700; color:var(--shadcn-primary); }
+            .ppb-mk-modal-grid-5 { display:grid; grid-template-columns:135px 1fr 115px 110px 85px; gap:12px; }
+            @media (max-width: 782px) { .ppb-mk-modal-grid-5 { grid-template-columns:1fr 1fr; } }
         </style>
 
-        <div class="ppb-mk-hero">
+        <div class="ppb-sc-page-header">
             <div style="max-width:740px;">
-                <span style="display:inline-block;background:rgba(245,184,46,0.2);border:1px solid rgba(245,184,46,0.45);color:#F5B82E;font-size:11px;font-weight:700;padding:3px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Kurikulum OBE &amp; Penugasan Dosen</span>
-                <h1 style="margin:0 0 6px;color:#fff;font-size:24px;font-weight:800;">📚 Manajemen Mata Kuliah, RPS/SAP &amp; Auto-Sync Dosen</h1>
-                <p style="margin:0;color:rgba(255,255,255,0.88);font-size:13.5px;line-height:1.55;">
+                <span class="ppb-sc-page-kicker">Kurikulum OBE &amp; Penugasan Dosen</span>
+                <h1 class="ppb-sc-page-title">📚 Manajemen Mata Kuliah, RPS/SAP &amp; Auto-Sync Dosen</h1>
+                <p class="ppb-sc-page-desc">
                     Kelola seluruh mata kuliah S1/S2/S3, unggah PDF atau tautkan Drive RPS &amp; SAP, dan kaitkan langsung ke dosen pengampu. Setiap perubahan otomatis memperbarui <strong>Daftar Mata Kuliah Dosen</strong>, Dossier Drawer, Halaman Profil Dosen, dan <code>/akademik/kurikulum/</code>.
                 </p>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-                <button type="button" onclick="ppbOpenMatkulModal(null)" class="button" style="background:#F5B82E;color:#0D3B22;border:none;font-weight:800;padding:9px 18px;height:auto;border-radius:10px;cursor:pointer;">➕ Tambah Mata Kuliah</button>
+            <div class="ppb-sc-page-actions">
+                <button type="button" onclick="ppbOpenMatkulModal(null)" class="ppb-sc-btn ppb-sc-btn-gold">➕ Tambah Mata Kuliah</button>
                 <form method="post" action="" style="display:inline;margin:0;">
                     <?php wp_nonce_field('ppb_matkul_sync_all_action', 'ppb_matkul_sync_all_nonce'); ?>
-                    <button type="submit" name="ppb_sync_all_matkul_submit" class="button" style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.35);font-weight:700;padding:9px 16px;height:auto;border-radius:10px;cursor:pointer;">🔄 Sync Semua MK &rarr; Dosen</button>
+                    <button type="submit" name="ppb_sync_all_matkul_submit" class="ppb-sc-btn ppb-sc-btn-ghost">🔄 Sync Semua MK &rarr; Dosen</button>
                 </form>
-                <a href="<?php echo esc_url(home_url('/akademik/kurikulum/')); ?>" target="_blank" class="button" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.25);font-weight:600;padding:9px 14px;height:auto;border-radius:10px;">↗ Lihat Kurikulum Publik</a>
+                <a href="<?php echo esc_url(home_url('/akademik/kurikulum/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-outline">↗ Lihat Kurikulum Publik</a>
             </div>
         </div>
 
         <?php echo $notice; ?>
 
-        <div class="ppb-mk-kpis">
-            <div class="ppb-mk-kpi"><small>Total Mata Kuliah</small><strong><?php echo (int) $tot_mk; ?></strong></div>
-            <div class="ppb-mk-kpi"><small>Memiliki Tautan RPS / SAP</small><strong style="color:#0369A1;"><?php echo (int) $tot_with_rps; ?></strong></div>
-            <div class="ppb-mk-kpi"><small>Terhubung ke Dosen</small><strong style="color:#15803D;"><?php echo (int) $tot_linked; ?></strong></div>
-            <div class="ppb-mk-kpi"><small>Total Dosen Terdaftar</small><strong><?php echo count($dosen_map); ?></strong></div>
+        <div class="ppb-sc-kpi-grid">
+            <div class="ppb-sc-kpi-card is-primary">
+                <div class="ppb-sc-kpi-label">Total Mata Kuliah</div>
+                <div class="ppb-sc-kpi-value"><?php echo (int) $tot_mk; ?></div>
+                <div class="ppb-sc-kpi-sub">Jenjang S1 / S2 / S3</div>
+            </div>
+            <div class="ppb-sc-kpi-card">
+                <div class="ppb-sc-kpi-label">Memiliki Tautan RPS / SAP</div>
+                <div class="ppb-sc-kpi-value" style="color:var(--shadcn-info);"><?php echo (int) $tot_with_rps; ?></div>
+                <div class="ppb-sc-kpi-sub">Berkas siap unduh publik</div>
+            </div>
+            <div class="ppb-sc-kpi-card">
+                <div class="ppb-sc-kpi-label">Terhubung ke Dosen</div>
+                <div class="ppb-sc-kpi-value" style="color:var(--shadcn-success);"><?php echo (int) $tot_linked; ?></div>
+                <div class="ppb-sc-kpi-sub">Sinkron ke profil dosen</div>
+            </div>
+            <div class="ppb-sc-kpi-card">
+                <div class="ppb-sc-kpi-label">Total Dosen Terdaftar</div>
+                <div class="ppb-sc-kpi-value"><?php echo count($dosen_map); ?></div>
+                <div class="ppb-sc-kpi-sub">Direktori Pengampu BK</div>
+            </div>
         </div>
 
         <?php if (function_exists('ppb_excel_render_inline_widget')) ppb_excel_render_inline_widget('matkul'); ?>
 
         <!-- Toolbar Filter -->
-        <form method="get" action="" class="ppb-mk-toolbar">
+        <form method="get" action="" class="ppb-sc-toolbar">
             <input type="hidden" name="page" value="ppb-mata-kuliah-manager" />
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;">
-                <input type="search" name="q" value="<?php echo esc_attr($f_q); ?>" placeholder="Cari kode atau nama mata kuliah..." style="min-width:220px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />
-                <select name="deg" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                <input type="search" name="q" value="<?php echo esc_attr($f_q); ?>" placeholder="Cari kode atau nama mata kuliah..." class="ppb-sc-input" style="min-width:220px;max-width:280px;" />
+                <select name="deg" class="ppb-sc-select" style="width:auto;">
                     <option value="">Semua Jenjang</option>
                     <option value="S1" <?php selected($f_deg, 'S1'); ?>>S1 Sarjana</option>
                     <option value="S2" <?php selected($f_deg, 'S2'); ?>>S2 Magister</option>
                     <option value="S3" <?php selected($f_deg, 'S3'); ?>>S3 Doktor</option>
                     <option value="S2/S3" <?php selected($f_deg, 'S2/S3'); ?>>S2/S3 Pascasarjana</option>
                 </select>
-                <select name="sem" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                <select name="sem" class="ppb-sc-select" style="width:auto;">
                     <option value="">Semua Semester</option>
                     <?php for ($s = 1; $s <= 8; $s++) : ?>
                         <option value="<?php echo $s; ?>" <?php selected((int) $f_sem, $s); ?>>Semester <?php echo $s; ?></option>
                     <?php endfor; ?>
                 </select>
-                <select name="dosen" style="max-width:260px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;">
+                <select name="dosen" class="ppb-sc-select" style="max-width:250px;">
                     <option value="">Semua Dosen Pengampu</option>
                     <?php foreach ($dosen_map as $sl => $dm) : ?>
                         <option value="<?php echo esc_attr($sl); ?>" <?php selected($f_dosen, $sl); ?>><?php echo esc_html($dm['nama']); ?></option>
                     <?php endforeach; ?>
                 </select>
-                <button type="submit" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;border-radius:8px;height:35px;">Filter</button>
+                <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">Filter</button>
                 <?php if ($f_deg !== '' || $f_sem !== '' || $f_dosen !== '' || $f_q !== '') : ?>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-mata-kuliah-manager')); ?>" class="button" style="border-radius:8px;height:35px;line-height:33px;">Reset</a>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-mata-kuliah-manager')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">Reset</a>
                 <?php endif; ?>
             </div>
-            <div style="font-size:12.5px;color:#64748b;font-weight:600;">
+            <div class="ppb-sc-muted" style="font-weight:600;">
                 Menampilkan <strong><?php echo count($filtered); ?></strong> dari <?php echo $tot_mk; ?> MK
             </div>
         </form>
 
         <!-- Table -->
-        <div class="ppb-mk-table-wrap">
+        <div class="ppb-sc-card ppb-sc-table-wrap">
             <div style="overflow-x:auto;">
                 <table class="wp-list-table widefat striped" style="border:none;">
                     <thead>
                         <tr>
-                            <th style="width:105px;font-weight:700;color:#0D3B22;">Kode MK</th>
-                            <th style="font-weight:700;color:#0D3B22;">Nama Mata Kuliah &amp; Rumpun</th>
-                            <th style="width:110px;text-align:center;font-weight:700;color:#0D3B22;">Jenjang / Sem</th>
-                            <th style="width:65px;text-align:center;font-weight:700;color:#0D3B22;">SKS</th>
-                            <th style="font-weight:700;color:#0D3B22;">Dosen Pengampu (Tersinkron)</th>
-                            <th style="width:150px;font-weight:700;color:#0D3B22;">Berkas RPS / SAP</th>
-                            <th style="width:145px;text-align:center;font-weight:700;color:#0D3B22;">Aksi</th>
+                            <th style="width:115px;">Kode MK</th>
+                            <th>Nama Mata Kuliah &amp; Rumpun</th>
+                            <th style="width:115px;text-align:center;">Jenjang / Sem</th>
+                            <th style="width:65px;text-align:center;">SKS</th>
+                            <th>Dosen Pengampu (Tersinkron)</th>
+                            <th style="width:160px;">Berkas RPS / SAP</th>
+                            <th style="width:155px;text-align:center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($filtered)) : ?>
-                            <tr><td colspan="7" style="text-align:center;padding:36px;color:#64748b;">Tidak ada mata kuliah yang sesuai dengan filter.</td></tr>
+                            <tr><td colspan="7"><div class="ppb-sc-empty-state">Tidak ada mata kuliah yang sesuai dengan filter.</div></td></tr>
                         <?php else : foreach ($filtered as $c) :
                             $edit_payload = htmlspecialchars(wp_json_encode($c), ENT_QUOTES, 'UTF-8');
                         ?>
                             <tr>
-                                <td style="font-family:monospace;font-weight:800;color:#0D3B22;vertical-align:middle;">
-                                    <?php echo esc_html($c['kode']); ?>
+                                <td style="vertical-align:middle;">
+                                    <code class="ppb-sc-mono" style="font-weight:800;color:var(--shadcn-primary);"><?php echo esc_html($c['kode']); ?></code>
                                     <?php if (!empty($c['in_kurikulum'])) : ?>
-                                        <div style="font-family:sans-serif;font-size:9.5px;color:#047857;font-weight:700;margin-top:3px;">● Kurikulum</div>
+                                        <div style="margin-top:4px;"><span class="ppb-sc-badge-success">● Kurikulum</span></div>
                                     <?php else : ?>
-                                        <div style="font-family:sans-serif;font-size:9.5px;color:#64748b;font-weight:600;margin-top:3px;">○ Ampuan Dosen</div>
+                                        <div style="margin-top:4px;"><span class="ppb-sc-badge">○ Ampuan Dosen</span></div>
                                     <?php endif; ?>
                                 </td>
                                 <td style="vertical-align:middle;">
-                                    <strong style="font-size:13.5px;color:#0f172a;"><?php echo esc_html($c['nama']); ?></strong>
-                                    <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+                                    <strong style="font-size:13.5px;color:var(--shadcn-foreground);"><?php echo esc_html($c['nama']); ?></strong>
+                                    <div class="ppb-sc-muted" style="margin-top:3px;">
                                         <?php echo esc_html($c['rumpun']); ?>
-                                        <?php if (!empty($c['sdg'])) : ?> · <span style="color:#0D3B22;font-weight:600;"><?php echo esc_html($c['sdg']); ?></span><?php endif; ?>
+                                        <?php if (!empty($c['sdg'])) : ?> · <span class="ppb-sc-badge-info"><?php echo esc_html($c['sdg']); ?></span><?php endif; ?>
                                     </div>
                                 </td>
                                 <td style="text-align:center;vertical-align:middle;">
-                                    <span class="ppb-mk-pill" style="background:#E8F0EA;color:#0D3B22;"><?php echo esc_html($c['jenjang']); ?></span>
-                                    <div style="font-size:11px;color:#64748b;margin-top:3px;">Sem <?php echo (int) $c['semester']; ?></div>
+                                    <span class="ppb-sc-badge-success"><?php echo esc_html($c['jenjang']); ?></span>
+                                    <div class="ppb-sc-muted" style="margin-top:4px;">Sem <?php echo (int) $c['semester']; ?></div>
                                 </td>
-                                <td style="text-align:center;vertical-align:middle;font-weight:800;color:#0D3B22;">
+                                <td style="text-align:center;vertical-align:middle;font-weight:800;color:var(--shadcn-primary);">
                                     <?php echo (int) $c['sks']; ?>
                                 </td>
                                 <td style="vertical-align:middle;">
@@ -703,28 +715,28 @@ function ppb_render_mata_kuliah_admin_page() {
                                             <a href="<?php echo esc_url(home_url('/profil/dosen/' . $sl . '/')); ?>" target="_blank" class="ppb-mk-dosen-chip" title="Lihat profil dosen">👤 <?php echo esc_html($dname); ?></a>
                                         <?php endforeach; ?>
                                     <?php else : ?>
-                                        <span style="font-size:11.5px;color:#94a3b8;font-style:italic;">Belum dikaitkan</span>
+                                        <span class="ppb-sc-muted" style="font-style:italic;">Belum dikaitkan</span>
                                     <?php endif; ?>
                                 </td>
                                 <td style="vertical-align:middle;">
-                                    <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
                                         <?php if (!empty($c['rps_url'])) : ?>
-                                            <a href="<?php echo esc_url($c['rps_url']); ?>" target="_blank" rel="noopener" class="button button-small" style="background:#DCFCE7;color:#166534;border-color:#86EFAC;font-weight:700;">📄 RPS ↗</a>
+                                            <a href="<?php echo esc_url($c['rps_url']); ?>" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">📄 RPS ↗</a>
                                         <?php endif; ?>
                                         <?php if (!empty($c['sap_url'])) : ?>
-                                            <a href="<?php echo esc_url($c['sap_url']); ?>" target="_blank" rel="noopener" class="button button-small" style="background:#E0F2FE;color:#0369A1;border-color:#7DD3FC;font-weight:700;">🗓️ SAP ↗</a>
+                                            <a href="<?php echo esc_url($c['sap_url']); ?>" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-outline">🗓️ SAP ↗</a>
                                         <?php endif; ?>
                                         <?php if (empty($c['rps_url']) && empty($c['sap_url'])) : ?>
-                                            <span style="font-size:11px;color:#94a3b8;">Belum diunggah</span>
+                                            <span class="ppb-sc-muted">Belum diunggah</span>
                                         <?php endif; ?>
                                     </div>
                                 </td>
                                 <td style="text-align:center;vertical-align:middle;white-space:nowrap;">
-                                    <button type="button" onclick='ppbOpenMatkulModal(<?php echo $edit_payload; ?>)' class="button button-small" style="background:#F5B82E;color:#0D3B22;border:none;font-weight:700;padding:3px 10px;border-radius:6px;cursor:pointer;">✏️ Edit</button>
+                                    <button type="button" onclick='ppbOpenMatkulModal(<?php echo $edit_payload; ?>)' class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-gold">✏️ Edit</button>
                                     <form method="post" action="" style="display:inline;margin-left:4px;" onsubmit="return confirm('Hapus mata kuliah <?php echo esc_js($c['kode'] . ' — ' . $c['nama']); ?>? Kaitannya di profil dosen juga akan dilepas.');">
                                         <?php wp_nonce_field('ppb_matkul_delete_action', 'ppb_matkul_delete_nonce'); ?>
                                         <input type="hidden" name="delete_mk_id" value="<?php echo esc_attr($c['id']); ?>" />
-                                        <button type="submit" name="ppb_delete_matkul_submit" class="button button-small" style="background:#FEE2E2;color:#991B1B;border-color:#FECACA;font-weight:700;border-radius:6px;cursor:pointer;">Hapus</button>
+                                        <button type="submit" name="ppb_delete_matkul_submit" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger">Hapus</button>
                                     </form>
                                 </td>
                             </tr>
@@ -735,120 +747,123 @@ function ppb_render_mata_kuliah_admin_page() {
         </div>
 
         <!-- ADD / EDIT MODAL -->
-        <div id="ppb-mk-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:99999;backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:20px;">
-            <div style="background:#fff;border-radius:18px;max-width:860px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 24px 50px rgba(0,0,0,0.35);position:relative;">
-                <div style="padding:18px 24px;border-bottom:1px solid #e2e8f0;background:#FAF8F5;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;">
+        <div id="ppb-mk-modal" class="ppb-sc-dialog-backdrop" style="display:none;position:fixed;inset:0;z-index:99999;align-items:center;justify-content:center;padding:20px;">
+            <div class="ppb-sc-dialog" style="max-width:880px;width:100%;max-height:92vh;overflow-y:auto;">
+                <div class="ppb-sc-dialog-header" style="position:sticky;top:0;z-index:5;">
                     <div>
-                        <h2 id="ppb-mk-modal-title" style="margin:0;font-size:18px;font-weight:800;color:#0D3B22;">Tambah / Edit Mata Kuliah</h2>
-                        <p style="margin:2px 0 0;font-size:12px;color:#64748b;">Setelah disimpan, daftar mata kuliah pada profil dosen terpilih langsung diperbarui.</p>
+                        <h2 id="ppb-mk-modal-title" class="ppb-sc-dialog-title">Tambah / Edit Mata Kuliah</h2>
+                        <p class="ppb-sc-dialog-desc">Setelah disimpan, daftar mata kuliah pada profil dosen terpilih langsung diperbarui.</p>
                     </div>
-                    <button type="button" onclick="ppbCloseMatkulModal()" style="width:32px;height:32px;border-radius:50%;border:none;background:#e2e8f0;font-size:18px;cursor:pointer;font-weight:700;">&times;</button>
+                    <button type="button" onclick="ppbCloseMatkulModal()" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-icon" aria-label="Tutup">&times;</button>
                 </div>
 
-                <form method="post" action="" style="padding:22px 24px;display:flex;flex-direction:column;gap:16px;">
+                <form method="post" action="">
                     <?php wp_nonce_field('ppb_matkul_save_action', 'ppb_matkul_nonce'); ?>
                     <input type="hidden" name="mk_id" id="ppb_mk_id" value="" />
 
-                    <div style="display:grid;grid-template-columns:140px 1fr 120px 110px 90px;gap:12px;">
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Kode MK *</label>
-                            <input type="text" name="mk_kode" id="ppb_mk_kode" required placeholder="BK101" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-weight:700;" />
+                    <div class="ppb-sc-dialog-body ppb-sc-stack">
+                        <div class="ppb-mk-modal-grid-5">
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_kode">Kode MK *</label>
+                                <input type="text" name="mk_kode" id="ppb_mk_kode" required placeholder="BK101" class="ppb-sc-input ppb-sc-mono" />
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_nama">Nama Mata Kuliah *</label>
+                                <input type="text" name="mk_nama" id="ppb_mk_nama" required placeholder="Contoh: Dasar-Dasar Bimbingan &amp; Konseling" class="ppb-sc-input" />
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_jenjang">Jenjang</label>
+                                <select name="mk_jenjang" id="ppb_mk_jenjang" class="ppb-sc-select">
+                                    <option value="S1">S1</option>
+                                    <option value="S2">S2</option>
+                                    <option value="S3">S3</option>
+                                    <option value="S2/S3">S2/S3</option>
+                                </select>
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_semester">Semester</label>
+                                <select name="mk_semester" id="ppb_mk_semester" class="ppb-sc-select">
+                                    <?php for ($s = 1; $s <= 8; $s++) : ?>
+                                        <option value="<?php echo $s; ?>">Sem <?php echo $s; ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_sks">SKS</label>
+                                <input type="number" name="mk_sks" id="ppb_mk_sks" min="0" max="12" value="3" class="ppb-sc-input" />
+                            </div>
                         </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Nama Mata Kuliah *</label>
-                            <input type="text" name="mk_nama" id="ppb_mk_nama" required placeholder="Contoh: Dasar-Dasar Bimbingan & Konseling" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
+
+                        <div class="ppb-sc-grid-3">
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_rumpun">Kelompok / Rumpun / Sifat</label>
+                                <input type="text" name="mk_rumpun" id="ppb_mk_rumpun" value="Wajib Prodi" placeholder="Wajib Keilmuan / Praktik / Pilihan" class="ppb-sc-input" />
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_sem_title">Tema Semester (Opsional)</label>
+                                <input type="text" name="mk_sem_title" id="ppb_mk_sem_title" placeholder="Contoh: Fondasi Profesi &amp; Asesmen Non-Tes" class="ppb-sc-input" />
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_sdg">Tag SDGs</label>
+                                <input type="text" name="mk_sdg" id="ppb_mk_sdg" value="SDG 4" placeholder="SDG 4" class="ppb-sc-input" />
+                            </div>
                         </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Jenjang</label>
-                            <select name="mk_jenjang" id="ppb_mk_jenjang" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
-                                <option value="S1">S1</option>
-                                <option value="S2">S2</option>
-                                <option value="S3">S3</option>
-                                <option value="S2/S3">S2/S3</option>
-                            </select>
+
+                        <div class="ppb-sc-subcard ppb-sc-stack">
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_rps_url">📄 Tautan / Upload File RPS (PDF atau Google Drive)</label>
+                                <?php ppb_render_media_url_control(array(
+                                    'id'          => 'ppb_mk_rps_url',
+                                    'name'        => 'mk_rps_url',
+                                    'value'       => '',
+                                    'placeholder' => 'https://drive.google.com/... atau upload PDF RPS via Pustaka Media',
+                                    'title'       => 'Pilih atau Upload File RPS (PDF / DOCX)',
+                                    'button_text' => 'Gunakan File RPS',
+                                )); ?>
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_mk_sap_url">🗓️ Tautan / Upload File SAP / Rubrik (PDF atau Google Drive)</label>
+                                <?php ppb_render_media_url_control(array(
+                                    'id'          => 'ppb_mk_sap_url',
+                                    'name'        => 'mk_sap_url',
+                                    'value'       => '',
+                                    'placeholder' => 'https://drive.google.com/... atau upload PDF SAP via Pustaka Media',
+                                    'title'       => 'Pilih atau Upload File SAP (PDF / DOCX)',
+                                    'button_text' => 'Gunakan File SAP',
+                                )); ?>
+                            </div>
                         </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Semester</label>
-                            <select name="mk_semester" id="ppb_mk_semester" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
-                                <?php for ($s = 1; $s <= 8; $s++) : ?>
-                                    <option value="<?php echo $s; ?>">Sem <?php echo $s; ?></option>
-                                <?php endfor; ?>
-                            </select>
+
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label" for="ppb_mk_cpmk">Capaian Pembelajaran Mata Kuliah (CPMK) / Ringkasan</label>
+                            <textarea name="mk_cpmk" id="ppb_mk_cpmk" rows="3" placeholder="Tuliskan deskripsi singkat CPMK, metode Case Method / Team-Based Project..." class="ppb-sc-textarea"></textarea>
                         </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">SKS</label>
-                            <input type="number" name="mk_sks" id="ppb_mk_sks" min="0" max="12" value="3" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+
+                        <div class="ppb-sc-field">
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                                <label class="ppb-sc-field-label" for="ppb-mk-dosen-search" style="margin:0;">👨‍🏫 Kaitkan ke Dosen Pengampu (Otomatis Sync ke List MK Dosen):</label>
+                                <input type="search" id="ppb-mk-dosen-search" placeholder="Cari nama dosen..." oninput="ppbFilterModalDosen(this.value)" class="ppb-sc-input" style="max-width:220px;" />
+                            </div>
+                            <div class="ppb-mk-dosen-picker" id="ppb-mk-dosen-picker">
+                                <?php foreach ($dosen_map as $sl => $dm) : ?>
+                                    <label class="ppb-mk-dosen-opt" data-dosen-name="<?php echo esc_attr(strtolower($dm['nama'])); ?>">
+                                        <input type="checkbox" name="mk_dosen_slugs[]" value="<?php echo esc_attr($sl); ?>" class="ppb-mk-dosen-cb" />
+                                        <span><?php echo esc_html($dm['nama']); ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
+
+                        <label class="ppb-sc-switch" for="ppb_mk_in_kurikulum">
+                            <input type="checkbox" name="mk_in_kurikulum" id="ppb_mk_in_kurikulum" value="1" checked />
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
+                            <span class="ppb-sc-switch-label">Tampilkan juga di Tabel Struktur Kurikulum Publik (<code>/akademik/kurikulum/</code> &amp; <code>/akademik/rps-sap/</code>)</span>
+                        </label>
                     </div>
 
-                    <div style="display:grid;grid-template-columns:1fr 1fr 140px;gap:12px;">
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Kelompok / Rumpun / Sifat</label>
-                            <input type="text" name="mk_rumpun" id="ppb_mk_rumpun" value="Wajib Prodi" placeholder="Wajib Keilmuan / Praktik / Pilihan" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
-                        </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Tema Semester (Opsional)</label>
-                            <input type="text" name="mk_sem_title" id="ppb_mk_sem_title" placeholder="Contoh: Fondasi Profesi & Asesmen Non-Tes" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
-                        </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Tag SDGs</label>
-                            <input type="text" name="mk_sdg" id="ppb_mk_sdg" value="SDG 4" placeholder="SDG 4" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
-                        </div>
-                    </div>
-
-                    <div style="background:#F9FBFA;border:1px solid #D4E3D8;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;">
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">📄 Tautan / Upload File RPS (PDF atau Google Drive)</label>
-                            <?php ppb_render_media_url_control(array(
-                                'id'          => 'ppb_mk_rps_url',
-                                'name'        => 'mk_rps_url',
-                                'value'       => '',
-                                'placeholder' => 'https://drive.google.com/... atau upload PDF RPS via Pustaka Media',
-                                'title'       => 'Pilih atau Upload File RPS (PDF / DOCX)',
-                                'button_text' => 'Gunakan File RPS',
-                            )); ?>
-                        </div>
-                        <div>
-                            <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">🗓️ Tautan / Upload File SAP / Rubrik (PDF atau Google Drive)</label>
-                            <?php ppb_render_media_url_control(array(
-                                'id'          => 'ppb_mk_sap_url',
-                                'name'        => 'mk_sap_url',
-                                'value'       => '',
-                                'placeholder' => 'https://drive.google.com/... atau upload PDF SAP via Pustaka Media',
-                                'title'       => 'Pilih atau Upload File SAP (PDF / DOCX)',
-                                'button_text' => 'Gunakan File SAP',
-                            )); ?>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Capaian Pembelajaran Mata Kuliah (CPMK) / Ringkasan</label>
-                        <textarea name="mk_cpmk" id="ppb_mk_cpmk" rows="3" placeholder="Tuliskan deskripsi singkat CPMK, metode Case Method / Team-Based Project..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;"></textarea>
-                    </div>
-
-                    <div>
-                        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                            <label style="font-size:12px;font-weight:700;color:#0D3B22;">👨‍🏫 Kaitkan ke Dosen Pengampu (Otomatis Sync ke List MK Dosen):</label>
-                            <input type="search" id="ppb-mk-dosen-search" placeholder="Cari nama dosen..." oninput="ppbFilterModalDosen(this.value)" style="padding:5px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;min-width:200px;" />
-                        </div>
-                        <div class="ppb-mk-dosen-picker" id="ppb-mk-dosen-picker">
-                            <?php foreach ($dosen_map as $sl => $dm) : ?>
-                                <label class="ppb-mk-dosen-opt" data-dosen-name="<?php echo esc_attr(strtolower($dm['nama'])); ?>">
-                                    <input type="checkbox" name="mk_dosen_slugs[]" value="<?php echo esc_attr($sl); ?>" class="ppb-mk-dosen-cb" />
-                                    <span><?php echo esc_html($dm['nama']); ?></span>
-                                </label>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-
-                    <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#0D3B22;cursor:pointer;">
-                        <input type="checkbox" name="mk_in_kurikulum" id="ppb_mk_in_kurikulum" value="1" checked />
-                        Tampilkan juga di Tabel Struktur Kurikulum Publik (<code>/akademik/kurikulum/</code> &amp; <code>/akademik/rps-sap/</code>)
-                    </label>
-
-                    <div style="display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #e2e8f0;padding-top:14px;">
-                        <button type="button" onclick="ppbCloseMatkulModal()" class="button" style="border-radius:8px;padding:6px 16px;height:auto;">Batal</button>
-                        <button type="submit" name="ppb_save_matkul_submit" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;color:#F5B82E;font-weight:800;border-radius:8px;padding:7px 22px;height:auto;">💾 Simpan &amp; Sync ke Dosen</button>
+                    <div class="ppb-sc-dialog-footer">
+                        <button type="button" onclick="ppbCloseMatkulModal()" class="ppb-sc-btn ppb-sc-btn-outline">Batal</button>
+                        <button type="submit" name="ppb_save_matkul_submit" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan &amp; Sync ke Dosen</button>
                     </div>
                 </form>
             </div>

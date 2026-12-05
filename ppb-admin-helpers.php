@@ -150,25 +150,25 @@ function ppb_render_media_url_control($args = array()) {
             name="<?php echo esc_attr($name); ?>"
             value="<?php echo esc_attr($value); ?>"
             placeholder="<?php echo esc_attr($placeholder); ?>"
-            class="regular-text ppb-media-url-input"
-            style="flex:1;min-width:240px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;<?php echo esc_attr($extra_style); ?>"
+            class="regular-text ppb-sc-input ppb-media-url-input"
+            style="flex:1;min-width:220px;<?php echo esc_attr($extra_style); ?>"
             <?php echo $required; ?>
         />
         <button
             type="button"
-            class="button ppb-media-pick-btn"
+            class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-media-pick-btn"
             data-target="<?php echo esc_attr($id); ?>"
             data-title="<?php echo esc_attr($title); ?>"
             data-button-text="<?php echo esc_attr($button_text); ?>"
             data-library="<?php echo esc_attr($library); ?>"
-            style="background:#E8F0EA;color:#0D3B22;border:1px solid #B7D0BE;font-weight:700;border-radius:8px;padding:4px 12px;height:36px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;"
+            style="min-height:36px;white-space:nowrap;"
         ><?php echo esc_html($btn_label); ?></button>
         <a
             href="<?php echo $has_url ? esc_url($value) : '#'; ?>"
             target="_blank"
             rel="noopener noreferrer"
-            class="button ppb-media-open-link"
-            style="<?php echo $has_url ? 'display:inline-flex;' : 'display:none;'; ?>align-items:center;gap:4px;height:36px;border-radius:8px;text-decoration:none;"
+            class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm ppb-media-open-link"
+            style="<?php echo $has_url ? 'display:inline-flex;' : 'display:none;'; ?>min-height:36px;text-decoration:none;white-space:nowrap;"
         >↗ Buka</a>
     </div>
     <?php
@@ -418,13 +418,13 @@ function ppb_render_unit_badge($unit_slug) {
     $slug = sanitize_key((string) ($unit_slug ?: 's1'));
     $label = function_exists('ppb_get_unit_label') ? ppb_get_unit_label($slug, true) : strtoupper($slug);
     $styles = array(
-        'jurusan' => 'background:#0D3B22;color:#F5B82E;border:1px solid #0D3B22;',
-        's1'      => 'background:#E8F0EA;color:#0D3B22;border:1px solid #B7D0BE;',
-        's2'      => 'background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;',
-        's3'      => 'background:#E0E7FF;color:#3730A3;border:1px solid #A5B4FC;',
+        'jurusan' => 'background:#0D3B22;color:#ffffff;border:1px solid #0D3B22;',
+        's1'      => 'background:#dcfce7;color:#166534;border:1px solid #bbf7d0;',
+        's2'      => 'background:#fef3c7;color:#92400e;border:1px solid #fde68a;',
+        's3'      => 'background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;',
     );
-    $style = $styles[$slug] ?? 'background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;';
-    return '<span style="display:inline-flex;align-items:center;padding:2px 9px;border-radius:9999px;font-size:10.5px;font-weight:700;letter-spacing:0.03em;' . $style . '">' . esc_html($label) . '</span>';
+    $style = $styles[$slug] ?? 'background:#f4f4f5;color:#18181b;border:1px solid #e4e4e7;';
+    return '<span class="ppb-sc-badge" style="' . $style . '">' . esc_html($label) . '</span>';
 }
 }
 

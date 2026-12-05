@@ -787,57 +787,44 @@ function ppb_render_lamdik_admin_page() {
         }
         return $cnt;
     };
+    $force_lam_sub = isset($_POST['ppb_save_lamdik_submit']) ? '' : '';
     ?>
-    <div class="wrap" style="max-width:1220px;margin:20px auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1e293b;">
+    <div class="wrap ppb-sc-wrap" style="max-width:1220px;">
         <style>
-            .ppb-lam-hero { background:linear-gradient(135deg,#0D3B22 0%,#185333 100%); color:#fff; border-radius:16px; padding:26px 28px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; margin-bottom:18px; box-shadow:0 8px 22px rgba(13,59,34,0.16); }
-            .ppb-lam-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; background:#fff; border:1px solid #cbd5e1; border-radius:14px; padding:10px 12px; }
-            .ppb-lam-tab-btn { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-size:13px; font-weight:700; cursor:pointer; transition:all .15s; }
-            .ppb-lam-tab-btn:hover { background:#E8F0EA; color:#0D3B22; }
-            .ppb-lam-tab-btn.is-active { background:#0D3B22; color:#F5B82E; border-color:#0D3B22; }
-            .ppb-lam-tab-pill { background:rgba(255,255,255,0.2); padding:1px 8px; border-radius:999px; font-size:11px; font-family:monospace; }
-            .ppb-lam-tab-btn:not(.is-active) .ppb-lam-tab-pill { background:#e2e8f0; color:#475569; }
-            .ppb-lam-card { background:#fff; border:1px solid #cbd5e1; border-radius:14px; padding:22px 24px; margin-bottom:20px; box-shadow:0 3px 10px rgba(0,0,0,0.03); }
-            .ppb-lam-card h2 { margin:0 0 6px; font-size:17px; font-weight:800; color:#0D3B22; }
-            .ppb-lam-desc { margin:0 0 18px; font-size:13px; color:#64748b; }
-            .ppb-lam-grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:16px; }
-            .ppb-lam-field { background:#FAF8F5; border:1px solid #e2e8f0; border-radius:12px; padding:14px; }
-            .ppb-lam-field label { display:block; font-weight:700; font-size:12.5px; color:#0D3B22; margin-bottom:6px; }
-            .ppb-lam-krit-card { background:#FAF8F5; border:1px solid #d4e3d8; border-radius:12px; padding:16px; margin-bottom:14px; }
-            .ppb-eviden-row { display:grid; grid-template-columns:240px 1fr auto; gap:10px; align-items:center; background:#fff; border:1px solid #e2e8f0; border-radius:9px; padding:8px 10px; margin-bottom:8px; }
-            @media (max-width:860px) { .ppb-eviden-row { grid-template-columns:1fr; } }
+            .ppb-eviden-row { display: grid; grid-template-columns: 230px 1fr auto; gap: 10px; align-items: center; background: var(--shadcn-surface, #fafafa); border: 1px solid var(--shadcn-border, #e4e4e7); border-radius: calc(var(--shadcn-radius, 0.5rem) - 2px); padding: 8px 10px; margin-bottom: 8px; }
+            @media (max-width: 860px) { .ppb-eviden-row { grid-template-columns: 1fr; } }
         </style>
 
-        <div class="ppb-lam-hero">
-            <div style="max-width:780px;">
-                <span style="display:inline-block;background:rgba(245,184,46,0.2);border:1px solid rgba(245,184,46,0.45);color:#F5B82E;font-size:11px;font-weight:700;padding:3px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">LAMDIK IAPSK 3.0 · LED 3.0 &amp; DKPS 3.0 (Permendiktisaintek 39/2025) · Per Jenjang &amp; Jurusan</span>
-                <h1 style="margin:0 0 6px;color:#fff;font-size:24px;font-weight:800;">🏅 Pengaturan Akreditasi &amp; 9 Kriteria LAMDIK (IAPSK 3.0)</h1>
-                <p style="margin:0;color:rgba(255,255,255,0.88);font-size:13.5px;line-height:1.55;">
-                    Kelola <strong>Dokumen Induk (Folder Drive, LED 3.0, DKPS 3.0, Matriks)</strong>, <strong>9 Kriteria Eviden Drive Asesor</strong> (beserta penanda 6 Syarat Perlu Unggul), serta <strong>Status Akreditasi IAPSK 3.0</strong> (<em>Terakreditasi, Unggul 3 Tahun, Unggul 5 Tahun</em>) secara terpisah untuk S1, S2, S3 &amp; Prodi baru.
+        <div class="ppb-sc-page-header">
+            <div>
+                <span class="ppb-sc-page-kicker">LAMDIK IAPSK 3.0 &middot; LED 3.0 &amp; DKPS 3.0 (Permendiktisaintek 39/2025)</span>
+                <h1 class="ppb-sc-page-title">🏅 Pengaturan Akreditasi &amp; 9 Kriteria LAMDIK (IAPSK 3.0)</h1>
+                <p class="ppb-sc-page-desc">
+                    Kelola <strong>Dokumen Induk</strong>, <strong>9 Kriteria Eviden Drive Asesor</strong>, serta <strong>Status Akreditasi IAPSK 3.0</strong> secara terpisah untuk Level Jurusan, S1, S2, S3 &amp; Prodi baru.
                 </p>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                <a href="<?php echo esc_url(home_url('/akreditasi/')); ?>" target="_blank" class="button" style="background:#F5B82E;color:#0D3B22;border:none;font-weight:800;padding:8px 15px;height:auto;border-radius:8px;">↗ Lihat /akreditasi/</a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-unit-registry')); ?>" class="button" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3);font-weight:600;padding:8px 14px;height:auto;border-radius:8px;">🏛️ Kelola Prodi Jurusan</a>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url(home_url('/akreditasi/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-gold ppb-sc-btn-sm">↗ Lihat /akreditasi/</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-unit-registry')); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">🏛️ Kelola Prodi Jurusan</a>
             </div>
         </div>
 
         <?php echo $notice; ?>
 
-        <div class="ppb-lam-tabs" id="ppb-lamdik-admin-tabs">
-            <button type="button" class="ppb-lam-tab-btn <?php echo $active_tab === 'jurusan' ? 'is-active' : ''; ?>" data-lam-tab="jurusan">
-                🏛️ Level Jurusan PPB (Renstra &amp; UPM)
+        <div class="ppb-sc-tabs-list" id="ppb-lamdik-admin-tabs" role="tablist">
+            <button type="button" class="ppb-sc-tab-trigger ppb-lam-tab-btn <?php echo $active_tab === 'jurusan' ? 'is-active' : ''; ?>" data-lam-tab="jurusan">
+                🏛️ Level Jurusan PPB
             </button>
             <?php foreach ($prodi_units as $slug => $pmeta) :
                 $pcfg     = $settings['prodi'][$slug] ?? ppb_get_lamdik_prodi_defaults($slug, $pmeta);
                 $k_cnt    = $count_filled_prodi($pcfg);
                 $is_pub_d = !array_key_exists('show_drive_links', $pcfg['general'] ?? array()) || !empty($pcfg['general']['show_drive_links']);
             ?>
-                <button type="button" class="ppb-lam-tab-btn <?php echo $active_tab === $slug ? 'is-active' : ''; ?>" data-lam-tab="<?php echo esc_attr($slug); ?>">
+                <button type="button" class="ppb-sc-tab-trigger ppb-lam-tab-btn <?php echo $active_tab === $slug ? 'is-active' : ''; ?>" data-lam-tab="<?php echo esc_attr($slug); ?>">
                     🎓 <?php echo esc_html($pmeta['tab_label'] ?: $pmeta['kode']); ?>
-                    <span class="ppb-lam-tab-pill"><?php echo (int) $k_cnt; ?>/9</span>
+                    <span class="ppb-sc-badge ppb-sc-badge-secondary"><?php echo (int) $k_cnt; ?>/9</span>
                     <?php if (!$is_pub_d) : ?>
-                        <span class="ppb-lam-tab-pill" style="background:#FEE2E2;color:#991B1B;">🔒 Privat</span>
+                        <span class="ppb-sc-badge ppb-sc-badge-destructive">🔒 Privat</span>
                     <?php endif; ?>
                 </button>
             <?php endforeach; ?>
@@ -848,22 +835,27 @@ function ppb_render_lamdik_admin_page() {
 
             <!-- PANEL LEVEL JURUSAN PPB -->
             <div class="ppb-lam-pane" data-lam-pane="jurusan" style="display:<?php echo $active_tab === 'jurusan' ? 'block' : 'none'; ?>;">
-                <div class="ppb-lam-card">
-                    <h2>🏛️ Dokumen Payung Mutu Tingkat Jurusan PPB FIP UNM</h2>
-                    <p class="ppb-lam-desc">Renstra Jurusan, Renop Tahunan, dan Portal SPMI/UPM berlaku sebagai payung tata kelola Jurusan PPB (SPMI PPEPP) dan terhubung otomatis ke halaman <code>/akreditasi/upm/</code> serta bilah informasi pada <code>/akreditasi/</code>.</p>
-
-                    <div class="ppb-lam-grid2">
-                        <div class="ppb-lam-field">
-                            <label>🧭 Dokumen Renstra Jurusan PPB (2024–2028) &rarr; /akreditasi/upm/</label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_jur_renstra', 'name' => 'jurusan[renstra_url]', 'value' => $jur['renstra_url'], 'placeholder' => 'https://drive.google.com/file/d/... atau upload PDF')); ?>
+                <div class="ppb-sc-card" style="margin-bottom:18px;">
+                    <div class="ppb-sc-card-header">
+                        <div>
+                            <h2 class="ppb-sc-card-title">🏛️ Dokumen Payung Mutu Tingkat Jurusan PPB FIP UNM</h2>
+                            <p class="ppb-sc-card-desc">Renstra Jurusan, Renop Tahunan, dan Portal SPMI/UPM berlaku sebagai payung tata kelola Jurusan PPB (SPMI PPEPP) dan terhubung otomatis ke <code>/akreditasi/upm/</code>.</p>
                         </div>
-                        <div class="ppb-lam-field">
-                            <label>📋 Dokumen Renop Tahunan Jurusan PPB &rarr; /akreditasi/upm/</label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_jur_renop', 'name' => 'jurusan[renop_url]', 'value' => $jur['renop_url'], 'placeholder' => 'https://drive.google.com/file/d/... atau upload PDF')); ?>
-                        </div>
-                        <div class="ppb-lam-field" style="grid-column:1 / -1;">
-                            <label>🏛️ URL Portal Sistem Penjaminan Mutu Internal (UPM / LPM UNM)</label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_jur_upm', 'name' => 'jurusan[upm_portal_url]', 'value' => $jur['upm_portal_url'], 'placeholder' => 'https://bpm.unm.ac.id/')); ?>
+                    </div>
+                    <div class="ppb-sc-card-body">
+                        <div class="ppb-sc-grid-2">
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-label">🧭 Dokumen Renstra Jurusan PPB (2024–2028) &rarr; /akreditasi/upm/</label>
+                                <?php ppb_render_media_url_control(array('id' => 'lam_jur_renstra', 'name' => 'jurusan[renstra_url]', 'value' => $jur['renstra_url'], 'placeholder' => 'https://drive.google.com/file/d/... atau upload PDF')); ?>
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-label">📋 Dokumen Renop Tahunan Jurusan PPB &rarr; /akreditasi/upm/</label>
+                                <?php ppb_render_media_url_control(array('id' => 'lam_jur_renop', 'name' => 'jurusan[renop_url]', 'value' => $jur['renop_url'], 'placeholder' => 'https://drive.google.com/file/d/... atau upload PDF')); ?>
+                            </div>
+                            <div class="ppb-sc-field" style="grid-column:1 / -1;">
+                                <label class="ppb-sc-label">🏛️ URL Portal Sistem Penjaminan Mutu Internal (UPM / LPM UNM)</label>
+                                <?php ppb_render_media_url_control(array('id' => 'lam_jur_upm', 'name' => 'jurusan[upm_portal_url]', 'value' => $jur['upm_portal_url'], 'placeholder' => 'https://bpm.unm.ac.id/')); ?>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -871,169 +863,224 @@ function ppb_render_lamdik_admin_page() {
 
             <!-- PANEL PER PRODI (S1, S2, S3, ...) -->
             <?php foreach ($prodi_units as $slug => $pmeta) :
-                $pcfg = $settings['prodi'][$slug] ?? ppb_get_lamdik_prodi_defaults($slug, $pmeta);
-                $gen  = $pcfg['general'];
-                $krit = $pcfg['kriteria'];
-                $sd   = $pcfg['sertifikat'];
+                $pcfg        = $settings['prodi'][$slug] ?? ppb_get_lamdik_prodi_defaults($slug, $pmeta);
+                $gen         = $pcfg['general'];
+                $krit        = $pcfg['kriteria'];
+                $sd          = $pcfg['sertifikat'];
                 $is_preset   = isset($status_opts[$sd['peringkat']]);
                 $show_drives = !array_key_exists('show_drive_links', $gen) || !empty($gen['show_drive_links']);
+                $k_filled    = $count_filled_prodi($pcfg);
             ?>
             <div class="ppb-lam-pane" data-lam-pane="<?php echo esc_attr($slug); ?>" style="display:<?php echo $active_tab === $slug ? 'block' : 'none'; ?>;">
-                <!-- 1. DOKUMEN INDUK PRODI -->
-                <div class="ppb-lam-card">
-                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
-                        <h2 style="margin:0;">📁 1. Dokumen Induk Akreditasi IAPSK 3.0 — <?php echo esc_html($pmeta['nama']); ?></h2>
-                        <a href="<?php echo esc_url(home_url('/akreditasi/' . $slug . '/')); ?>" target="_blank" class="button">↗ Pratinjau /akreditasi/<?php echo esc_html($slug); ?>/</a>
-                    </div>
-                    <p class="ppb-lam-desc">Tautan Folder Utama Bukti Fisik, <strong>LED 3.0</strong>, <strong>DKPS 3.0</strong>, dan Matriks Penilaian khusus untuk jenjang <strong><?php echo esc_html($pmeta['kode']); ?></strong>.</p>
-
-                    <div style="background:<?php echo $show_drives ? '#F0FDF4' : '#FEF2F2'; ?>;border:1.5px solid <?php echo $show_drives ? '#86EFAC' : '#FECACA'; ?>;border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;">
-                            <input type="checkbox" name="prodi[<?php echo esc_attr($slug); ?>][general][show_drive_links]" value="1" <?php checked($show_drives, true); ?> style="margin-top:3px;width:18px;height:18px;accent-color:#0D3B22;" />
-                            <span>
-                                <strong style="display:block;font-size:13.5px;color:#0f172a;">Tampilkan Tautan Google Drive ke Publik &amp; Asesor (Mode Masa Akreditasi)</strong>
-                                <span style="display:block;font-size:12px;color:#475569;margin-top:2px;">Hapus centang jika prodi sedang tidak akan akreditasi agar seluruh URL Folder Induk Drive, LED 3.0, DKPS 3.0, Matriks, dan Eviden K1–K9 disembunyikan total dari HTML halaman publik. Tautan yang sudah diisi tetap tersimpan aman.</span>
-                            </span>
-                        </label>
-                        <span style="display:inline-block;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap;<?php echo $show_drives ? 'background:#DCFCE7;color:#166534;' : 'background:#FEE2E2;color:#991B1B;'; ?>">
-                            <?php echo $show_drives ? '🟢 Publik (Tampil)' : '🔒 Disembunyikan dari Publik'; ?>
-                        </span>
+                <div data-sc-tabs data-sc-persist="ppb_lam_sub_<?php echo esc_attr($slug); ?>">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+                        <div class="ppb-sc-tabs-list" role="tablist" style="margin-bottom:0;">
+                            <button type="button" class="ppb-sc-tab-trigger is-active" data-sc-tab-trigger="induk">📁 Dokumen Induk &amp; Akses</button>
+                            <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="kriteria">📑 9 Kriteria Eviden (<?php echo (int) $k_filled; ?>/9)</button>
+                            <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="sertifikat">🎓 Sertifikat &amp; Status</button>
+                        </div>
+                        <a href="<?php echo esc_url(home_url('/akreditasi/' . $slug . '/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">
+                            ↗ Pratinjau /akreditasi/<?php echo esc_html($slug); ?>/
+                        </a>
                     </div>
 
-                    <div class="ppb-lam-grid2">
-                        <div class="ppb-lam-field">
-                            <label>🗂️ Folder Utama Bukti Fisik IAPSK 3.0 <?php echo esc_html($pmeta['kode']); ?> (Google Drive)</label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_folder', 'name' => 'prodi[' . $slug . '][general][folder_utama_url]', 'value' => $gen['folder_utama_url'], 'placeholder' => 'https://drive.google.com/drive/folders/...')); ?>
-                        </div>
-                        <div class="ppb-lam-field">
-                            <label>📘 Laporan Evaluasi Diri (LED 3.0) <?php echo esc_html($pmeta['kode']); ?></label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_led', 'name' => 'prodi[' . $slug . '][general][led_url]', 'value' => $gen['led_url'], 'placeholder' => 'https://drive.google.com/file/d/...')); ?>
-                        </div>
-                        <div class="ppb-lam-field">
-                            <label>📊 Data Kinerja Program Studi (DKPS 3.0) <?php echo esc_html($pmeta['kode']); ?></label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_lkps', 'name' => 'prodi[' . $slug . '][general][lkps_url]', 'value' => $gen['lkps_url'], 'placeholder' => 'https://drive.google.com/file/d/... (Excel/PDF DKPS 3.0)')); ?>
-                        </div>
-                        <div class="ppb-lam-field">
-                            <label>⚖️ Matriks Penilaian 3.0 <?php echo esc_html($pmeta['kode']); ?></label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_matriks', 'name' => 'prodi[' . $slug . '][general][matriks_url]', 'value' => $gen['matriks_url'], 'placeholder' => 'https://drive.google.com/file/d/...')); ?>
-                        </div>
-                        <div class="ppb-lam-field" style="grid-column:1 / -1;">
-                            <label>🎓 Label Ringkas Kurikulum &amp; KKNI (tampil di kartu ringkasan publik)</label>
-                            <input type="text" name="prodi[<?php echo esc_attr($slug); ?>][general][kurikulum_label]" value="<?php echo esc_attr($gen['kurikulum_label'] ?? ''); ?>" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. 9 KRITERIA LAMDIK PRODI (IAPSK 3.0) -->
-                <div class="ppb-lam-card">
-                    <h2>📑 2. Eviden 9 Kriteria LAMDIK IAPSK 3.0 — <?php echo esc_html($pmeta['nama']); ?></h2>
-                    <p class="ppb-lam-desc">Masukkan tautan <strong>Folder / File Google Drive</strong> (bisa lebih dari 1 link per kriteria) untuk dibaca Asesor langsung di dalam setiap kriteria halaman <code>/akreditasi/<?php echo esc_html($slug); ?>/</code>. Dokumen CPT <em>Dokumen Resmi</em> yang sesuai unit &amp; kategori juga akan terhubung otomatis.</p>
-
-                    <?php foreach ($krit as $idx => $kr) :
-                        $ev_links = !empty($kr['eviden_links']) && is_array($kr['eviden_links'])
-                            ? $kr['eviden_links']
-                            : array(array('label' => $kr['label_tombol'] ?? ('Eviden Drive K' . ($idx + 1)), 'url' => $kr['drive_url'] ?? ''));
-                        $is_k_hidden = !empty($kr['hide_drive']);
-                    ?>
-                        <div class="ppb-lam-krit-card" data-krit-wrap="<?php echo esc_attr($slug . '_' . $idx); ?>">
-                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                    <span style="display:inline-block;background:#0D3B22;color:#F5B82E;font-family:monospace;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;">
-                                        <?php echo esc_html($pmeta['kode'] . ' · KRITERIA ' . ($idx + 1)); ?>
+                    <!-- SUB-TAB 1: DOKUMEN INDUK PRODI -->
+                    <div class="ppb-sc-tab-panel is-active" data-sc-tab-panel="induk">
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">📁 Dokumen Induk Akreditasi IAPSK 3.0 — <?php echo esc_html($pmeta['nama']); ?></h2>
+                                    <p class="ppb-sc-card-desc">Tautan Folder Utama Bukti Fisik, <strong>LED 3.0</strong>, <strong>DKPS 3.0</strong>, dan Matriks Penilaian jenjang <strong><?php echo esc_html($pmeta['kode']); ?></strong>.</p>
+                                </div>
+                                <span class="ppb-sc-badge <?php echo $show_drives ? 'ppb-sc-badge-success' : 'ppb-sc-badge-destructive'; ?>">
+                                    <?php echo $show_drives ? '🟢 Tampil di Publik' : '🔒 Disembunyikan dari Publik'; ?>
+                                </span>
+                            </div>
+                            <div class="ppb-sc-card-body">
+                                <label class="ppb-sc-switch-row" style="margin-bottom:16px;">
+                                    <span class="ppb-sc-switch">
+                                        <input type="checkbox" name="prodi[<?php echo esc_attr($slug); ?>][general][show_drive_links]" value="1" <?php checked($show_drives, true); ?> />
+                                        <span class="ppb-sc-switch-track"></span>
                                     </span>
-                                    <strong style="font-size:14.5px;color:#0f172a;"><?php echo esc_html($kr['judul']); ?></strong>
-                                </div>
-                                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;padding:4px 10px;border-radius:999px;border:1px solid <?php echo $is_k_hidden ? '#FCA5A5' : '#cbd5e1'; ?>;background:<?php echo $is_k_hidden ? '#FEE2E2' : '#ffffff'; ?>;color:<?php echo $is_k_hidden ? '#991B1B' : '#475569'; ?>;">
-                                    <input type="checkbox" name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][hide_drive]" value="1" <?php checked($is_k_hidden, true); ?> />
-                                    🔒 Sembunyikan Drive K<?php echo (int) ($idx + 1); ?> dari publik
+                                    <span>
+                                        <strong style="display:block;font-size:13px;color:var(--shadcn-fg,#09090b);">Tampilkan Tautan Google Drive ke Publik &amp; Asesor (Mode Masa Akreditasi)</strong>
+                                        <span class="ppb-sc-hint">Nonaktifkan jika prodi sedang tidak masa akreditasi agar seluruh URL Drive dan Eviden K1–K9 disembunyikan dari HTML publik (data tersimpan aman).</span>
+                                    </span>
                                 </label>
-                            </div>
 
-                            <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
-                                <div>
-                                    <label style="display:block;font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">Ringkasan Evaluasi, Refleksi &amp; Butir Eviden <?php echo esc_html($pmeta['kode']); ?> (LED 3.0)</label>
-                                    <textarea name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][deskripsi]" rows="2" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;"><?php echo esc_textarea($kr['deskripsi'] ?? ''); ?></textarea>
-                                </div>
-                                <div>
-                                    <label style="display:block;font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">Tag Sorotan Hijau</label>
-                                    <input type="text" name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][tag_ringkas]" value="<?php echo esc_attr($kr['tag_ringkas'] ?? ''); ?>" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;" />
-                                </div>
-                            </div>
-
-                            <div class="ppb-eviden-list" data-prodi="<?php echo esc_attr($slug); ?>" data-kidx="<?php echo (int) $idx; ?>">
-                                <label style="display:block;font-size:11.5px;font-weight:700;color:#0D3B22;margin-bottom:6px;">📂 Tautan Eviden Google Drive / PDF untuk Asesor:</label>
-                                <?php foreach ($ev_links as $eidx => $ev) :
-                                    $input_id = 'lam_ev_' . $slug . '_' . $idx . '_' . $eidx;
-                                ?>
-                                    <div class="ppb-eviden-row">
-                                        <input type="text"
-                                               name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][eviden_links][<?php echo (int) $eidx; ?>][label]"
-                                               value="<?php echo esc_attr($ev['label'] ?? ''); ?>"
-                                               placeholder="Label Tombol Eviden (mis. Folder K<?php echo (int) ($idx + 1); ?> / DKPS)"
-                                               style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;" />
-                                        <div>
-                                            <?php ppb_render_media_url_control(array(
-                                                'id'          => $input_id,
-                                                'name'        => 'prodi[' . $slug . '][kriteria][' . $idx . '][eviden_links][' . $eidx . '][url]',
-                                                'value'       => $ev['url'] ?? '',
-                                                'placeholder' => 'https://drive.google.com/drive/folders/... atau upload berkas',
-                                            )); ?>
-                                        </div>
-                                        <button type="button" class="button ppb-remove-eviden-btn" style="color:#dc2626;border-color:#fecaca;background:#fef2f2;" title="Hapus tautan eviden">✕</button>
+                                <div class="ppb-sc-grid-2">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">🗂️ Folder Utama Bukti Fisik IAPSK 3.0 <?php echo esc_html($pmeta['kode']); ?></label>
+                                        <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_folder', 'name' => 'prodi[' . $slug . '][general][folder_utama_url]', 'value' => $gen['folder_utama_url'], 'placeholder' => 'https://drive.google.com/drive/folders/...')); ?>
                                     </div>
-                                <?php endforeach; ?>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">📘 Laporan Evaluasi Diri (LED 3.0) <?php echo esc_html($pmeta['kode']); ?></label>
+                                        <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_led', 'name' => 'prodi[' . $slug . '][general][led_url]', 'value' => $gen['led_url'], 'placeholder' => 'https://drive.google.com/file/d/...')); ?>
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">📊 Data Kinerja Program Studi (DKPS 3.0) <?php echo esc_html($pmeta['kode']); ?></label>
+                                        <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_lkps', 'name' => 'prodi[' . $slug . '][general][lkps_url]', 'value' => $gen['lkps_url'], 'placeholder' => 'https://drive.google.com/file/d/... (Excel/PDF DKPS 3.0)')); ?>
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">⚖️ Matriks Penilaian 3.0 <?php echo esc_html($pmeta['kode']); ?></label>
+                                        <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_matriks', 'name' => 'prodi[' . $slug . '][general][matriks_url]', 'value' => $gen['matriks_url'], 'placeholder' => 'https://drive.google.com/file/d/...')); ?>
+                                    </div>
+                                    <div class="ppb-sc-field" style="grid-column:1 / -1;">
+                                        <label class="ppb-sc-label">🎓 Label Ringkas Kurikulum &amp; KKNI (tampil di kartu ringkasan publik)</label>
+                                        <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][general][kurikulum_label]" value="<?php echo esc_attr($gen['kurikulum_label'] ?? ''); ?>" />
+                                    </div>
+                                </div>
                             </div>
-                            <button type="button" class="button ppb-add-eviden-btn" data-prodi="<?php echo esc_attr($slug); ?>" data-kidx="<?php echo (int) $idx; ?>" style="margin-top:4px;font-size:12px;font-weight:600;">+ Tambah Tautan Eviden Drive K<?php echo (int) ($idx + 1); ?></button>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-
-                <!-- 3. SERTIFIKAT & SK PRODI (STATUS IAPSK 3.0) -->
-                <div class="ppb-lam-card">
-                    <h2>🎓 3. Sertifikat &amp; Status Akreditasi Resmi (IAPSK 3.0) — <?php echo esc_html($pmeta['nama']); ?></h2>
-                    <p class="ppb-lam-desc">Standar IAPSK 3.0 (Permendiktisaintek 39/2025): <strong>Terakreditasi Unggul (5 Tahun)</strong> [skor ≥ 361], <strong>Terakreditasi Unggul (3 Tahun)</strong> [skor 321–360], <strong>Terakreditasi</strong>, atau <strong>Terakreditasi Pertama</strong>. Terhubung otomatis ke <code>/akreditasi/sertifikat/</code>, Beranda, dan <code>/profil/visi-misi/</code>.</p>
-
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px;margin-bottom:14px;">
-                        <div class="ppb-lam-field">
-                            <label>Status / Peringkat Akreditasi (IAPSK 3.0)</label>
-                            <select class="ppb-lam-status-preset" data-target="lam_peringkat_<?php echo esc_attr($slug); ?>" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][peringkat_preset]" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:6px;">
-                                <?php foreach ($status_opts as $opt_val => $opt_lbl) : ?>
-                                    <option value="<?php echo esc_attr($opt_val); ?>" <?php selected($sd['peringkat'], $opt_val); ?>><?php echo esc_html($opt_lbl); ?></option>
-                                <?php endforeach; ?>
-                                <option value="__custom__" <?php selected(!$is_preset); ?>>✏️ Teks Kustom (ubah di kotak bawah)...</option>
-                            </select>
-                            <input type="text" id="lam_peringkat_<?php echo esc_attr($slug); ?>" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][peringkat]" value="<?php echo esc_attr($sd['peringkat']); ?>" placeholder="Tulis atau pilih status di atas" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-weight:700;" />
-                        </div>
-                        <div class="ppb-lam-field">
-                            <label>Lembaga Akreditasi</label>
-                            <input type="text" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][lembaga]" value="<?php echo esc_attr($sd['lembaga']); ?>" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
-                        </div>
-                        <div class="ppb-lam-field">
-                            <label>Nomor SK Resmi</label>
-                            <input type="text" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][no_sk]" value="<?php echo esc_attr($sd['no_sk']); ?>" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
-                        </div>
-                        <div class="ppb-lam-field">
-                            <label>Masa Berlaku (Mis. 3 Tahun / 5 Tahun · 2026 s.d. 2031)</label>
-                            <input type="text" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][masa_berlaku]" value="<?php echo esc_attr($sd['masa_berlaku']); ?>" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;" />
                         </div>
                     </div>
-                    <div class="ppb-lam-grid2">
-                        <div class="ppb-lam-field">
-                            <label>📄 Tautan / File PDF Sertifikat <?php echo esc_html($pmeta['kode']); ?></label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_cert', 'name' => 'prodi[' . $slug . '][sertifikat][cert_url]', 'value' => $sd['cert_url'], 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
+
+                    <!-- SUB-TAB 2: 9 KRITERIA LAMDIK PRODI (ACCORDION CARDS) -->
+                    <div class="ppb-sc-tab-panel" data-sc-tab-panel="kriteria">
+                        <div class="ppb-sc-toolbar">
+                            <div>
+                                <strong style="font-size:14px;color:var(--shadcn-fg,#09090b);">📑 Eviden 9 Kriteria LAMDIK IAPSK 3.0 — <?php echo esc_html($pmeta['nama']); ?></strong>
+                                <p class="ppb-sc-hint" style="margin-top:2px;">Klik kriteria untuk mengelola ringkasan LED 3.0 dan daftar tautan Google Drive Asesor.</p>
+                            </div>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" data-sc-details-action="open" data-sc-details-target="#ppb-lam-krit-acc-<?php echo esc_attr($slug); ?>">Buka Semua</button>
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" data-sc-details-action="close" data-sc-details-target="#ppb-lam-krit-acc-<?php echo esc_attr($slug); ?>">Tutup Semua</button>
+                            </div>
                         </div>
-                        <div class="ppb-lam-field">
-                            <label>🏛️ Tautan / File SK Resmi <?php echo esc_html($pmeta['kode']); ?></label>
-                            <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_sk', 'name' => 'prodi[' . $slug . '][sertifikat][sk_url]', 'value' => $sd['sk_url'], 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
+
+                        <div id="ppb-lam-krit-acc-<?php echo esc_attr($slug); ?>" class="ppb-sc-stack" style="margin-bottom:18px;">
+                            <?php foreach ($krit as $idx => $kr) :
+                                $ev_links = !empty($kr['eviden_links']) && is_array($kr['eviden_links'])
+                                    ? $kr['eviden_links']
+                                    : array(array('label' => $kr['label_tombol'] ?? ('Eviden Drive K' . ($idx + 1)), 'url' => $kr['drive_url'] ?? ''));
+                                $is_k_hidden = !empty($kr['hide_drive']);
+                                $filled_ev_n = 0;
+                                foreach ($ev_links as $ev_chk) {
+                                    if (!empty(trim((string) ($ev_chk['url'] ?? '')))) {
+                                        $filled_ev_n++;
+                                    }
+                                }
+                            ?>
+                                <details class="ppb-sc-accordion-card ppb-lam-krit-card" data-krit-wrap="<?php echo esc_attr($slug . '_' . $idx); ?>">
+                                    <summary>
+                                        <span class="ppb-sc-accordion-card-left">
+                                            <span class="ppb-sc-badge ppb-sc-badge-default ppb-sc-mono">K<?php echo (int) ($idx + 1); ?></span>
+                                            <strong style="font-size:13.5px;color:var(--shadcn-fg,#09090b);"><?php echo esc_html($kr['judul']); ?></strong>
+                                        </span>
+                                        <span class="ppb-sc-accordion-card-right">
+                                            <span class="ppb-sc-badge <?php echo $filled_ev_n > 0 ? 'ppb-sc-badge-success' : 'ppb-sc-badge-outline'; ?>">
+                                                <?php echo (int) $filled_ev_n; ?> tautan
+                                            </span>
+                                            <?php if ($is_k_hidden) : ?>
+                                                <span class="ppb-sc-badge ppb-sc-badge-destructive">🔒 Privat</span>
+                                            <?php endif; ?>
+                                        </span>
+                                    </summary>
+                                    <div class="ppb-sc-accordion-card-body">
+                                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--shadcn-border,#e4e4e7);">
+                                            <span class="ppb-sc-hint">Atur ringkasan eviden dan visibilitas tautan Google Drive kriteria K<?php echo (int) ($idx + 1); ?>.</span>
+                                            <label class="ppb-sc-switch">
+                                                <input type="checkbox" name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][hide_drive]" value="1" <?php checked($is_k_hidden, true); ?> />
+                                                <span class="ppb-sc-switch-track"></span>
+                                                <span>🔒 Sembunyikan Drive K<?php echo (int) ($idx + 1); ?></span>
+                                            </label>
+                                        </div>
+
+                                        <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:14px;">
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Ringkasan Evaluasi, Refleksi &amp; Butir Eviden <?php echo esc_html($pmeta['kode']); ?> (LED 3.0)</label>
+                                                <textarea class="ppb-sc-textarea" name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][deskripsi]" rows="2"><?php echo esc_textarea($kr['deskripsi'] ?? ''); ?></textarea>
+                                            </div>
+                                            <div class="ppb-sc-field">
+                                                <label class="ppb-sc-label">Tag Sorotan Hijau</label>
+                                                <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][tag_ringkas]" value="<?php echo esc_attr($kr['tag_ringkas'] ?? ''); ?>" />
+                                            </div>
+                                        </div>
+
+                                        <div class="ppb-eviden-list" data-prodi="<?php echo esc_attr($slug); ?>" data-kidx="<?php echo (int) $idx; ?>">
+                                            <label class="ppb-sc-label" style="display:block;margin-bottom:6px;">📂 Tautan Eviden Google Drive / PDF untuk Asesor:</label>
+                                            <?php foreach ($ev_links as $eidx => $ev) :
+                                                $input_id = 'lam_ev_' . $slug . '_' . $idx . '_' . $eidx;
+                                            ?>
+                                                <div class="ppb-eviden-row">
+                                                    <input type="text"
+                                                           class="ppb-sc-input"
+                                                           name="prodi[<?php echo esc_attr($slug); ?>][kriteria][<?php echo (int) $idx; ?>][eviden_links][<?php echo (int) $eidx; ?>][label]"
+                                                           value="<?php echo esc_attr($ev['label'] ?? ''); ?>"
+                                                           placeholder="Label Tombol Eviden (mis. Folder K<?php echo (int) ($idx + 1); ?> / DKPS)" />
+                                                    <div>
+                                                        <?php ppb_render_media_url_control(array(
+                                                            'id'          => $input_id,
+                                                            'name'        => 'prodi[' . $slug . '][kriteria][' . $idx . '][eviden_links][' . $eidx . '][url]',
+                                                            'value'       => $ev['url'] ?? '',
+                                                            'placeholder' => 'https://drive.google.com/drive/folders/... atau upload berkas',
+                                                        )); ?>
+                                                    </div>
+                                                    <button type="button" class="ppb-sc-btn ppb-sc-btn-destructive ppb-sc-btn-icon ppb-remove-eviden-btn" title="Hapus tautan eviden">✕</button>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        </div>
+                                        <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-add-eviden-btn" data-prodi="<?php echo esc_attr($slug); ?>" data-kidx="<?php echo (int) $idx; ?>" style="margin-top:4px;">+ Tambah Tautan Eviden Drive K<?php echo (int) ($idx + 1); ?></button>
+                                    </div>
+                                </details>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 3: SERTIFIKAT & SK PRODI (STATUS IAPSK 3.0) -->
+                    <div class="ppb-sc-tab-panel" data-sc-tab-panel="sertifikat">
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h2 class="ppb-sc-card-title">🎓 Sertifikat &amp; Status Akreditasi Resmi (IAPSK 3.0) — <?php echo esc_html($pmeta['nama']); ?></h2>
+                                    <p class="ppb-sc-card-desc">Standar IAPSK 3.0 (Permendiktisaintek 39/2025): Terhubung otomatis ke <code>/akreditasi/sertifikat/</code>, Beranda, dan <code>/profil/visi-misi/</code>.</p>
+                                </div>
+                            </div>
+                            <div class="ppb-sc-card-body">
+                                <div class="ppb-sc-grid-2" style="margin-bottom:14px;">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Status / Peringkat Akreditasi (IAPSK 3.0)</label>
+                                        <select class="ppb-sc-select ppb-lam-status-preset" data-target="lam_peringkat_<?php echo esc_attr($slug); ?>" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][peringkat_preset]">
+                                            <?php foreach ($status_opts as $opt_val => $opt_lbl) : ?>
+                                                <option value="<?php echo esc_attr($opt_val); ?>" <?php selected($sd['peringkat'], $opt_val); ?>><?php echo esc_html($opt_lbl); ?></option>
+                                            <?php endforeach; ?>
+                                            <option value="__custom__" <?php selected(!$is_preset); ?>>✏️ Teks Kustom (ubah di kotak bawah)...</option>
+                                        </select>
+                                        <input type="text" id="lam_peringkat_<?php echo esc_attr($slug); ?>" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][peringkat]" value="<?php echo esc_attr($sd['peringkat']); ?>" placeholder="Tulis atau pilih status di atas" class="ppb-sc-input" style="font-weight:600;" />
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Lembaga Akreditasi</label>
+                                        <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][lembaga]" value="<?php echo esc_attr($sd['lembaga']); ?>" />
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Nomor SK Resmi</label>
+                                        <input type="text" class="ppb-sc-input ppb-sc-mono" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][no_sk]" value="<?php echo esc_attr($sd['no_sk']); ?>" />
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">Masa Berlaku (Mis. 3 Tahun / 5 Tahun &middot; 2026 s.d. 2031)</label>
+                                        <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][masa_berlaku]" value="<?php echo esc_attr($sd['masa_berlaku']); ?>" />
+                                    </div>
+                                </div>
+                                <div class="ppb-sc-grid-2">
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">📄 Tautan / File PDF Sertifikat <?php echo esc_html($pmeta['kode']); ?></label>
+                                        <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_cert', 'name' => 'prodi[' . $slug . '][sertifikat][cert_url]', 'value' => $sd['cert_url'], 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
+                                    </div>
+                                    <div class="ppb-sc-field">
+                                        <label class="ppb-sc-label">🏛️ Tautan / File SK Resmi <?php echo esc_html($pmeta['kode']); ?></label>
+                                        <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_sk', 'name' => 'prodi[' . $slug . '][sertifikat][sk_url]', 'value' => $sd['sk_url'], 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
             <?php endforeach; ?>
 
-            <div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:30px;">
-                <button type="submit" name="ppb_save_lamdik_submit" class="button button-primary" style="background:#0D3B22;border-color:#0D3B22;color:#F5B82E;font-weight:800;font-size:14px;padding:10px 26px;height:auto;border-radius:10px;box-shadow:0 4px 12px rgba(13,59,34,0.2);">
-                    💾 Simpan Seluruh Pengaturan Akreditasi &amp; LAMDIK
+            <div class="ppb-sc-sticky-bar">
+                <span class="ppb-sc-hint">Seluruh perubahan pada Level Jurusan dan semua Prodi (S1, S2, S3) disimpan sekaligus.</span>
+                <button type="submit" name="ppb_save_lamdik_submit" class="ppb-sc-btn ppb-sc-btn-primary">
+                    💾 Simpan Pengaturan LAMDIK
                 </button>
             </div>
         </form>
@@ -1079,13 +1126,13 @@ function ppb_render_lamdik_admin_page() {
                     var row = document.createElement('div');
                     row.className = 'ppb-eviden-row';
                     row.innerHTML =
-                        '<input type="text" name="prodi[' + prodi + '][kriteria][' + kidx + '][eviden_links][' + idx + '][label]" value="Eviden Tambahan K' + (parseInt(kidx, 10) + 1) + '" placeholder="Label Tombol Eviden" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;" />' +
+                        '<input type="text" class="ppb-sc-input" name="prodi[' + prodi + '][kriteria][' + kidx + '][eviden_links][' + idx + '][label]" value="Eviden Tambahan K' + (parseInt(kidx, 10) + 1) + '" placeholder="Label Tombol Eviden" />' +
                         '<div class="ppb-media-input-wrap" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;">' +
-                            '<input type="url" id="' + inputId + '" name="prodi[' + prodi + '][kriteria][' + kidx + '][eviden_links][' + idx + '][url]" value="" placeholder="https://drive.google.com/... atau upload berkas" class="regular-text ppb-media-url-input" style="flex:1;min-width:240px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />' +
-                            '<button type="button" class="button ppb-media-pick-btn" data-target="' + inputId + '" data-title="Pilih atau Upload Berkas Eviden" data-button-text="Gunakan Berkas Ini" style="background:#E8F0EA;color:#0D3B22;border:1px solid #B7D0BE;font-weight:700;border-radius:8px;padding:4px 12px;height:36px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">📁 Upload / Pilih File</button>' +
-                            '<a href="#" target="_blank" rel="noopener noreferrer" class="button ppb-media-open-link" style="display:none;align-items:center;gap:4px;height:36px;border-radius:8px;text-decoration:none;">↗ Buka</a>' +
+                            '<input type="url" id="' + inputId + '" name="prodi[' + prodi + '][kriteria][' + kidx + '][eviden_links][' + idx + '][url]" value="" placeholder="https://drive.google.com/... atau upload berkas" class="regular-text ppb-sc-input ppb-media-url-input" style="flex:1;min-width:220px;" />' +
+                            '<button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-media-pick-btn" data-target="' + inputId + '" data-title="Pilih atau Upload Berkas Eviden" data-button-text="Gunakan Berkas Ini" style="min-height:36px;white-space:nowrap;">📁 Upload / Pilih File</button>' +
+                            '<a href="#" target="_blank" rel="noopener noreferrer" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm ppb-media-open-link" style="display:none;min-height:36px;text-decoration:none;white-space:nowrap;">↗ Buka</a>' +
                         '</div>' +
-                        '<button type="button" class="button ppb-remove-eviden-btn" style="color:#dc2626;border-color:#fecaca;background:#fef2f2;" title="Hapus tautan eviden">✕</button>';
+                        '<button type="button" class="ppb-sc-btn ppb-sc-btn-destructive ppb-sc-btn-icon ppb-remove-eviden-btn" title="Hapus tautan eviden">✕</button>';
                     wrap.appendChild(row);
                     return;
                 }
