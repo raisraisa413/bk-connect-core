@@ -366,10 +366,16 @@ function ppb_render_portal_dosen_bridge() {
 
 if (!function_exists('ppb_register_portal_hub_menu')) {
 function ppb_register_portal_hub_menu() {
+    $elib_alerts = function_exists('ppb_elibrary_get_admin_alert_counts') ? ppb_elibrary_get_admin_alert_counts() : array('total_alerts' => 0, 'attention_comments' => 0, 'pending_submissions' => 0);
+    $elib_badge_count = (int) ($elib_alerts['total_alerts'] ?? 0);
+    $elib_badge_html  = $elib_badge_count > 0
+        ? ' <span class="awaiting-mod count-' . $elib_badge_count . '"><span class="pending-count">' . $elib_badge_count . '</span></span>'
+        : '';
+
     // 🏛️ SATU-SATUNYA MENU INDUK PPB FIP DI WP ADMIN
     add_menu_page(
         'Portal PPB FIP UNM',
-        '🏛️ Portal PPB FIP',
+        '🏛️ Portal PPB FIP' . $elib_badge_html,
         'edit_posts',
         'ppb-portal-hub',
         'ppb_render_portal_hub_dashboard',
@@ -415,7 +421,7 @@ function ppb_register_portal_hub_menu() {
     add_submenu_page(
         'ppb-portal-hub',
         'Akademik, Hibah PNBP, Jurnal, Jadwal & E-Library',
-        '⚖️ Akademik, Riset & E-Lib',
+        '⚖️ Akademik, Riset & E-Lib' . $elib_badge_html,
         'edit_posts',
         'ppb-akademik-settings',
         'ppb_akademik_render_settings_page'
@@ -502,7 +508,7 @@ function ppb_register_portal_hub_menu() {
     add_submenu_page(
         'ppb-portal-hub',
         'E-Library & Kurasi Modul BK',
-        '📚 E-Library & Modul',
+        '📚 E-Library & Modul' . $elib_badge_html,
         'edit_posts',
         'ppb-elibrary-manager',
         'ppb_render_elibrary_admin_page'
@@ -769,6 +775,12 @@ add_action('in_admin_header', function() {
             ?>
                 <a href="<?php echo esc_url($child['url']); ?>" class="ppb-subtab-pill <?php echo $is_current ? 'is-active' : ''; ?>">
                     <?php echo esc_html($child['label']); ?>
+                    <?php if (($child['slug'] ?? '') === 'ppb-elibrary-manager' && function_exists('ppb_elibrary_get_admin_alert_counts')) :
+                        $elib_sub_alerts = ppb_elibrary_get_admin_alert_counts();
+                        if (!empty($elib_sub_alerts['total_alerts'])) : ?>
+                            <span style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:9999px;background:#dc2626;color:#ffffff;font-size:10.5px;font-weight:700;margin-left:4px;"><?php echo (int) $elib_sub_alerts['total_alerts']; ?></span>
+                        <?php endif;
+                    endif; ?>
                 </a>
             <?php endforeach; ?>
         </div>
@@ -2625,17 +2637,10 @@ function ppb_render_portal_hub_dashboard() {
             }
         }
     }
-    $elib_items    = function_exists('ppb_get_elibrary_items') ? ppb_get_elibrary_items() : array();
-    $count_elib    = is_array($elib_items) && !empty($elib_items) ? count($elib_items) : 6;
-    $elib_subs     = function_exists('ppb_get_elibrary_submissions') ? ppb_get_elibrary_submissions() : array();
-    $pending_elib  = 0;
-    if (is_array($elib_subs)) {
-        foreach ($elib_subs as $sub) {
-            if (empty($sub['status']) || $sub['status'] === 'pending') {
-                $pending_elib++;
-            }
-        }
-    }
+    $elib_items    = function_exists('ppb_get_elibrary_items') ? ppb_get_elibrary_items(array('include_draft' => true)) : array();
+    $count_elib    = is_array($elib_items) && !empty($elib_items) ? count($elib_items) : 9;
+    $elib_alerts   = function_exists('ppb_elibrary_get_admin_alert_counts') ? ppb_elibrary_get_admin_alert_counts() : array('total_alerts' => 0, 'attention_comments' => 0, 'pending_submissions' => 0);
+    $pending_elib  = (int) ($elib_alerts['pending_submissions'] ?? 0);
     $count_inventaris = wp_count_posts('ppb_inventaris_lab')->publish ?: 7;
     $survei_subs      = function_exists('ppb_get_survei_submissions') ? ppb_get_survei_submissions() : array();
     $count_survei     = is_array($survei_subs) ? count($survei_subs) : 0;
@@ -2824,8 +2829,8 @@ function ppb_render_portal_hub_dashboard() {
             </div>
             <div class="ppb-metric-card">
                 <div class="ppb-metric-info">
-                    <span>Modul E-Library</span>
-                    <strong><?php echo esc_html($count_elib); ?></strong>
+                    <span>Koleksi E-Library</span>
+                    <strong><?php echo esc_html($count_elib); ?><?php if (!empty($elib_alerts['total_alerts'])) : ?><small style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9999px;background:#fee2e2;color:#b91c1c;font-size:11px;vertical-align:middle;"><?php echo (int) $elib_alerts['total_alerts']; ?> perlu tinjauan</small><?php endif; ?></strong>
                 </div>
                 <div class="ppb-metric-icon">📚</div>
             </div>
@@ -3013,20 +3018,30 @@ function ppb_render_portal_hub_dashboard() {
             </div>
 
             <!-- 2b. Jadwal Ujian & E-Library -->
-            <div class="ppb-action-card" data-cat="akademik_riset" data-keywords="jadwal ujian seminar proposal hasil tutup skripsi elibrary e-library modul buku praktikum pdf kurasi naskah">
+            <div class="ppb-action-card" data-cat="akademik_riset" data-keywords="jadwal ujian seminar proposal hasil tutup skripsi elibrary e-library artikel modul video pembelajaran buku praktikum pdf kurasi komentar moderasi">
                 <div>
                     <span class="ppb-card-cat-badge">⚖️ Akademik, Riset &amp; E-Lib</span>
                     <div class="ppb-card-top">
                         <div class="ppb-card-icon gold">📚</div>
                         <div class="ppb-card-text">
                             <h3>Jadwal Seminar/Ujian &amp; E-Library</h3>
-                            <p>Publikasikan jadwal ujian skripsi mahasiswa (<?php echo esc_html($count_jadwal); ?> jadwal) serta kelola katalog modul E-Library (<?php echo esc_html($count_elib); ?> modul).</p>
+                            <p>Publikasikan jadwal ujian skripsi (<?php echo esc_html($count_jadwal); ?> jadwal) serta kelola katalog multimedia E-Library (<?php echo esc_html($count_elib); ?> koleksi: artikel, modul, video) dan diskusi pengunjung.</p>
                         </div>
                     </div>
                 </div>
                 <div class="ppb-card-btns">
                     <a href="<?php echo admin_url('edit.php?post_type=ppb_jadwal'); ?>" class="ppb-btn ppb-btn-primary">📅 Jadwal Ujian (<?php echo esc_html($count_jadwal); ?>)</a>
-                    <a href="<?php echo admin_url('admin.php?page=ppb-elibrary-manager'); ?>" class="ppb-btn ppb-btn-secondary">📚 E-Library (<?php echo esc_html($count_elib); ?>)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-elibrary-manager'); ?>" class="ppb-btn ppb-btn-secondary">
+                        📚 E-Library (<?php echo esc_html($count_elib); ?>)
+                        <?php if (!empty($elib_alerts['total_alerts'])) : ?>
+                            <span style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:9999px;background:#dc2626;color:#ffffff;font-size:10.5px;font-weight:700;margin-left:4px;"><?php echo (int) $elib_alerts['total_alerts']; ?></span>
+                        <?php endif; ?>
+                    </a>
+                    <?php if (!empty($elib_alerts['attention_comments'])) : ?>
+                        <a href="<?php echo admin_url('admin.php?page=ppb-elibrary-manager&tab=komentar'); ?>" class="ppb-btn ppb-btn-secondary" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">💬 Moderasi Komentar (<?php echo (int) $elib_alerts['attention_comments']; ?>)</a>
+                    <?php elseif ($pending_elib > 0) : ?>
+                        <a href="<?php echo admin_url('admin.php?page=ppb-elibrary-manager&tab=antrean'); ?>" class="ppb-btn ppb-btn-secondary" style="background:#fffbeb;color:#92400e;border-color:#fde68a;">📥 Antrean Karya (<?php echo (int) $pending_elib; ?>)</a>
+                    <?php endif; ?>
                 </div>
             </div>
 

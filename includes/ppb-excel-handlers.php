@@ -51,7 +51,7 @@ function ppb_excel_get_dataset_count($key) {
         case 'jurnal':
             return function_exists('ppb_get_jurnal_bk_data') ? count(ppb_get_jurnal_bk_data()) : 0;
         case 'elibrary':
-            return function_exists('ppb_get_elibrary_items') ? count(ppb_get_elibrary_items()) : 0;
+            return function_exists('ppb_get_elibrary_items') ? count(ppb_get_elibrary_items(array('include_draft' => true))) : 0;
         case 'lab_kegiatan':
             return function_exists('ppb_get_lab_kegiatan_list') ? count(ppb_get_lab_kegiatan_list()) : 0;
         case 'lab_lomba':
@@ -156,7 +156,9 @@ function ppb_excel_normalize_enum($dataset_key, $field, $raw) {
         return 'DOCX';
     }
     if ($dataset_key === 'elibrary' && $field === 'category') {
-        if (in_array($v, array('modul', 'buku', 'asesmen', 'artikel'), true)) return $v;
+        if (in_array($v, array('artikel', 'modul', 'buku', 'asesmen', 'video', 'media'), true)) return $v;
+        if (strpos($v, 'video') !== false || strpos($v, 'youtube') !== false || strpos($v, 'vimeo') !== false || strpos($v, 'rekaman') !== false) return 'video';
+        if (strpos($v, 'media') !== false || strpos($v, 'slide') !== false || strpos($v, 'ppt') !== false || strpos($v, 'infografis') !== false || strpos($v, 'podcast') !== false || strpos($v, 'audio') !== false || strpos($v, 'referensi') !== false) return 'media';
         if (strpos($v, 'pedoman') !== false || strpos($v, 'buku') !== false) return 'buku';
         if (strpos($v, 'asesmen') !== false || strpos($v, 'tes') !== false) return 'asesmen';
         if (strpos($v, 'artikel') !== false || strpos($v, 'jurnal') !== false) return 'artikel';
@@ -224,7 +226,7 @@ function ppb_excel_fetch_assoc_rows($dataset_key) {
             return function_exists('ppb_get_jurnal_bk_data') ? ppb_get_jurnal_bk_data() : array();
 
         case 'elibrary':
-            $items = function_exists('ppb_get_elibrary_items') ? ppb_get_elibrary_items() : array();
+            $items = function_exists('ppb_get_elibrary_items') ? ppb_get_elibrary_items(array('include_draft' => true)) : array();
             foreach ($items as &$it) {
                 if (($it['file_url'] ?? '') === '#') $it['file_url'] = '';
             }
@@ -893,14 +895,30 @@ function ppb_excel_import_option_list($dataset_key, $mapped, $mode) {
         ppb_excel_purge_caches();
         $total = count($list);
     } elseif ($dataset_key === 'elibrary') {
-        $list = ($mode === 'replace') ? array() : (function_exists('ppb_get_elibrary_items') ? ppb_get_elibrary_items() : array());
-        $cat_labels = array('modul' => 'Modul Praktikum', 'buku' => 'Pedoman Akademik', 'asesmen' => 'Instrumen Asesmen', 'artikel' => 'Artikel Ilmiah');
+        $list = ($mode === 'replace') ? array() : (function_exists('ppb_get_elibrary_items') ? ppb_get_elibrary_items(array('include_draft' => true)) : array());
+        $cat_labels = array(
+            'artikel' => 'Artikel Ilmiah & Edukasi',
+            'modul'   => 'Modul Praktikum & Pembelajaran',
+            'buku'    => 'Pedoman Akademik & Buku Ajar',
+            'asesmen' => 'Instrumen Asesmen BK',
+            'video'   => 'Video Pembelajaran',
+            'media'   => 'Media, Slide & Referensi',
+        );
+        $cat_formats = array(
+            'artikel' => 'ARTIKEL',
+            'modul'   => 'PDF',
+            'buku'    => 'PDF',
+            'asesmen' => 'PDF',
+            'video'   => 'VIDEO',
+            'media'   => 'MEDIA',
+        );
         $by_kode = array(); $by_title = array(); $max_id = 0;
         foreach ($list as $i => $it) {
             if (($it['kode'] ?? '') !== '') $by_kode[strtoupper(trim($it['kode']))] = $i;
             if (($it['title'] ?? '') !== '') $by_title[strtolower(trim($it['title']))] = $i;
             $max_id = max($max_id, (int) ($it['id'] ?? ($i + 1)));
         }
+        $to_upsert = array();
         foreach ($rows as $row) {
             $title = sanitize_text_field($row['title'] ?? '');
             if ($title === '') { $skipped++; continue; }
@@ -909,27 +927,45 @@ function ppb_excel_import_option_list($dataset_key, $mapped, $mode) {
             $prev = $mi !== null ? $list[$mi] : array();
             if ($kode === '') $kode = $prev['kode'] ?? sprintf('ELB-%02d', count($list) + 1);
             $cat = ppb_excel_normalize_enum('elibrary', 'category', ppb_excel_pick_field($row, $pmap, $prev, 'category', 'modul'));
-            $furl = ppb_excel_pick_field($row, $pmap, $prev, 'file_url', '#', 'ppb_excel_clean_doc_url');
-            if ($furl === '') $furl = '#';
+            $furl = ppb_excel_pick_field($row, $pmap, $prev, 'file_url', '', 'ppb_excel_clean_doc_url');
+            $vurl = ppb_excel_pick_field($row, $pmap, $prev, 'video_url', '', 'ppb_excel_clean_doc_url');
+            $curl = ppb_excel_pick_field($row, $pmap, $prev, 'cover_url', '', 'ppb_excel_clean_doc_url');
+            $vdur = ppb_excel_pick_field($row, $pmap, $prev, 'video_duration', '');
+            $tags = ppb_excel_pick_field($row, $pmap, $prev, 'tags', '');
             $item = array(
-                'id'        => !empty($prev['id']) ? (int) $prev['id'] : (++$max_id),
-                'kode'      => $kode,
-                'category'  => $cat,
-                'cat_label' => ppb_excel_pick_field($row, $pmap, $prev, 'cat_label', $cat_labels[$cat] ?? 'Modul Praktikum'),
-                'authors'   => ppb_excel_pick_field($row, $pmap, $prev, 'authors', 'Tim Dosen BK FIP UNM'),
-                'year'      => ppb_excel_pick_field($row, $pmap, $prev, 'year', date('Y')),
-                'meta'      => ppb_excel_pick_field($row, $pmap, $prev, 'meta', '64 Hlm · PDF 2.5 MB'),
-                'format'    => ppb_excel_pick_field($row, $pmap, $prev, 'format', 'PDF'),
-                'title'     => $title,
-                'desc'      => ppb_excel_pick_field($row, $pmap, $prev, 'desc', '', 'sanitize_textarea_field'),
-                'file_url'  => $furl,
+                'id'             => !empty($prev['id']) ? (int) $prev['id'] : 0,
+                'kode'           => $kode,
+                'category'       => $cat,
+                'cat_label'      => ppb_excel_pick_field($row, $pmap, $prev, 'cat_label', $cat_labels[$cat] ?? 'Modul Praktikum'),
+                'authors'        => ppb_excel_pick_field($row, $pmap, $prev, 'authors', 'Tim Dosen BK FIP UNM'),
+                'year'           => ppb_excel_pick_field($row, $pmap, $prev, 'year', date('Y')),
+                'meta'           => ppb_excel_pick_field($row, $pmap, $prev, 'meta', ''),
+                'format'         => ppb_excel_pick_field($row, $pmap, $prev, 'format', $cat_formats[$cat] ?? 'PDF'),
+                'title'          => $title,
+                'summary'        => ppb_excel_pick_field($row, $pmap, $prev, 'desc', '', 'sanitize_textarea_field'),
+                'desc'           => ppb_excel_pick_field($row, $pmap, $prev, 'desc', '', 'sanitize_textarea_field'),
+                'content'        => $prev['content'] ?? '',
+                'file_url'       => $furl,
+                'video_url'      => $vurl,
+                'video_duration' => $vdur,
+                'cover_url'      => $curl,
+                'tags'           => $tags,
             );
+            $to_upsert[] = $item;
             if ($mi !== null) { $list[$mi] = $item; $updated++; }
-            else { $list[] = $item; $ni = count($list) - 1; $by_kode[strtoupper($kode)] = $ni; $by_title[strtolower($title)] = $ni; $added++; }
+            else { $item['id'] = ++$max_id; $list[] = $item; $ni = count($list) - 1; $by_kode[strtoupper($kode)] = $ni; $by_title[strtolower($title)] = $ni; $added++; }
         }
         if ($added + $updated === 0) return new WP_Error('no_valid_rows', 'Tidak ada baris E-Library valid untuk diimpor.');
-        update_option('ppb_elibrary_items', array_values($list), false);
-        $total = count($list);
+        if ($mode === 'replace' && function_exists('ppb_elibrary_replace_all_items')) {
+            ppb_elibrary_replace_all_items($list);
+        } elseif (function_exists('ppb_elibrary_upsert_item')) {
+            foreach ($to_upsert as $up_it) {
+                ppb_elibrary_upsert_item($up_it);
+            }
+        } else {
+            update_option('ppb_elibrary_items', array_values($list), false);
+        }
+        $total = function_exists('ppb_get_elibrary_items') ? count(ppb_get_elibrary_items(array('include_draft' => true))) : count($list);
     } elseif ($dataset_key === 'lab_kegiatan') {
         $list = ($mode === 'replace') ? array() : (function_exists('ppb_get_lab_kegiatan_list') ? ppb_get_lab_kegiatan_list() : array());
         $idx_map = array();
