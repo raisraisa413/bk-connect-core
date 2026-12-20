@@ -1825,7 +1825,9 @@ function ppb_render_nomor_surat_widget($atts = []) {
                                 ? '<span style="background:#E0F2FE;color:#075985;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">❄️ Dibekukan (Freeze)</span>'
                                 : (b.status === 'rejected'
                                     ? '<span style="background:#FEE2E2;color:#991B1B;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">Ditolak</span>'
-                                    : '<span style="background:#FEF3C7;color:#92400E;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">Menunggu Verifikasi</span>')));
+                                    : (b.status === 'revision'
+                                        ? '<span style="background:#FFEDD5;color:#9A3412;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">✏️ Perlu Revisi</span>'
+                                        : '<span style="background:#FEF3C7;color:#92400E;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">Menunggu Verifikasi</span>'))));
                     var nums = b.items.map(function(it){ return it.nomor_surat; }).filter(Boolean);
                     var headerLabel = b.tracking_code
                         ? (escHtml(b.tracking_code) + ' &mdash; ' + escHtml(b.jenis_surat_nama))
@@ -1858,8 +1860,8 @@ function ppb_render_nomor_surat_widget($atts = []) {
                     if (arsipUrl) {
                         out += '<a href="' + escHtml(arsipUrl) + '" target="_blank" rel="noopener noreferrer" style="background:#0D3B22;color:#F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">📄 Unduh Surat Final &#8599;</a>';
                     }
-                    if (!b.verification_only && b.status === 'rejected' && b.tracking_code) {
-                        out += '<button type="button" class="ppb-ns-resubmit-btn" data-tc="' + escHtml(b.tracking_code) + '" style="background:#FEF3C7;color:#92400E;border:1px solid #F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Ajukan Ulang</button>';
+                    if (!b.verification_only && (b.status === 'rejected' || b.status === 'revision') && b.tracking_code) {
+                        out += '<button type="button" class="ppb-ns-resubmit-btn" data-tc="' + escHtml(b.tracking_code) + '" style="background:#FEF3C7;color:#92400E;border:1px solid #F5B82E;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">' + (b.status === 'revision' ? '✏️ Perbaiki &amp; Ajukan Ulang' : '🔄 Ajukan Ulang') + '</button>';
                     }
                     out += '</div></div>';
                 });
@@ -2219,6 +2221,21 @@ function ppb_render_nomor_surat_admin_page() {
                 'updated_at'    => $now,
             ], ['tracking_code' => $tc, 'status' => 'pending']);
             $notice = sprintf('Pengajuan %s ditandai ditolak.', $tc);
+        } elseif ($act === 'revision_batch') {
+            $tc      = isset($_POST['tracking_code']) ? sanitize_text_field(wp_unslash($_POST['tracking_code'])) : '';
+            $catatan = isset($_POST['catatan_admin']) ? sanitize_textarea_field(wp_unslash($_POST['catatan_admin'])) : '';
+            if ($catatan === '') {
+                $notice = 'Harap isi catatan revisi agar pemohon mengetahui bagian yang perlu diperbaiki.';
+                $notice_type = 'error';
+            } else {
+                $wpdb->update($table, [
+                    'status'        => 'revision',
+                    'catatan_admin' => $catatan,
+                    'processed_by'  => $uid,
+                    'updated_at'    => $now,
+                ], ['tracking_code' => $tc, 'status' => 'pending']);
+                $notice = sprintf('Pengajuan %s dikembalikan untuk revisi.', $tc);
+            }
         } elseif ($act === 'freeze_row') {
             $row_id = isset($_POST['row_id']) ? (int) $_POST['row_id'] : 0;
             if ($row_id > 0) {
@@ -2830,6 +2847,7 @@ function ppb_render_nomor_surat_admin_page() {
                                                 <button type="submit" name="ppb_surat_action" value="approve_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-primary" style="flex:1;">
                                                     ✓ Setujui<?php echo $b_total > 1 ? " ({$b_total})" : ''; ?>
                                                 </button>
+                                                <button type="submit" name="ppb_surat_action" value="revision_batch" class="ppb-sc-btn ppb-sc-btn-sm">✏️ Revisi</button>
                                                 <button type="submit" name="ppb_surat_action" value="reject_batch" class="ppb-sc-btn ppb-sc-btn-sm ppb-sc-btn-danger">Tolak</button>
                                             </div>
                                         </form>
