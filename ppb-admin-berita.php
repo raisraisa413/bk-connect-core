@@ -929,21 +929,22 @@ function ppb_render_berita_grid_swiss() {
             </div>
 
             <!-- =========================================================== -->
-            <!-- BOTTOM CTA BANNER: RUANG PUBLIKASI CIVITAS AKADEMIKA        -->
+            <!-- BOTTOM CTA BANNER: RUANG PUBLIKASI CIVITAS AKADEMIKA (ADMIN) -->
             <!-- =========================================================== -->
+            <?php if (is_user_logged_in() && current_user_can('edit_posts')) : ?>
             <div style="margin-top:48px;background:#0D3B22;color:#ffffff;border-radius:8px;padding:clamp(24px, 3.5vw, 36px);border:1px solid rgba(255,255,255,0.15);box-shadow:0 4px 16px rgba(13,59,34,0.12);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;position:relative;overflow:hidden;">
                 <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);background-size:24px 24px;pointer-events:none;"></div>
                 
                 <div style="position:relative;max-width:680px;">
                     <div style="display:inline-flex;align-items:center;gap:6px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;color:#F5B82E;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F5B82E" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                        <span>Ruang Publikasi Civitas Akademika</span>
+                        <span>Ruang Publikasi Admin / Editor</span>
                     </div>
                     <h2 style="font-family:'Fraunces',Georgia,serif;font-size:clamp(22px, 2.5vw, 28px);line-height:1.25;margin:0 0 10px 0;font-weight:500;color:#ffffff;">
                         Punya gagasan, opini, liputan kegiatan, atau kabar prestasi?
                     </h2>
                     <p style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;color:rgba(255,255,255,0.85);line-height:1.65;margin:0;">
-                        Mahasiswa dan Dosen Program Studi Bimbingan dan Konseling FIP UNM dapat berkontribusi mempublikasikan karya tulis ilmiah populer, refleksi konseling, liputan agenda kampus, atau pengumuman resmi ke portal ini.
+                        Khusus Admin &amp; Editor yang sudah login: tulis dan terbitkan artikel resmi langsung melalui editor WordPress.
                     </p>
                 </div>
 
@@ -955,6 +956,7 @@ function ppb_render_berita_grid_swiss() {
                     </a>
                 </div>
             </div>
+            <?php endif; ?>
         </div>
 
         <!-- Script Live Search, Filter Kategori & Pagination -->
