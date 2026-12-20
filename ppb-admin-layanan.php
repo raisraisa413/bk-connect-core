@@ -3538,14 +3538,14 @@ function ppb_shortcode_lab_bidang($atts = []) {
                         <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Nama Lengkap *</label>
                         <input type="text" name="nama" required placeholder="Masukkan nama lengkap" style="width:100%;padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;">
                     </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-                        <div>
+                    <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px;margin-bottom:10px;">
+                        <div style="min-width:0;">
                             <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">NIM / Status *</label>
-                            <input type="text" name="nim" required placeholder="Contoh: 23040450..." style="width:100%;padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;">
+                            <input type="text" name="nim" required placeholder="Contoh: 23040450..." style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;">
                         </div>
-                        <div>
+                        <div style="min-width:0;">
                             <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">No. WhatsApp / Email *</label>
-                            <input type="text" name="kontak" required placeholder="08xxxx / email" style="width:100%;padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;">
+                            <input type="text" name="kontak" required placeholder="08xxxx / email" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;">
                         </div>
                     </div>
                     <div style="margin-bottom:14px;">

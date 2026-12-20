@@ -423,7 +423,8 @@ function ppb_render_unit_badge($unit_slug) {
         's2'      => 'background:#fef3c7;color:#92400e;border:1px solid #fde68a;',
         's3'      => 'background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;',
     );
-    $style = $styles[$slug] ?? 'background:#f4f4f5;color:#18181b;border:1px solid #e4e4e7;';
+    $base = 'display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:2px 10px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.2;letter-spacing:0.04em;text-transform:uppercase;white-space:nowrap;vertical-align:middle;';
+    $style = $base . ($styles[$slug] ?? 'background:#f4f4f5;color:#18181b;border:1px solid #e4e4e7;');
     return '<span class="ppb-sc-badge" style="' . $style . '">' . esc_html($label) . '</span>';
 }
 }
