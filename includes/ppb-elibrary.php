@@ -2302,7 +2302,6 @@ add_action('wp_ajax_nopriv_ppb_submit_elibrary', 'ppb_ajax_submit_elibrary');
 if (!function_exists('ppb_render_elibrary_workspace_html')) {
 function ppb_render_elibrary_workspace_html($include_tabs = true) {
     $elibrary_items = ppb_get_elibrary_items(array('include_draft' => false, 'orderby' => 'id_asc'));
-    $portal_links   = ppb_get_elibrary_portal_links();
     $cats           = ppb_get_elibrary_categories();
     $settings       = ppb_get_elibrary_settings();
     $ajax_url       = admin_url('admin-ajax.php');
@@ -2319,34 +2318,30 @@ function ppb_render_elibrary_workspace_html($include_tabs = true) {
         }
     }
 
+    $jurnal_page_url = home_url('/jurnal-bk/');
+
     ob_start();
     ?>
     <div class="ppb-elibrary-workspace" data-ppb-elib-root="1">
         <?php if ($include_tabs) : ?>
-            <nav class="bk-tabs" aria-label="Sub-menu Layanan &amp; Laboratorium BK" style="margin-bottom:24px;">
-                <a href="<?php echo esc_url(home_url('/layanan/persuratan/')); ?>" class="bk-tab-btn">Persuratan &amp; SOP</a>
-                <a href="<?php echo esc_url(home_url('/lab-bk/inventaris/')); ?>" class="bk-tab-btn">Lab BK &amp; Alat Tes</a>
-                <a href="<?php echo esc_url(home_url('/e-library/')); ?>" class="bk-tab-btn is-active" aria-current="page">E-Library &amp; Modul</a>
-                <a href="<?php echo esc_url(home_url('/layanan/perlindungan-mahasiswa/')); ?>" class="bk-tab-btn">Perlindungan &amp; Survei</a>
-            </nav>
-        <?php endif; ?>
-
-        <div class="bk-elib-links" aria-label="Tautan Repositori &amp; Jurnal Resmi">
-            <?php foreach ($portal_links as $lk) :
-                $href_raw = isset($lk['href']) ? (string) $lk['href'] : '';
-                $href     = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($href_raw) : (($href_raw === '#') ? '' : trim($href_raw));
-                $is_ext   = $href !== '' && preg_match('/^https?:\/\//i', $href) && strpos($href, home_url()) === false;
-            ?>
-                <a href="<?php echo esc_url($href !== '' ? $href : home_url('/e-library/')); ?>"<?php echo $is_ext ? ' target="_blank" rel="noopener noreferrer"' : ''; ?> class="bk-elib-link-card">
-                    <div>
-                        <span class="bk-tag bk-tag-sage" style="margin-bottom:8px;"><?php echo esc_html($lk['badge'] ?? 'REPOSITORI'); ?></span>
-                        <strong class="bk-fd" style="display:block;font-size:15px;color:var(--ink, #142219);margin-bottom:4px;"><?php echo esc_html($lk['title'] ?? ''); ?></strong>
-                        <div style="font-size:12.5px;color:var(--muted, #64748b);line-height:1.45;"><?php echo esc_html($lk['sub'] ?? ''); ?></div>
-                    </div>
-                    <span class="bk-elib-cta bk-elib-link-cta"><?php echo esc_html($lk['cta'] ?? 'Buka ↗'); ?></span>
+            <div class="bk-elib-nav-row">
+                <nav class="bk-tabs" aria-label="Sub-menu Layanan &amp; Laboratorium BK">
+                    <a href="<?php echo esc_url(home_url('/layanan/persuratan/')); ?>" class="bk-tab-btn">Persuratan &amp; SOP</a>
+                    <a href="<?php echo esc_url(home_url('/lab-bk/inventaris/')); ?>" class="bk-tab-btn">Lab BK &amp; Alat Tes</a>
+                    <a href="<?php echo esc_url(home_url('/e-library/')); ?>" class="bk-tab-btn is-active" aria-current="page">E-Library &amp; Modul</a>
+                    <a href="<?php echo esc_url(home_url('/layanan/perlindungan-mahasiswa/')); ?>" class="bk-tab-btn">Perlindungan &amp; Survei</a>
+                </nav>
+                <a href="<?php echo esc_url($jurnal_page_url); ?>" class="bk-btn bk-btn-secondary bk-btn-sm bk-elib-jurnal-btn">
+                    Halaman Jurnal BK &rarr;
                 </a>
-            <?php endforeach; ?>
-        </div>
+            </div>
+        <?php else : ?>
+            <div class="bk-elib-nav-row bk-elib-nav-row-compact">
+                <a href="<?php echo esc_url($jurnal_page_url); ?>" class="bk-btn bk-btn-secondary bk-btn-sm bk-elib-jurnal-btn">
+                    Halaman Jurnal BK &rarr;
+                </a>
+            </div>
+        <?php endif; ?>
 
         <!-- Toolbar Interaktif: Pencarian, Sort, Toggle Grid/List, Filter 6 Tipe + Bookmark -->
         <div class="bk-elib-toolbar-v2">
@@ -3905,7 +3900,7 @@ function ppb_render_elibrary_single_html($item) {
 }
 
 /* ========================================================================== */
-/* 9. DASHBOARD WP ADMIN (shadcn/ui · 5 TAB & EDITOR LENGKAP)                 */
+/* 9. DASHBOARD WP ADMIN (shadcn/ui · 4 TAB & EDITOR LENGKAP)                 */
 /* ========================================================================== */
 
 if (!function_exists('ppb_render_elibrary_admin_page')) {
@@ -3931,6 +3926,9 @@ function ppb_render_elibrary_admin_page() {
     $notice_type = 'success';
     $xl_notice   = function_exists('ppb_excel_handle_inline_upload') ? ppb_excel_handle_inline_upload('elibrary') : '';
     $force_tab   = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : '';
+    if ($force_tab !== '' && !in_array($force_tab, array('katalog', 'komentar', 'antrean', 'keamanan'), true)) {
+        $force_tab = '';
+    }
 
     // ----------------------------------------------------------------------
     // A. PROSES AKSI POST ADMIN
@@ -3968,7 +3966,7 @@ function ppb_render_elibrary_admin_page() {
         if (isset($_POST['ppb_reset_elib_defaults'])) {
             ppb_elibrary_replace_all_items(ppb_get_elibrary_default_items());
             delete_option('ppb_elibrary_portal_links');
-            $notice    = 'Katalog E-Library dan kartu tautan portal telah dikembalikan ke 9 koleksi awal (ELB-01 s.d. ELB-09).';
+            $notice    = 'Katalog E-Library telah dikembalikan ke 9 koleksi awal (ELB-01 s.d. ELB-09).';
             $force_tab = 'katalog';
         }
 
@@ -4114,32 +4112,6 @@ function ppb_render_elibrary_admin_page() {
                 }
             }
             $force_tab = 'antrean';
-        }
-
-        // 8. Simpan 3 Kartu Tautan Portal
-        if (isset($_POST['ppb_save_elib_links'])) {
-            $raw_links   = isset($_POST['elib_links']) && is_array($_POST['elib_links']) ? wp_unslash($_POST['elib_links']) : array();
-            $clean_links = array();
-            foreach ($raw_links as $lk) {
-                if (empty($lk['title'])) {
-                    continue;
-                }
-                $clean_href = function_exists('ppb_clean_document_url')
-                    ? (ppb_clean_document_url($lk['href'] ?? '') ?: '#')
-                    : esc_url_raw($lk['href'] ?? '#');
-                $clean_links[] = array(
-                    'badge' => sanitize_text_field($lk['badge'] ?? 'REPOSITORI'),
-                    'title' => sanitize_text_field($lk['title'] ?? ''),
-                    'sub'   => sanitize_text_field($lk['sub'] ?? ''),
-                    'cta'   => sanitize_text_field($lk['cta'] ?? 'Buka Tautan ↗'),
-                    'href'  => $clean_href,
-                );
-            }
-            if (!empty($clean_links)) {
-                update_option('ppb_elibrary_portal_links', $clean_links, false);
-                $notice = 'Kartu tautan portal &amp; jurnal E-Library berhasil diperbarui.';
-            }
-            $force_tab = 'tautan';
         }
 
         // 9. Simpan Pengaturan Keamanan & Moderasi
@@ -4379,10 +4351,9 @@ function ppb_render_elibrary_admin_page() {
     }
 
     // ----------------------------------------------------------------------
-    // C. DATA UNTUK 5 TAB UTAMA DASHBOARD ADMIN
+    // C. DATA UNTUK 4 TAB UTAMA DASHBOARD ADMIN
     // ----------------------------------------------------------------------
     $items      = ppb_get_elibrary_items(array('include_draft' => true, 'orderby' => 'id_asc'));
-    $links      = ppb_get_elibrary_portal_links();
     $subs       = ppb_get_elibrary_submissions();
     $settings   = ppb_get_elibrary_settings();
     $alerts     = ppb_elibrary_get_admin_alert_counts();
@@ -4456,6 +4427,7 @@ function ppb_render_elibrary_admin_page() {
             <div class="ppb-sc-page-actions">
                 <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-elibrary-manager&action=new')); ?>" class="ppb-sc-btn ppb-sc-btn-primary">➕ Tambah Koleksi Baru</a>
                 <a href="<?php echo esc_url(home_url('/e-library/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-gold">↗ Lihat Halaman E-Library</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-akademik-settings&tab=jurnal')); ?>" class="ppb-sc-btn ppb-sc-btn-outline">↗ Kelola Jurnal BK</a>
                 <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-portal-hub')); ?>" class="ppb-sc-btn ppb-sc-btn-ghost">← Pusat Kendali</a>
             </div>
         </div>
@@ -4489,7 +4461,7 @@ function ppb_render_elibrary_admin_page() {
             </div>
         </div>
 
-        <!-- 5 TABS -->
+        <!-- 4 TABS -->
         <div data-sc-tabs data-sc-persist="ppb_elib_admin_tab_v2" data-sc-force-tab="<?php echo esc_attr($force_tab); ?>">
             <div class="ppb-sc-tabs-list" role="tablist">
                 <button type="button" class="ppb-sc-tab-trigger<?php echo $active_tab === 'katalog' ? ' is-active' : ''; ?>" data-sc-tab-trigger="katalog">
@@ -4510,9 +4482,6 @@ function ppb_render_elibrary_admin_page() {
                     <?php else : ?>
                         <span>(<?php echo count($subs); ?>)</span>
                     <?php endif; ?>
-                </button>
-                <button type="button" class="ppb-sc-tab-trigger<?php echo $active_tab === 'tautan' ? ' is-active' : ''; ?>" data-sc-tab-trigger="tautan">
-                    🔗 Kartu Tautan Jurnal (<?php echo count($links); ?>)
                 </button>
                 <button type="button" class="ppb-sc-tab-trigger<?php echo $active_tab === 'keamanan' ? ' is-active' : ''; ?>" data-sc-tab-trigger="keamanan">
                     🛡️ Keamanan &amp; Moderasi
@@ -4850,57 +4819,6 @@ function ppb_render_elibrary_admin_page() {
                         <?php endif; ?>
                     </div>
                 </div>
-            </div>
-
-            <!-- TAB 4: KARTU TAUTAN JURNAL -->
-            <div class="ppb-sc-tab-panel<?php echo $active_tab === 'tautan' ? ' is-active' : ''; ?>" data-sc-tab-panel="tautan">
-                <form method="post" class="ppb-sc-card">
-                    <?php wp_nonce_field('ppb_elibrary_admin_nonce', 'ppb_elibrary_nonce'); ?>
-                    <div class="ppb-sc-card-header">
-                        <div>
-                            <h2 class="ppb-sc-card-title">🔗 Kartu Tautan Jurnal &amp; Repositori (Bagian Atas E-Library)</h2>
-                            <p class="ppb-sc-card-desc">Tiga kartu pintasan di bagian atas halaman E-Library (Jurnal JKBK SINTA 2, Jurnal PJEC SINTA 4, dan Katalog Buku Dosen).</p>
-                        </div>
-                    </div>
-                    <div class="ppb-sc-card-body">
-                        <div class="ppb-sc-grid-3">
-                            <?php foreach ($links as $i => $lk) : ?>
-                                <div class="ppb-sc-subcard ppb-sc-stack">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                                        <strong style="color:var(--shadcn-primary);font-size:13.5px;">Kartu Pintasan #<?php echo ($i + 1); ?></strong>
-                                        <span class="ppb-sc-badge"><?php echo esc_html($lk['badge'] ?? 'LINK'); ?></span>
-                                    </div>
-                                    <div class="ppb-sc-field">
-                                        <label class="ppb-sc-field-label">Badge Label</label>
-                                        <input type="text" name="elib_links[<?php echo $i; ?>][badge]" value="<?php echo esc_attr($lk['badge']); ?>" class="ppb-sc-input">
-                                    </div>
-                                    <div class="ppb-sc-field">
-                                        <label class="ppb-sc-field-label">Judul Kartu</label>
-                                        <input type="text" name="elib_links[<?php echo $i; ?>][title]" value="<?php echo esc_attr($lk['title']); ?>" class="ppb-sc-input">
-                                    </div>
-                                    <div class="ppb-sc-field">
-                                        <label class="ppb-sc-field-label">Subjudul / ISSN</label>
-                                        <input type="text" name="elib_links[<?php echo $i; ?>][sub]" value="<?php echo esc_attr($lk['sub']); ?>" class="ppb-sc-input">
-                                    </div>
-                                    <div class="ppb-sc-grid-2">
-                                        <div class="ppb-sc-field">
-                                            <label class="ppb-sc-field-label">Teks CTA</label>
-                                            <input type="text" name="elib_links[<?php echo $i; ?>][cta]" value="<?php echo esc_attr($lk['cta']); ?>" class="ppb-sc-input">
-                                        </div>
-                                        <div class="ppb-sc-field">
-                                            <label class="ppb-sc-field-label">URL Tautan</label>
-                                            <input type="text" name="elib_links[<?php echo $i; ?>][href]" value="<?php echo esc_attr($lk['href']); ?>" class="ppb-sc-input">
-                                        </div>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                    <div class="ppb-sc-card-footer">
-                        <span class="ppb-sc-muted">Tampil langsung pada baris kartu teratas halaman <code>/e-library/</code>.</span>
-                        <button type="submit" name="ppb_save_elib_links" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Kartu Tautan Jurnal</button>
-                    </div>
-                </form>
             </div>
 
             <!-- TAB 5: KEAMANAN & MODERASI -->
