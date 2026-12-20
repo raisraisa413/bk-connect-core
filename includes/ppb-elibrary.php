@@ -2464,15 +2464,18 @@ function ppb_render_elibrary_workspace_html($include_tabs = true) {
         </div>
 
         <?php if (!empty($settings['allow_submissions'])) : ?>
-            <aside class="bk-elib-submit-banner" aria-label="Ajukan Karya E-Library">
-                <div>
-                    <span class="bk-badge-hero gold" style="margin-bottom:8px;">Kontribusi Sivitas &amp; Dosen</span>
-                    <h3>Ajukan Karya: Modul, Artikel, atau Link Video Pembelajaran</h3>
-                    <p>Dosen, peneliti, dan mahasiswa BK FIP UNM dapat mengusulkan artikel edukasi, modul praktikum, pedoman, instrumen asesmen, tautan video pembelajaran, maupun media referensi untuk ditinjau Admin sebelum terbit.</p>
-                </div>
-                <button type="button" class="bk-btn bk-btn-gold" id="bk-elib-open-submit">Ajukan Karya ke E-Library →</button>
-            </aside>
-            <?php if (function_exists('ppb_pm_render_inline_cta')) echo ppb_pm_render_inline_cta('elibrary'); ?>
+            <?php if (function_exists('ppb_pm_render_inline_cta')) : ?>
+                <?php echo ppb_pm_render_inline_cta('elibrary', array('sipadu_url' => $sipadu_url)); ?>
+            <?php else : ?>
+                <aside class="bk-elib-submit-banner" aria-label="Ajukan Karya E-Library">
+                    <div>
+                        <span class="bk-badge-hero gold" style="margin-bottom:8px;">Kontribusi Sivitas &amp; Dosen</span>
+                        <h3>Ajukan Karya: Modul, Artikel, atau Link Video Pembelajaran</h3>
+                        <p>Dosen, peneliti, dan mahasiswa BK FIP UNM dapat mengusulkan artikel edukasi, modul praktikum, pedoman, instrumen asesmen, tautan video pembelajaran, maupun media referensi untuk ditinjau Admin sebelum terbit.</p>
+                    </div>
+                    <button type="button" class="bk-btn bk-btn-gold" id="bk-elib-open-submit">Ajukan Karya ke E-Library →</button>
+                </aside>
+            <?php endif; ?>
         <?php endif; ?>
 
         <!-- Slide-over Drawer Pengajuan Karya 6 Tipe -->

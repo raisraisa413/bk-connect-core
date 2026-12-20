@@ -71,6 +71,10 @@ function ppb_pm_modules() {
             'short'       => 'Jadwal',
             'icon'        => '📅',
             'prefix'      => 'JDW',
+            'badge'       => 'Pengajuan Mandiri Akademik · Tanpa Login',
+            'hero_title'  => 'Ajukan Jadwal Seminar Proposal, Hasil, atau Ujian Akhir',
+            'hero_desc'   => 'Mahasiswa dan dosen BK FIP UNM dapat mengusulkan jadwal Seminar Proposal, Seminar Hasil, Ujian Skripsi, atau Sidang Tesis/Disertasi untuk ditinjau Admin sebelum terbit.',
+            'cta_label'   => 'Ajukan Jadwal Ujian →',
             'desc'        => 'Seminar Proposal, Seminar Hasil, Ujian Skripsi, atau Sidang Tesis/Disertasi.',
             'fields'      => [
                 ['key' => 'jenis_ujian', 'label' => 'Jenis Ujian / Seminar', 'type' => 'select', 'required' => true, 'options' => [
@@ -98,6 +102,10 @@ function ppb_pm_modules() {
             'short'       => 'Berita',
             'icon'        => '📰',
             'prefix'      => 'BRT',
+            'badge'       => 'Kontribusi Redaksi Sivitas · Tanpa Login',
+            'hero_title'  => 'Ajukan Berita Kegiatan, Opini, atau Liputan Sivitas BK',
+            'hero_desc'   => 'Dosen, peneliti, dan mahasiswa BK FIP UNM dapat mengirimkan liputan kegiatan HMJ, komunitas, opini edukatif, maupun kabar prestasi untuk ditinjau redaksi sebelum tayang.',
+            'cta_label'   => 'Ajukan Berita / Artikel →',
             'desc'        => 'Liputan kegiatan HMJ, komunitas mahasiswa, opini, atau kabar prestasi.',
             'fields'      => [
                 ['key' => 'judul', 'label' => 'Judul Berita / Artikel', 'type' => 'text', 'required' => true, 'placeholder' => 'Judul berita yang jelas & informatif'],
@@ -111,6 +119,10 @@ function ppb_pm_modules() {
             'short'       => 'Prestasi',
             'icon'        => '🏆',
             'prefix'      => 'PRS',
+            'badge'       => 'Pendataan Prestasi Mahasiswa · Tanpa Login',
+            'hero_title'  => 'Laporkan Prestasi & Penghargaan Mahasiswa BK FIP UNM',
+            'hero_desc'   => 'Usulkan capaian lomba, kejuaraan, hibah, maupun penghargaan akademik dan non-akademik tingkat daerah hingga internasional untuk diverifikasi Admin sebelum tampil.',
+            'cta_label'   => 'Ajukan Prestasi →',
             'desc'        => 'Capaian lomba, kejuaraan, hibah, atau penghargaan akademik/non-akademik.',
             'fields'      => [
                 ['key' => 'angkatan', 'label' => 'Angkatan', 'type' => 'text', 'placeholder' => 'cth. 2023', 'required' => true],
@@ -135,6 +147,10 @@ function ppb_pm_modules() {
             'short'       => 'Karya',
             'icon'        => '💡',
             'prefix'      => 'KRY',
+            'badge'       => 'Etalase Karya & Inovasi · Tanpa Login',
+            'hero_title'  => 'Ajukan Karya Inovasi, Media Bimbingan, atau Produk Mahasiswa',
+            'hero_desc'   => 'Publikasikan media pembelajaran, modul psikoedukasi, instrumen asesmen, video edukasi, atau aplikasi digital karya mahasiswa BK FIP UNM setelah ditinjau Admin.',
+            'cta_label'   => 'Ajukan Karya Mahasiswa →',
             'desc'        => 'Media BK, modul, aplikasi, buku saku, video edukasi, atau inovasi layanan.',
             'fields'      => [
                 ['key' => 'karya_judul', 'label' => 'Judul Karya', 'type' => 'text', 'required' => true],
@@ -161,22 +177,26 @@ function ppb_pm_modules() {
             'short'       => 'E-Library',
             'icon'        => '📚',
             'prefix'      => 'ELB',
+            'badge'       => 'Kontribusi Sivitas & Dosen · Tanpa Login',
+            'hero_title'  => 'Ajukan Karya: Modul, Artikel, atau Link Video Pembelajaran',
+            'hero_desc'   => 'Dosen, peneliti, dan mahasiswa BK FIP UNM dapat mengusulkan artikel edukasi, modul praktikum, pedoman, instrumen asesmen, tautan video pembelajaran, maupun media referensi untuk ditinjau Admin sebelum terbit.',
+            'cta_label'   => 'Ajukan Karya ke E-Library →',
             'desc'        => 'Usulkan modul, artikel, instrumen, pedoman, media, atau video pembelajaran.',
             'fields'      => [
-                ['key' => 'title', 'label' => 'Judul Karya', 'type' => 'text', 'required' => true],
+                ['key' => 'title', 'label' => 'Judul Karya', 'type' => 'text', 'required' => true, 'placeholder' => 'Contoh: Video Praktik Teknik Kursi Kosong Gestalt'],
                 ['key' => 'category_slug', 'label' => 'Kategori E-Library', 'type' => 'select', 'required' => true, 'options' => [
-                    'modul'     => 'Modul Praktikum / Ajar',
-                    'artikel'   => 'Artikel Edukasi',
-                    'instrumen' => 'Instrumen Asesmen',
-                    'pedoman'   => 'Pedoman / Panduan',
-                    'media'     => 'Media Layanan BK',
-                    'video'     => 'Video Pembelajaran',
+                    'modul'   => 'Modul Praktikum & Pembelajaran',
+                    'artikel' => 'Artikel Ilmiah & Edukasi',
+                    'video'   => 'Video Pembelajaran (YouTube / Drive / Vimeo)',
+                    'buku'    => 'Pedoman Akademik & Buku Ajar',
+                    'asesmen' => 'Instrumen & Asesmen BK',
+                    'media'   => 'Media, Slide & Referensi Belajar',
                 ]],
-                ['key' => 'file_url', 'label' => 'Link Berkas / PDF / OJS', 'type' => 'url', 'required' => false, 'placeholder' => 'https://...'],
-                ['key' => 'video_url', 'label' => 'Link Video (YouTube / Drive jika Video)', 'type' => 'url', 'required' => false, 'placeholder' => 'https://...'],
-                ['key' => 'video_duration', 'label' => 'Durasi Video (Opsional)', 'type' => 'text', 'required' => false, 'placeholder' => 'cth. 12:30'],
-                ['key' => 'article_draft', 'label' => 'Draf Artikel (jika tanpa file)', 'type' => 'textarea', 'rows' => 5, 'required' => false],
-                ['key' => 'notes', 'label' => 'Ringkasan / Catatan untuk Kurator', 'type' => 'textarea', 'required' => false],
+                ['key' => 'file_url', 'label' => 'Tautan Berkas PDF / Dokumen (Drive / OSF / Repositori) *', 'type' => 'url', 'required' => false, 'placeholder' => 'https://drive.google.com/...'],
+                ['key' => 'video_url', 'label' => 'Tautan Video Pembelajaran (YouTube / Vimeo / Drive) *', 'type' => 'url', 'required' => false, 'placeholder' => 'https://www.youtube.com/watch?v=...'],
+                ['key' => 'video_duration', 'label' => 'Durasi Video (Opsional)', 'type' => 'text', 'required' => false, 'placeholder' => 'cth. 14:25'],
+                ['key' => 'article_draft', 'label' => 'Isi Draf Artikel (Opsional jika melampirkan tautan PDF)', 'type' => 'textarea', 'rows' => 5, 'required' => false, 'placeholder' => 'Tuliskan isi lengkap atau ringkasan naskah artikel edukasi BK Anda di sini…'],
+                ['key' => 'notes', 'label' => 'Ringkasan Singkat & Mata Kuliah Terkait (Opsional)', 'type' => 'textarea', 'required' => false, 'placeholder' => 'Cantumkan abstrak singkat, sasaran mahasiswa, atau catatan lisensi…'],
             ],
         ],
         'lab_bk' => [
@@ -184,6 +204,10 @@ function ppb_pm_modules() {
             'short'       => 'Lab BK',
             'icon'        => '🔬',
             'prefix'      => 'LAB',
+            'badge'       => 'Layanan Laboratorium BK · Tanpa Login',
+            'hero_title'  => 'Ajukan Reservasi Ruang, Studio, atau Layanan Lab BK',
+            'hero_desc'   => 'Usulkan reservasi ruang konseling, layanan asesmen psikologis, booking studio podcast, maupun kolaborasi program Laboratorium BK untuk diproses pengelola.',
+            'cta_label'   => 'Ajukan Layanan Lab BK →',
             'desc'        => 'Reservasi ruang, asesmen, studio podcast, atau kolaborasi layanan Lab BK.',
             'fields'      => [
                 ['key' => 'bidang', 'label' => 'Bidang Laboratorium', 'type' => 'text', 'required' => true, 'placeholder' => 'cth. Asesmen / Media & Podcast / Ruang Konseling'],
@@ -444,7 +468,15 @@ function ppb_pm_publish_entry($row) {
             return new WP_Error('missing_elib', 'Fungsi E-Library belum tersedia.');
         }
         $cats  = function_exists('ppb_get_elibrary_categories') ? ppb_get_elibrary_categories() : [];
-        $cslug = !empty($payload['category_slug']) && isset($cats[$payload['category_slug']]) ? $payload['category_slug'] : 'modul';
+        $raw_cslug = (string) ($payload['category_slug'] ?? 'modul');
+        $legacy_map = [
+            'instrumen' => 'asesmen',
+            'pedoman'   => 'buku',
+        ];
+        if (isset($legacy_map[$raw_cslug])) {
+            $raw_cslug = $legacy_map[$raw_cslug];
+        }
+        $cslug = ($raw_cslug !== '' && isset($cats[$raw_cslug])) ? $raw_cslug : 'modul';
         $kode  = function_exists('ppb_elibrary_next_kode') ? ppb_elibrary_next_kode() : $row['tracking_code'];
         $id    = ppb_elibrary_upsert_item([
             'kode'           => $kode,
@@ -752,15 +784,340 @@ add_action('wp_ajax_nopriv_ppb_pm_revise', 'ppb_ajax_pm_revise');
 /* 4. SHORTCODE & UI FRONTEND                                                 */
 /* ========================================================================== */
 
+if (!function_exists('ppb_pm_render_styles_once')) {
+function ppb_pm_render_styles_once() {
+    static $printed = false;
+    if ($printed) {
+        return;
+    }
+    $printed = true;
+    ?>
+    <style id="ppb-pm-unified-styles">
+        .ppb-pm-shell {
+            width: 100%;
+            max-width: var(--max-w, 1160px);
+            margin: 28px auto 0;
+            font-family: var(--font-sans, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+            box-sizing: border-box;
+        }
+        .ppb-pm-shell *,
+        .ppb-pm-shell *::before,
+        .ppb-pm-shell *::after {
+            box-sizing: border-box;
+        }
+        .ppb-pm-hero {
+            padding: clamp(22px, 3vw, 28px);
+            border-radius: var(--r-lg, 14px);
+            background: radial-gradient(circle at 90% 18%, rgba(245, 184, 46, 0.16), transparent 50%),
+                linear-gradient(145deg, var(--forest, #0D3B22) 0%, var(--forest-deep, #072314) 100%);
+            border: 1px solid rgba(245, 184, 46, 0.34);
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+            box-shadow: var(--shadow-sm, 0 4px 16px -4px rgba(13, 59, 34, 0.08));
+            transition: border-radius 0.2s ease;
+        }
+        .ppb-pm-shell.is-open .ppb-pm-hero {
+            border-radius: var(--r-lg, 14px) var(--r-lg, 14px) 0 0;
+        }
+        .ppb-pm-hero-copy {
+            flex: 1 1 360px;
+            min-width: 0;
+        }
+        .ppb-pm-hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(245, 184, 46, 0.18);
+            border: 1px solid rgba(245, 184, 46, 0.45);
+            color: var(--gold, #F5B82E);
+            padding: 4px 11px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1.25;
+            margin-bottom: 10px;
+        }
+        .ppb-pm-hero-title {
+            font-family: var(--font-display, 'Fraunces', Georgia, serif);
+            font-size: clamp(18px, 2.2vw, 22px);
+            font-weight: 500;
+            line-height: 1.3;
+            color: #FFFFFF;
+            margin: 0 0 6px 0;
+        }
+        .ppb-pm-hero-desc {
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.84);
+            margin: 0;
+            max-width: 62ch;
+        }
+        .ppb-pm-hero-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .ppb-pm-btn-gold {
+            background: var(--gold, #F5B82E);
+            color: var(--forest-deep, #072314);
+            border: 1px solid var(--gold, #F5B82E);
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 13.5px;
+            padding: 11px 20px;
+            min-height: 42px;
+            border-radius: var(--r-md, 10px);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            text-decoration: none;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+            transition: all 0.18s ease;
+        }
+        .ppb-pm-btn-gold:hover {
+            background: var(--gold-hover, #FCD34D);
+            border-color: var(--gold-hover, #FCD34D);
+            color: var(--forest-deep, #072314);
+            transform: translateY(-1px);
+        }
+        .ppb-pm-btn-glass {
+            background: rgba(255, 255, 255, 0.12);
+            color: #FFFFFF;
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 13px;
+            padding: 11px 16px;
+            min-height: 42px;
+            border-radius: var(--r-md, 10px);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: all 0.18s ease;
+        }
+        .ppb-pm-btn-glass:hover,
+        .ppb-pm-btn-glass.is-active {
+            background: rgba(255, 255, 255, 0.22);
+            border-color: var(--gold, #F5B82E);
+            color: var(--gold, #F5B82E);
+        }
+        .ppb-pm-panel {
+            background: #FFFFFF;
+            border: 1.5px solid var(--border-sage, #D4E3D8);
+            border-top: none;
+            border-radius: 0 0 var(--r-lg, 14px) var(--r-lg, 14px);
+            padding: clamp(20px, 3vw, 28px);
+            box-shadow: 0 14px 32px -12px rgba(13, 59, 34, 0.14);
+        }
+        .ppb-pm-panel-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #E5E7EB;
+        }
+        .ppb-pm-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            background: #FAF8F5;
+            padding: 4px;
+            border-radius: 11px;
+            border: 1px solid var(--border-sage, #D4E3D8);
+        }
+        .ppb-pm-tab {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: #374151;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .ppb-pm-tab.is-active {
+            background: var(--forest, #0D3B22);
+            color: var(--gold, #F5B82E);
+        }
+        .ppb-pm-close-btn {
+            background: #F3F4F6;
+            color: #374151;
+            border: 1px solid #D1D5DB;
+            border-radius: 9px;
+            padding: 7px 12px;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .ppb-pm-close-btn:hover {
+            background: #E5E7EB;
+        }
+        .ppb-pm-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--forest, #0D3B22);
+            margin-bottom: 5px;
+        }
+        .ppb-pm-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid #D1D5DB;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13.5px;
+            color: #111827;
+            background: #FFFFFF;
+            box-sizing: border-box;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .ppb-pm-input:focus {
+            outline: none;
+            border-color: var(--forest, #0D3B22);
+            box-shadow: 0 0 0 3px rgba(13, 59, 34, 0.12);
+        }
+        .ppb-pm-mod-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 12px;
+            border: 1.5px solid #D1D5DB;
+            background: #FFFFFF;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--forest, #0D3B22);
+            transition: all 0.15s ease;
+        }
+        .ppb-pm-mod-pill.is-checked {
+            border-color: var(--forest, #0D3B22);
+            background: #F0F6F2;
+        }
+        .ppb-pm-submit-btn {
+            background: var(--forest, #0D3B22);
+            color: var(--gold, #F5B82E);
+            border: 1px solid var(--forest, #0D3B22);
+            padding: 11px 22px;
+            min-height: 42px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        .ppb-pm-submit-btn:hover {
+            background: var(--forest-mid, #185333);
+            transform: translateY(-1px);
+        }
+        .ppb-pm-secondary-btn {
+            background: #FFFFFF;
+            color: #1F2937;
+            border: 1.5px solid #D1D5DB;
+            padding: 10px 16px;
+            min-height: 42px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .ppb-pm-secondary-btn:hover {
+            background: #F9FAFB;
+            border-color: #9CA3AF;
+            color: #111827;
+        }
+        .ppb-pm-btn-gold:focus-visible,
+        .ppb-pm-btn-glass:focus-visible,
+        .ppb-pm-tab:focus-visible,
+        .ppb-pm-close-btn:focus-visible,
+        .ppb-pm-submit-btn:focus-visible,
+        .ppb-pm-secondary-btn:focus-visible {
+            outline: 2px solid var(--gold, #F5B82E);
+            outline-offset: 2px;
+        }
+        @media (max-width: 640px) {
+            .ppb-pm-hero-actions {
+                width: 100%;
+            }
+            .ppb-pm-hero-actions .ppb-pm-btn-gold,
+            .ppb-pm-hero-actions .ppb-pm-btn-glass {
+                flex: 1 1 auto;
+                white-space: normal;
+                text-align: center;
+            }
+            .ppb-pm-tabs {
+                width: 100%;
+            }
+            .ppb-pm-tab {
+                flex: 1 1 auto;
+                text-align: center;
+            }
+        }
+    </style>
+    <?php
+}
+}
+
 if (!function_exists('ppb_render_pengajuan_mandiri_shortcode')) {
 function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
-    $atts = shortcode_atts(['modul' => ''], $atts, 'ppb_pengajuan_mandiri');
-    $mods = ppb_pm_modules();
-    $locked = isset($mods[$atts['modul']]) ? $atts['modul'] : '';
-    $nonce  = wp_create_nonce('ppb_pm_nonce');
-    $ajax   = admin_url('admin-ajax.php');
-    $uid    = 'pm_' . wp_rand(100, 999);
+    $atts = shortcode_atts([
+        'modul'       => '',
+        'collapsible' => '0',
+        'sipadu_url'  => '',
+    ], $atts, 'ppb_pengajuan_mandiri');
+
+    $mods        = ppb_pm_modules();
+    $locked      = isset($mods[$atts['modul']]) ? $atts['modul'] : '';
+    $collapsible = ($atts['collapsible'] === '1');
+    $sipadu_url  = !empty($atts['sipadu_url']) ? esc_url($atts['sipadu_url']) : '';
+    $nonce       = wp_create_nonce('ppb_pm_nonce');
+    $ajax        = admin_url('admin-ajax.php');
+    $uid         = function_exists('wp_unique_id') ? wp_unique_id('pm_') : ('pm_' . wp_rand(1000, 99999));
     $prefill_code = isset($_GET['kode']) ? strtoupper(sanitize_text_field(wp_unslash($_GET['kode']))) : '';
+
+    $matches_prefill = ($prefill_code !== '' && ($locked === '' || strpos($prefill_code, $mods[$locked]['prefix'] . '-') === 0));
+    $start_open      = !$collapsible || $matches_prefill;
+    $initial_tab     = $matches_prefill ? 'track' : 'form';
+
+    if ($locked) {
+        $badge_text = $mods[$locked]['badge'] ?? 'Pengajuan Mandiri · Tanpa Login';
+        $hero_title = $mods[$locked]['hero_title'] ?? ($mods[$locked]['icon'] . ' ' . $mods[$locked]['label']);
+        $hero_desc  = $mods[$locked]['hero_desc'] ?? ($mods[$locked]['desc'] . ' Dapat kode tracking untuk cek status & revisi.');
+        $cta_label  = $mods[$locked]['cta_label'] ?? ($mods[$locked]['label'] . ' →');
+    } else {
+        $badge_text = 'Portal Pengajuan Mandiri · Tanpa Login';
+        $hero_title = 'Ajukan Jadwal, Berita, Prestasi, Karya, E-Library, atau Lab BK';
+        $hero_desc  = 'Dosen, peneliti, dan mahasiswa BK FIP UNM dapat mengirim pengajuan secara mandiri tanpa login. Setiap pengajuan mendapat kode tracking untuk memantau status dan mengirim revisi.';
+        $cta_label  = 'Ajukan Pengajuan →';
+    }
 
     $unit_opts = function_exists('ppb_get_unit_options') ? ppb_get_unit_options(true) : [
         's1' => 'S1 Bimbingan dan Konseling',
@@ -769,102 +1126,115 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
     ];
 
     ob_start();
+    ppb_pm_render_styles_once();
     ?>
-    <div id="<?php echo esc_attr($uid); ?>" class="ppb-pm-wrap" style="background:#fff;border:1.5px solid #D4E3D8;border-radius:20px;padding:26px;margin:24px 0;box-shadow:0 8px 24px rgba(13,59,34,.06);font-family:'Plus Jakarta Sans',sans-serif;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding-bottom:18px;border-bottom:1px solid #E5E7EB;margin-bottom:20px;">
-            <div>
-                <span style="display:inline-block;background:#E8F0EA;color:#0D3B22;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">
-                    Pengajuan Mandiri Tanpa Login
-                </span>
-                <h3 style="font-family:'Fraunces',Georgia,serif;font-size:22px;color:#0D3B22;margin:0;">
-                    <?php echo $locked ? esc_html($mods[$locked]['icon'] . ' ' . $mods[$locked]['label']) : 'Portal Pengajuan Mandiri Mahasiswa'; ?>
-                </h3>
+    <aside id="<?php echo esc_attr($uid); ?>" class="ppb-pm-shell<?php echo $start_open ? ' is-open' : ''; ?>" data-collapsible="<?php echo $collapsible ? '1' : '0'; ?>" aria-label="<?php echo esc_attr($hero_title); ?>">
+        <div class="ppb-pm-hero">
+            <div class="ppb-pm-hero-copy">
+                <span class="ppb-pm-hero-badge"><?php echo esc_html($badge_text); ?></span>
+                <h3 class="ppb-pm-hero-title"><?php echo esc_html($hero_title); ?></h3>
+                <p class="ppb-pm-hero-desc"><?php echo esc_html($hero_desc); ?></p>
             </div>
-            <div style="display:flex;gap:8px;background:#FAF8F5;padding:5px;border-radius:12px;border:1px solid #D4E3D8;">
-                <button type="button" class="ppb-pm-tab is-active" data-tab="form" style="padding:8px 15px;border-radius:9px;border:none;background:#0D3B22;color:#F5B82E;font-size:13px;font-weight:700;cursor:pointer;">📝 Ajukan</button>
-                <button type="button" class="ppb-pm-tab" data-tab="track" style="padding:8px 15px;border-radius:9px;border:none;background:transparent;color:#374151;font-size:13px;font-weight:700;cursor:pointer;">🔍 Cek Status / Revisi</button>
+            <div class="ppb-pm-hero-actions">
+                <button type="button" class="ppb-pm-btn-gold ppb-pm-hero-btn" data-open-tab="form" aria-expanded="<?php echo ($start_open && $initial_tab === 'form') ? 'true' : 'false'; ?>"><?php echo esc_html($cta_label); ?></button>
+                <button type="button" class="ppb-pm-btn-glass ppb-pm-hero-btn<?php echo ($start_open && $initial_tab === 'track') ? ' is-active' : ''; ?>" data-open-tab="track" aria-expanded="<?php echo ($start_open && $initial_tab === 'track') ? 'true' : 'false'; ?>">Cek Status / Revisi</button>
             </div>
         </div>
 
-        <!-- TAB FORM -->
-        <div class="ppb-pm-panel-form">
-            <form class="ppb-pm-form" autocomplete="off">
-                <input type="hidden" name="action" value="ppb_pm_submit">
-                <input type="hidden" name="nonce" value="<?php echo esc_attr($nonce); ?>">
-                <input type="hidden" name="tracking_code" value="">
+        <div class="ppb-pm-panel"<?php echo $start_open ? '' : ' style="display:none;"'; ?>>
+            <div class="ppb-pm-panel-bar">
+                <div class="ppb-pm-tabs" role="tablist" aria-label="Mode Pengajuan Mandiri">
+                    <button type="button" class="ppb-pm-tab<?php echo $initial_tab === 'form' ? ' is-active' : ''; ?>" data-tab="form" role="tab" aria-selected="<?php echo $initial_tab === 'form' ? 'true' : 'false'; ?>">📝 Formulir Pengajuan</button>
+                    <button type="button" class="ppb-pm-tab<?php echo $initial_tab === 'track' ? ' is-active' : ''; ?>" data-tab="track" role="tab" aria-selected="<?php echo $initial_tab === 'track' ? 'true' : 'false'; ?>">🔍 Cek Status / Revisi</button>
+                </div>
+                <?php if ($collapsible) : ?>
+                    <button type="button" class="ppb-pm-close-btn" aria-label="Tutup Panel Pengajuan">Tutup ✕</button>
+                <?php endif; ?>
+            </div>
 
-                <?php if (!$locked) : ?>
-                    <div style="margin-bottom:16px;">
-                        <label style="display:block;font-size:12.5px;font-weight:700;color:#0D3B22;margin-bottom:8px;">Pilih Jenis Pengajuan *</label>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
-                            <?php $first = true; foreach ($mods as $mkey => $mmeta) : ?>
-                                <label class="ppb-pm-mod-pill" style="display:flex;align-items:center;gap:6px;padding:10px 12px;border:1.5px solid <?php echo $first ? '#0D3B22' : '#D1D5DB'; ?>;background:<?php echo $first ? '#F0F6F2' : '#fff'; ?>;border-radius:10px;cursor:pointer;font-size:12.5px;font-weight:700;color:#0D3B22;">
-                                    <input type="radio" name="module_type" value="<?php echo esc_attr($mkey); ?>" <?php checked($first); ?> style="margin:0;">
-                                    <span><?php echo esc_html($mmeta['icon'] . ' ' . $mmeta['short']); ?></span>
-                                </label>
-                            <?php $first = false; endforeach; ?>
+            <!-- TAB FORM -->
+            <div class="ppb-pm-panel-form"<?php echo $initial_tab === 'form' ? '' : ' style="display:none;"'; ?>>
+                <form class="ppb-pm-form" autocomplete="off">
+                    <input type="hidden" name="action" value="ppb_pm_submit">
+                    <input type="hidden" name="nonce" value="<?php echo esc_attr($nonce); ?>">
+                    <input type="hidden" name="tracking_code" value="">
+
+                    <?php if (!$locked) : ?>
+                        <div style="margin-bottom:16px;">
+                            <label class="ppb-pm-label" style="margin-bottom:8px;">Pilih Jenis Pengajuan *</label>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+                                <?php $first = true; foreach ($mods as $mkey => $mmeta) : ?>
+                                    <label class="ppb-pm-mod-pill<?php echo $first ? ' is-checked' : ''; ?>">
+                                        <input type="radio" name="module_type" value="<?php echo esc_attr($mkey); ?>" <?php checked($first); ?> style="margin:0;">
+                                        <span><?php echo esc_html($mmeta['icon'] . ' ' . $mmeta['short']); ?></span>
+                                    </label>
+                                <?php $first = false; endforeach; ?>
+                            </div>
+                        </div>
+                    <?php else : ?>
+                        <input type="hidden" name="module_type" value="<?php echo esc_attr($locked); ?>">
+                    <?php endif; ?>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px;">
+                        <div>
+                            <label class="ppb-pm-label">Peran Pengusul *</label>
+                            <select name="pemohon_peran" class="ppb-pm-input ppb-pm-peran-sel">
+                                <option value="mahasiswa">🎓 Mahasiswa (NIM)</option>
+                                <option value="dosen">👨‍🏫 Dosen (NIP)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="ppb-pm-label ppb-pm-id-label">NIM (Terdaftar di Database) *</label>
+                            <input type="text" name="pemohon_nim" class="ppb-pm-input ppb-pm-id-input" required placeholder="cth. 220404501001">
+                            <span class="ppb-pm-id-hint" style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib NIM yang terdaftar di Master Data Mahasiswa.</span>
+                        </div>
+                        <div>
+                            <label class="ppb-pm-label">Nama Lengkap *</label>
+                            <input type="text" name="pemohon_nama" class="ppb-pm-input" required placeholder="Sesuai KRS / Siakad">
+                        </div>
+                        <div>
+                            <label class="ppb-pm-label">No. WhatsApp</label>
+                            <input type="text" name="pemohon_wa" class="ppb-pm-input" placeholder="08xxxxxxxxxx">
+                        </div>
+                        <div>
+                            <label class="ppb-pm-label">Email</label>
+                            <input type="email" name="pemohon_email" class="ppb-pm-input" placeholder="nama@student.unm.ac.id">
+                        </div>
+                        <div>
+                            <label class="ppb-pm-label">Jenjang / Prodi</label>
+                            <select name="unit_jenjang" class="ppb-pm-input">
+                                <?php foreach ($unit_opts as $uk => $ul) : ?>
+                                    <option value="<?php echo esc_attr($uk); ?>"><?php echo esc_html($ul); ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     </div>
-                <?php else : ?>
-                    <input type="hidden" name="module_type" value="<?php echo esc_attr($locked); ?>">
-                <?php endif; ?>
 
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px;">
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Peran Pengusul *</label>
-                        <select name="pemohon_peran" class="ppb-pm-peran-sel" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                            <option value="mahasiswa">🎓 Mahasiswa (NIM)</option>
-                            <option value="dosen">👨‍🏫 Dosen (NIP)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="ppb-pm-id-label" style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">NIM (Terdaftar di Database) *</label>
-                        <input type="text" name="pemohon_nim" class="ppb-pm-id-input" required placeholder="cth. 220404501001" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                        <span class="ppb-pm-id-hint" style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib NIM yang terdaftar di Master Data Mahasiswa.</span>
-                    </div>
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Nama Lengkap *</label>
-                        <input type="text" name="pemohon_nama" required placeholder="Sesuai KRS / Siakad" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                    </div>
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">No. WhatsApp</label>
-                        <input type="text" name="pemohon_wa" placeholder="08xxxxxxxxxx" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                    </div>
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Email</label>
-                        <input type="email" name="pemohon_email" placeholder="nama@student.unm.ac.id" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                    </div>
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Jenjang / Prodi</label>
-                        <select name="unit_jenjang" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                            <?php foreach ($unit_opts as $uk => $ul) : ?>
-                                <option value="<?php echo esc_attr($uk); ?>"><?php echo esc_html($ul); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                </div>
+                    <div class="ppb-pm-dyn-fields" style="border-top:1px dashed #D4E3D8;padding-top:14px;margin-top:8px;"></div>
 
-                <div class="ppb-pm-dyn-fields" style="border-top:1px dashed #D4E3D8;padding-top:14px;margin-top:8px;"></div>
+                    <div class="ppb-pm-rev-banner" style="display:none;background:#FFEDD5;border:1px solid #FB923C;color:#9A3412;padding:12px 14px;border-radius:10px;margin:12px 0;font-size:13px;"></div>
+                    <div class="ppb-pm-msg" style="display:none;padding:12px 14px;border-radius:10px;margin:12px 0;font-size:13px;"></div>
 
-                <div class="ppb-pm-rev-banner" style="display:none;background:#FFEDD5;border:1px solid #FB923C;color:#9A3412;padding:12px 14px;border-radius:10px;margin:12px 0;font-size:13px;"></div>
-                <div class="ppb-pm-msg" style="display:none;padding:12px 14px;border-radius:10px;margin:12px 0;font-size:13px;"></div>
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;">
+                        <button type="submit" class="ppb-pm-submit-btn">Kirim Pengajuan →</button>
+                        <button type="button" class="ppb-pm-secondary-btn ppb-pm-cancel-rev" style="display:none;">Batal Mode Revisi</button>
+                        <?php if ($sipadu_url !== '') : ?>
+                            <a href="<?php echo $sipadu_url; ?>" target="_blank" rel="noopener noreferrer" class="ppb-pm-secondary-btn">Ajukan via SIPADU ↗</a>
+                        <?php endif; ?>
+                    </div>
+                </form>
+            </div>
 
-                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;">
-                    <button type="submit" class="ppb-pm-submit-btn" style="background:#0D3B22;color:#F5B82E;border:none;padding:12px 22px;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">Kirim Pengajuan →</button>
-                    <button type="button" class="ppb-pm-cancel-rev" style="display:none;background:#F3F4F6;color:#374151;border:1px solid #D1D5DB;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">Batal Mode Revisi</button>
-                </div>
-            </form>
+            <!-- TAB TRACKING & REVISI -->
+            <div class="ppb-pm-panel-track"<?php echo $initial_tab === 'track' ? '' : ' style="display:none;"'; ?>>
+                <form class="ppb-pm-track-form" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+                    <input type="text" class="ppb-pm-input ppb-pm-track-input" value="<?php echo $matches_prefill ? esc_attr($prefill_code) : ''; ?>" placeholder="Masukkan Kode Tracking (cth. <?php echo esc_attr($locked ? $mods[$locked]['prefix'] : 'ELB'); ?>-2026-XXXXXX)" style="flex:1;min-width:220px;text-transform:uppercase;">
+                    <button type="submit" class="ppb-pm-submit-btn">Cek Status</button>
+                </form>
+                <div class="ppb-pm-track-result"></div>
+            </div>
         </div>
-
-        <!-- TAB TRACKING & REVISI -->
-        <div class="ppb-pm-panel-track" style="display:none;">
-            <form class="ppb-pm-track-form" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-                <input type="text" class="ppb-pm-track-input" value="<?php echo esc_attr($prefill_code); ?>" placeholder="Masukkan Kode Tracking (cth. BRT-2026-XXXXXX)" style="flex:1;min-width:220px;padding:11px 14px;border:1.5px solid #D1D5DB;border-radius:10px;font-size:14px;text-transform:uppercase;">
-                <button type="submit" style="background:#0D3B22;color:#F5B82E;border:none;padding:11px 20px;border-radius:10px;font-size:13.5px;font-weight:800;cursor:pointer;">Cek Status</button>
-            </form>
-            <div class="ppb-pm-track-result"></div>
-        </div>
-    </div>
+    </aside>
 
     <script>
     (function(){
@@ -874,7 +1244,11 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
         var AJAX = <?php echo wp_json_encode($ajax); ?>;
         var NONCE = <?php echo wp_json_encode($nonce); ?>;
         var LOCKED = <?php echo wp_json_encode($locked); ?>;
+        var COLLAPSIBLE = root.getAttribute('data-collapsible') === '1';
 
+        var panel = root.querySelector('.ppb-pm-panel');
+        var heroBtns = root.querySelectorAll('.ppb-pm-hero-btn');
+        var closeBtn = root.querySelector('.ppb-pm-close-btn');
         var tabBtns = root.querySelectorAll('.ppb-pm-tab');
         var panelForm = root.querySelector('.ppb-pm-panel-form');
         var panelTrack = root.querySelector('.ppb-pm-panel-track');
@@ -888,25 +1262,104 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
         var trackInput = root.querySelector('.ppb-pm-track-input');
         var trackRes = root.querySelector('.ppb-pm-track-result');
 
+        var currentTab = <?php echo wp_json_encode($initial_tab); ?>;
+        var isOpen = <?php echo $start_open ? 'true' : 'false'; ?>;
+
         function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+        function syncHeroButtons(){
+            heroBtns.forEach(function(btn){
+                var target = btn.getAttribute('data-open-tab');
+                var active = isOpen && currentTab === target;
+                btn.setAttribute('aria-expanded', active ? 'true' : 'false');
+                if (btn.classList.contains('ppb-pm-btn-glass')) {
+                    btn.classList.toggle('is-active', active);
+                }
+            });
+        }
+
+        function setOpen(open){
+            if (!COLLAPSIBLE) {
+                isOpen = true;
+                root.classList.add('is-open');
+                if (panel) panel.style.display = 'block';
+                syncHeroButtons();
+                return;
+            }
+            isOpen = !!open;
+            root.classList.toggle('is-open', isOpen);
+            if (panel) panel.style.display = isOpen ? 'block' : 'none';
+            syncHeroButtons();
+        }
+
         function setTab(t){
+            currentTab = t;
             tabBtns.forEach(function(b){
                 var act = b.getAttribute('data-tab') === t;
-                b.style.background = act ? '#0D3B22' : 'transparent';
-                b.style.color = act ? '#F5B82E' : '#374151';
+                b.classList.toggle('is-active', act);
+                b.setAttribute('aria-selected', act ? 'true' : 'false');
             });
             panelForm.style.display = t === 'form' ? 'block' : 'none';
             panelTrack.style.display = t === 'track' ? 'block' : 'none';
+            syncHeroButtons();
         }
+
         function curMod(){
             if (LOCKED) return LOCKED;
             var r = form.querySelector('input[name="module_type"]:checked');
             return r ? r.value : 'jadwal';
         }
+
+        function syncModPillUI(){
+            root.querySelectorAll('.ppb-pm-mod-pill').forEach(function(p){
+                var inp = p.querySelector('input');
+                p.classList.toggle('is-checked', !!(inp && inp.checked));
+            });
+        }
+
+        function syncElibFields(){
+            var sel = dynBox.querySelector('select[name="payload[category_slug]"]');
+            if (!sel) return;
+            var val = sel.value || 'modul';
+            if (val === 'instrumen') { val = 'asesmen'; }
+            else if (val === 'pedoman') { val = 'buku'; }
+
+            var grpVid  = dynBox.querySelector('[data-pm-field="video_url"]');
+            var grpDur  = dynBox.querySelector('[data-pm-field="video_duration"]');
+            var grpArt  = dynBox.querySelector('[data-pm-field="article_draft"]');
+            var grpFile = dynBox.querySelector('[data-pm-field="file_url"]');
+
+            var inpVid  = grpVid  ? grpVid.querySelector('input') : null;
+            var inpFile = grpFile ? grpFile.querySelector('input') : null;
+            var lblFile = grpFile ? grpFile.querySelector('label') : null;
+
+            if (grpVid) grpVid.style.display = (val === 'video') ? '' : 'none';
+            if (grpDur) grpDur.style.display = (val === 'video') ? '' : 'none';
+            if (grpArt) grpArt.style.display = (val === 'artikel') ? '' : 'none';
+
+            if (inpVid) inpVid.required = (val === 'video');
+            if (inpFile) inpFile.required = (val !== 'video' && val !== 'artikel');
+            if (lblFile) {
+                if (val === 'video') {
+                    lblFile.textContent = 'Tautan Materi Pendukung / Slide PDF (Opsional)';
+                } else if (val === 'artikel') {
+                    lblFile.textContent = 'Tautan Naskah PDF / Jurnal OJS (Opsional jika Draf Diisi)';
+                } else if (val === 'media') {
+                    lblFile.textContent = 'Tautan Slide / Infografis / Audio / Referensi *';
+                } else {
+                    lblFile.textContent = 'Tautan Berkas PDF / Dokumen (Drive / OSF / Repositori) *';
+                }
+            }
+        }
+
         function renderFields(modKey, vals){
             vals = vals || {};
             var m = MODS[modKey];
             if (!m) return;
+            if (modKey === 'elibrary' && vals.category_slug) {
+                if (vals.category_slug === 'instrumen') vals.category_slug = 'asesmen';
+                else if (vals.category_slug === 'pedoman') vals.category_slug = 'buku';
+            }
             var html = '<p style="font-size:12.5px;color:#4B5563;margin:0 0 12px;">' + esc(m.desc) + '</p>';
             html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">';
             m.fields.forEach(function(f){
@@ -914,23 +1367,32 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                 var star = f.required ? ' *' : '';
                 var v = vals[f.key] || '';
                 var full = f.type === 'textarea' ? 'grid-column:1/-1;' : '';
-                html += '<div style="' + full + '"><label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">' + esc(f.label + star) + '</label>';
+                html += '<div data-pm-field="' + esc(f.key) + '" style="' + full + '"><label class="ppb-pm-label">' + esc(f.label + star) + '</label>';
                 if (f.type === 'select') {
-                    html += '<select name="payload[' + esc(f.key) + ']"' + req + ' style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">';
+                    html += '<select class="ppb-pm-input" name="payload[' + esc(f.key) + ']"' + req + '>';
                     Object.keys(f.options || {}).forEach(function(ok){
                         html += '<option value="' + esc(ok) + '"' + (v === ok ? ' selected' : '') + '>' + esc(f.options[ok]) + '</option>';
                     });
                     html += '</select>';
                 } else if (f.type === 'textarea') {
-                    html += '<textarea name="payload[' + esc(f.key) + ']" rows="' + (f.rows || 3) + '"' + req + ' placeholder="' + esc(f.placeholder || '') + '" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">' + esc(v) + '</textarea>';
+                    html += '<textarea class="ppb-pm-input" name="payload[' + esc(f.key) + ']" rows="' + (f.rows || 3) + '"' + req + ' placeholder="' + esc(f.placeholder || '') + '" style="resize:vertical;">' + esc(v) + '</textarea>';
                 } else {
-                    html += '<input type="' + esc(f.type || 'text') + '" name="payload[' + esc(f.key) + ']" value="' + esc(v) + '"' + req + ' placeholder="' + esc(f.placeholder || '') + '" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">';
+                    html += '<input class="ppb-pm-input" type="' + esc(f.type || 'text') + '" name="payload[' + esc(f.key) + ']" value="' + esc(v) + '"' + req + ' placeholder="' + esc(f.placeholder || '') + '">';
                 }
                 html += '</div>';
             });
             html += '</div>';
             dynBox.innerHTML = html;
+
+            if (modKey === 'elibrary') {
+                var catSel = dynBox.querySelector('select[name="payload[category_slug]"]');
+                if (catSel) {
+                    catSel.addEventListener('change', syncElibFields);
+                }
+                syncElibFields();
+            }
         }
+
         function showMsg(text, ok){
             msgBox.style.display = 'block';
             msgBox.style.background = ok ? '#DCFCE7' : '#FEE2E2';
@@ -938,6 +1400,7 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
             msgBox.style.border = ok ? '1px solid #86EFAC' : '1px solid #FCA5A5';
             msgBox.innerHTML = text;
         }
+
         function exitRevMode(){
             form.querySelector('input[name="action"]').value = 'ppb_pm_submit';
             form.querySelector('input[name="tracking_code"]').value = '';
@@ -946,19 +1409,51 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
             submitBtn.textContent = 'Kirim Pengajuan →';
         }
 
-        tabBtns.forEach(function(b){ b.addEventListener('click', function(){ setTab(b.getAttribute('data-tab')); }); });
+        heroBtns.forEach(function(btn){
+            btn.addEventListener('click', function(){
+                var target = btn.getAttribute('data-open-tab') || 'form';
+                if (!COLLAPSIBLE) {
+                    setOpen(true);
+                    setTab(target);
+                    if (target === 'track' && trackInput) trackInput.focus();
+                    return;
+                }
+                if (!isOpen) {
+                    setTab(target);
+                    setOpen(true);
+                    if (target === 'track' && trackInput) trackInput.focus();
+                } else if (currentTab !== target) {
+                    setTab(target);
+                    if (target === 'track' && trackInput) trackInput.focus();
+                } else {
+                    setOpen(false);
+                }
+            });
+        });
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function(){ setOpen(false); });
+        }
+
+        tabBtns.forEach(function(b){
+            b.addEventListener('click', function(){ setTab(b.getAttribute('data-tab')); });
+        });
+
         root.querySelectorAll('input[name="module_type"]').forEach(function(r){
             r.addEventListener('change', function(){
-                root.querySelectorAll('.ppb-pm-mod-pill').forEach(function(p){
-                    var ck = p.querySelector('input').checked;
-                    p.style.borderColor = ck ? '#0D3B22' : '#D1D5DB';
-                    p.style.background = ck ? '#F0F6F2' : '#fff';
-                });
+                syncModPillUI();
                 exitRevMode();
                 renderFields(curMod());
             });
         });
-        cancelRevBtn.addEventListener('click', function(){ exitRevMode(); form.reset(); renderFields(curMod()); });
+
+        cancelRevBtn.addEventListener('click', function(){
+            exitRevMode();
+            form.reset();
+            syncModPillUI();
+            syncPeranLabels();
+            renderFields(curMod());
+        });
 
         form.addEventListener('submit', function(e){
             e.preventDefault();
@@ -977,6 +1472,8 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                     trackInput.value = d.tracking_code;
                     exitRevMode();
                     form.reset();
+                    syncModPillUI();
+                    syncPeranLabels();
                     renderFields(curMod());
                 }).catch(function(){
                     submitBtn.disabled = false; submitBtn.textContent = oldTxt;
@@ -1024,6 +1521,7 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                             if (!LOCKED) {
                                 var radio = form.querySelector('input[name="module_type"][value="' + d.module_type + '"]');
                                 if (radio) radio.checked = true;
+                                syncModPillUI();
                             }
                             renderFields(d.module_type, d.payload || {});
                             form.querySelector('input[name="action"]').value = 'ppb_pm_revise';
@@ -1040,9 +1538,10 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                             form.querySelector('select[name="unit_jenjang"]').value = d.unit_jenjang || 's1';
                             revBanner.style.display = 'block';
                             revBanner.innerHTML = '<strong>Mode Revisi (' + esc(d.tracking_code) + ')</strong><br>Catatan Admin: ' + esc(d.catatan_admin || 'Silakan perbaiki data Anda.');
-                            cancelRevBtn.style.display = 'inline-block';
+                            cancelRevBtn.style.display = 'inline-flex';
                             submitBtn.textContent = 'Kirim Hasil Revisi →';
                             msgBox.style.display = 'none';
+                            setOpen(true);
                             setTab('form');
                         });
                     }
@@ -1073,6 +1572,7 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
 
         renderFields(curMod());
         if (trackInput.value.trim() !== '') {
+            setOpen(true);
             setTab('track');
             doTrack(trackInput.value.trim().toUpperCase());
         }
@@ -1300,36 +1800,15 @@ function ppb_pm_render_admin_page() {
 /* ========================================================================== */
 
 if (!function_exists('ppb_pm_render_inline_cta')) {
-function ppb_pm_render_inline_cta($modul) {
+function ppb_pm_render_inline_cta($modul, $args = []) {
     $mods = ppb_pm_modules();
     if (!isset($mods[$modul])) {
         return '';
     }
-    $meta   = $mods[$modul];
-    $kode   = isset($_GET['kode']) ? strtoupper(sanitize_text_field(wp_unslash($_GET['kode']))) : '';
-    $is_open = ($kode !== '' && strpos($kode, $meta['prefix'] . '-') === 0);
-
-    ob_start();
-    ?>
-    <details class="ppb-pm-inline-cta"<?php echo $is_open ? ' open' : ''; ?> style="margin:24px 0;border:1.5px solid #D4E3D8;border-radius:16px;background:#FAF8F5;overflow:hidden;font-family:'Plus Jakarta Sans',sans-serif;">
-        <summary style="list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;background:#F0F6F2;">
-            <div>
-                <strong style="display:block;font-size:15px;color:#0D3B22;">
-                    <?php echo esc_html($meta['icon'] . ' ' . $meta['label']); ?> (Mandiri Tanpa Login)
-                </strong>
-                <span style="font-size:12.5px;color:#4B5563;">
-                    <?php echo esc_html($meta['desc']); ?> Dapat kode tracking untuk cek status &amp; revisi.
-                </span>
-            </div>
-            <span style="display:inline-flex;align-items:center;gap:6px;background:#0D3B22;color:#F5B82E;padding:9px 15px;border-radius:10px;font-size:12.5px;font-weight:800;white-space:nowrap;">
-                Ajukan / Cek Kode ▾
-            </span>
-        </summary>
-        <div style="padding:4px 16px 16px;background:#fff;">
-            <?php echo ppb_render_pengajuan_mandiri_shortcode(['modul' => $modul]); ?>
-        </div>
-    </details>
-    <?php
-    return ob_get_clean();
+    return ppb_render_pengajuan_mandiri_shortcode([
+        'modul'       => $modul,
+        'collapsible' => '1',
+        'sipadu_url'  => (is_array($args) && !empty($args['sipadu_url'])) ? (string) $args['sipadu_url'] : '',
+    ]);
 }
 }
