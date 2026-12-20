@@ -378,9 +378,10 @@ function ppb_pm_publish_entry($row) {
             'post_status'  => 'publish',
         ], true);
         if (is_wp_error($post_id)) return $post_id;
+        $author_role = (($payload['_meta_peran'] ?? 'mahasiswa') === 'dosen') ? 'dosen' : 'mahasiswa';
         update_post_meta($post_id, '_ppb_berita_ringkasan', $payload['ringkasan'] ?? '');
         update_post_meta($post_id, '_ppb_berita_author_nama', $nama);
-        update_post_meta($post_id, '_ppb_berita_author_role', 'mahasiswa');
+        update_post_meta($post_id, '_ppb_berita_author_role', $author_role);
         return ['ref' => 'Berita #' . $post_id, 'url' => get_permalink($post_id) ?: ''];
     }
 
@@ -512,7 +513,7 @@ function ppb_ajax_pm_submit() {
     $raw_p   = isset($_POST['payload']) && is_array($_POST['payload']) ? $_POST['payload'] : [];
 
     $peran   = isset($_POST['pemohon_peran']) ? sanitize_key(wp_unslash($_POST['pemohon_peran'])) : 'mahasiswa';
-    if ($mod !== 'elibrary' || !in_array($peran, ['mahasiswa', 'dosen'], true)) {
+    if (!in_array($peran, ['mahasiswa', 'dosen'], true)) {
         $peran = 'mahasiswa';
     }
 
@@ -636,6 +637,7 @@ function ppb_ajax_pm_track() {
         'tracking_code'  => $row['tracking_code'],
         'module_type'    => $row['module_type'],
         'module_label'   => $mods[$row['module_type']]['label'] ?? $row['module_type'],
+        'pemohon_peran'  => (($raw_pl['_meta_peran'] ?? 'mahasiswa') === 'dosen') ? 'dosen' : 'mahasiswa',
         'pemohon_nama'   => $row['pemohon_nama'],
         'pemohon_nim'    => $row['pemohon_nim'],
         'pemohon_email'  => $row['pemohon_email'],
@@ -683,7 +685,7 @@ function ppb_ajax_pm_revise() {
         wp_send_json_error(['message' => 'Pengajuan ini tidak sedang dalam status Perlu Revisi.']);
     }
     $old_pl = json_decode((string) ($row['payload_json'] ?? '{}'), true) ?: [];
-    $peran  = ($row['module_type'] === 'elibrary' && ($old_pl['_meta_peran'] ?? 'mahasiswa') === 'dosen') ? 'dosen' : 'mahasiswa';
+    $peran  = (($old_pl['_meta_peran'] ?? 'mahasiswa') === 'dosen') ? 'dosen' : 'mahasiswa';
 
     if ($nim === '' || strtoupper(preg_replace('/\s+/', '', $nim)) !== strtoupper(preg_replace('/\s+/', '', $row['pemohon_nim']))) {
         wp_send_json_error(['message' => ($peran === 'dosen' ? 'NIP' : 'NIM') . ' wajib diisi dan harus cocok dengan pengajuan asal.']);
@@ -808,26 +810,18 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                 <?php endif; ?>
 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px;">
-                    <?php if ($locked === 'elibrary') : ?>
                     <div>
                         <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Peran Pengusul *</label>
-                        <select name="pemohon_peran" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
+                        <select name="pemohon_peran" class="ppb-pm-peran-sel" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
                             <option value="mahasiswa">🎓 Mahasiswa (NIM)</option>
                             <option value="dosen">👨‍🏫 Dosen (NIP)</option>
                         </select>
                     </div>
                     <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">NIM / NIP (Terdaftar) *</label>
-                        <input type="text" name="pemohon_nim" required placeholder="NIM mahasiswa atau NIP dosen" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                        <span style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib terdaftar di database Mahasiswa / Dosen.</span>
+                        <label class="ppb-pm-id-label" style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">NIM (Terdaftar di Database) *</label>
+                        <input type="text" name="pemohon_nim" class="ppb-pm-id-input" required placeholder="cth. 220404501001" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
+                        <span class="ppb-pm-id-hint" style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib NIM yang terdaftar di Master Data Mahasiswa.</span>
                     </div>
-                    <?php else : ?>
-                    <div>
-                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">NIM (Terdaftar di Database) *</label>
-                        <input type="text" name="pemohon_nim" required placeholder="cth. 220404501001" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
-                        <span style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib NIM yang terdaftar di Master Data Mahasiswa.</span>
-                    </div>
-                    <?php endif; ?>
                     <div>
                         <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Nama Lengkap *</label>
                         <input type="text" name="pemohon_nama" required placeholder="Sesuai KRS / Siakad" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
@@ -1036,6 +1030,11 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                             form.querySelector('input[name="tracking_code"]').value = d.tracking_code;
                             form.querySelector('input[name="pemohon_nama"]').value = d.pemohon_nama || '';
                             form.querySelector('input[name="pemohon_nim"]').value = d.pemohon_nim || '';
+                            var peranSelRev = form.querySelector('.ppb-pm-peran-sel');
+                            if (peranSelRev) {
+                                peranSelRev.value = d.pemohon_peran === 'dosen' ? 'dosen' : 'mahasiswa';
+                                syncPeranLabels();
+                            }
                             form.querySelector('input[name="pemohon_email"]').value = d.pemohon_email || '';
                             form.querySelector('input[name="pemohon_wa"]').value = d.pemohon_wa || '';
                             form.querySelector('select[name="unit_jenjang"]').value = d.unit_jenjang || 's1';
@@ -1048,6 +1047,23 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                         });
                     }
                 });
+        }
+
+        function syncPeranLabels(){
+            var sel = form.querySelector('.ppb-pm-peran-sel');
+            var lbl = form.querySelector('.ppb-pm-id-label');
+            var inp = form.querySelector('.ppb-pm-id-input');
+            var hint = form.querySelector('.ppb-pm-id-hint');
+            if (!sel || !lbl || !inp || !hint) return;
+            var isDosen = sel.value === 'dosen';
+            lbl.textContent = isDosen ? 'NIP (Terdaftar di Direktori Dosen) *' : 'NIM (Terdaftar di Database) *';
+            inp.placeholder = isDosen ? 'cth. 198501012010121001' : 'cth. 220404501001';
+            hint.textContent = isDosen ? 'Wajib NIP yang terdaftar di direktori Dosen BK FIP UNM.' : 'Wajib NIM yang terdaftar di Master Data Mahasiswa.';
+        }
+        var peranSel = form.querySelector('.ppb-pm-peran-sel');
+        if (peranSel) {
+            peranSel.addEventListener('change', syncPeranLabels);
+            syncPeranLabels();
         }
 
         trackForm.addEventListener('submit', function(e){
@@ -1214,8 +1230,10 @@ function ppb_pm_render_admin_page() {
                         <?php endif; ?>
                     </td>
                     <td>
-                        <strong><?php echo esc_html($r['pemohon_nama']); ?></strong><br>
-                        NIM: <code><?php echo esc_html($r['pemohon_nim']); ?></code><br>
+                        <?php $is_dosen_row = (($payload['_meta_peran'] ?? 'mahasiswa') === 'dosen'); ?>
+                        <strong><?php echo esc_html($r['pemohon_nama']); ?></strong>
+                        <span style="display:inline-block;margin-left:4px;background:<?php echo $is_dosen_row ? '#EDE9FE' : '#E0F2FE'; ?>;color:<?php echo $is_dosen_row ? '#5B21B6' : '#075985'; ?>;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;"><?php echo $is_dosen_row ? 'Dosen' : 'Mhs'; ?></span><br>
+                        <?php echo $is_dosen_row ? 'NIP' : 'NIM'; ?>: <code><?php echo esc_html($r['pemohon_nim']); ?></code><br>
                         <?php
                         $nama_sys   = (string) ($payload['_meta_nama_sistem'] ?? '');
                         $nama_match = (string) ($payload['_meta_nama_match'] ?? '');
