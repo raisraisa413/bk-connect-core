@@ -1516,7 +1516,174 @@ function ppb_shortcode_jadwal_ujian_list() {
     ob_start();
     $items_json = wp_json_encode($items);
     ?>
-    <section class="ppb-jadwal-wrapper" style="font-family:'Plus Jakarta Sans',sans-serif;color:#1e293b;width:100%;max-width:var(--max-w, 1160px);margin:0 auto;">
+    <section class="ppb-jadwal-wrapper" style="font-family:'Plus Jakarta Sans',sans-serif;color:#1e293b;width:100%;max-width:var(--max-w, 1160px);margin:0 auto;box-sizing:border-box;">
+        <style>
+            .ppb-jadwal-wrapper *,
+            .ppb-jadwal-wrapper *::before,
+            .ppb-jadwal-wrapper *::after {
+                box-sizing: border-box;
+            }
+            .ppb-jadwal-cards-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+                gap: 20px;
+                align-items: stretch;
+            }
+            .ppb-jadwal-card {
+                background: #ffffff;
+                border: 1px solid #E2E8F0;
+                border-radius: 20px;
+                padding: 20px;
+                box-shadow: 0 4px 16px rgba(13,59,34,0.04);
+                flex-direction: column;
+                justify-content: space-between;
+                min-width: 0;
+                max-width: 100%;
+                overflow: hidden;
+                transition: transform 0.2s, box-shadow 0.2s;
+            }
+            .ppb-jadwal-header-badges {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 14px;
+                flex-wrap: wrap;
+            }
+            .ppb-jadwal-header-badges .ppb-jadwal-header-left {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+                min-width: 0;
+            }
+            .ppb-jadwal-wrapper .ppb-sc-badge,
+            .ppb-jadwal-pill {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                height: 24px;
+                padding: 0 10px;
+                border-radius: 9999px;
+                font-size: 10px;
+                font-weight: 700;
+                line-height: 1;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                white-space: nowrap;
+                vertical-align: middle;
+            }
+            .ppb-jadwal-student {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 6px 8px;
+                font-size: 12px;
+                color: #475569;
+                margin-bottom: 16px;
+                min-width: 0;
+            }
+            .ppb-jadwal-student-avatar {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 24px;
+                height: 24px;
+                flex-shrink: 0;
+                border-radius: 50%;
+                background: #E8F0EA;
+                color: #0D3B22;
+                font-weight: 700;
+                font-size: 11px;
+            }
+            .ppb-jadwal-meta-grid,
+            .ppb-jadwal-team-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 10px;
+                align-items: stretch;
+            }
+            .ppb-jadwal-meta-grid {
+                margin-bottom: 14px;
+            }
+            .ppb-jadwal-team-grid {
+                border-top: 1px solid #F1F5F9;
+                padding-top: 14px;
+                font-size: 11px;
+            }
+            .ppb-jadwal-meta-box {
+                background: #FAF8F5;
+                border: 1px solid #EFECE6;
+                border-radius: 12px;
+                padding: 12px;
+                min-width: 0;
+                overflow-wrap: break-word;
+                word-break: break-word;
+            }
+            .ppb-jadwal-team-box {
+                background: #F8FAFC;
+                border: 1px solid #E2E8F0;
+                border-radius: 12px;
+                padding: 12px;
+                min-width: 0;
+                overflow-wrap: break-word;
+                word-break: break-word;
+            }
+            .ppb-jadwal-box-label {
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                display: block;
+                margin-bottom: 4px;
+                line-height: 1.3;
+            }
+            .ppb-jadwal-box-value {
+                font-size: 12px;
+                font-weight: 600;
+                color: #1E293B;
+                line-height: 1.4;
+                overflow-wrap: break-word;
+                word-break: break-word;
+            }
+            .ppb-jadwal-box-sub {
+                font-size: 11px;
+                color: #64748B;
+                margin-top: 3px;
+                line-height: 1.35;
+                display: block;
+            }
+            .ppb-jadwal-card-footer {
+                margin-top: 16px;
+                border-top: 1px solid #F1F5F9;
+                padding-top: 10px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 6px;
+                font-size: 11px;
+                color: #94A3B8;
+            }
+            .ppb-cal-selected-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+                gap: 16px;
+                align-items: stretch;
+            }
+            @media (max-width: 600px) {
+                .ppb-jadwal-card {
+                    padding: 16px;
+                    border-radius: 18px;
+                }
+                .ppb-jadwal-meta-grid,
+                .ppb-jadwal-team-grid {
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 10px;
+                }
+            }
+        </style>
         
         <!-- Quick Counter Pills -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:12px;margin-bottom:24px;">
@@ -1599,7 +1766,7 @@ function ppb_shortcode_jadwal_ujian_list() {
             </div>
 
             <!-- Schedule Cards Grid -->
-            <div id="ppb-jadwal-cards-container" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(360px, 1fr));gap:20px;">
+            <div id="ppb-jadwal-cards-container" class="ppb-jadwal-cards-grid">
                 <?php foreach ($items as $item): 
                     $jm = function_exists('ppb_jadwal_get_jenis_meta')
                         ? ppb_jadwal_get_jenis_meta($item['jenis_ujian'])
@@ -1613,7 +1780,7 @@ function ppb_shortcode_jadwal_ujian_list() {
                     $hari_id = ['Sunday'=>'Minggu','Monday'=>'Senin','Tuesday'=>'Selasa','Wednesday'=>'Rabu','Thursday'=>'Kamis','Friday'=>'Jumat','Saturday'=>'Sabtu'][date('l', $tgl_obj)];
                     $bln_id  = ['Jan'=>'Jan','Feb'=>'Feb','Mar'=>'Mar','Apr'=>'Apr','May'=>'Mei','Jun'=>'Jun','Jul'=>'Jul','Aug'=>'Agu','Sep'=>'Sep','Oct'=>'Okt','Nov'=>'Nov','Dec'=>'Des'][date('M', $tgl_obj)];
                     $tgl_formatted = $hari_id . ', ' . date('d', $tgl_obj) . ' ' . $bln_id . ' ' . date('Y', $tgl_obj);
-                    $unit_badge_html = function_exists('ppb_render_unit_badge') ? ppb_render_unit_badge($item['jenjang']) : '<span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:9999px;background:#E8F0EA;color:#0D3B22;">' . esc_html(strtoupper($item['jenjang'])) . '</span>';
+                    $unit_badge_html = function_exists('ppb_render_unit_badge') ? ppb_render_unit_badge($item['jenjang']) : '<span class="ppb-sc-badge" style="background:#E8F0EA;color:#0D3B22;border:1px solid #BBF7D0;">' . esc_html(strtoupper($item['jenjang'])) . '</span>';
                     $initial_card_display = ($initial_jenjang === 'semua' || $item['jenjang'] === $initial_jenjang) ? 'flex' : 'none';
                 ?>
                 <div class="ppb-jadwal-card" 
@@ -1622,84 +1789,84 @@ function ppb_shortcode_jadwal_ujian_list() {
                      data-group="<?php echo esc_attr($item['jenis_group']); ?>"
                      data-status="<?php echo esc_attr($item['status']); ?>" 
                      data-search="<?php echo esc_attr(strtolower($item['nama_mahasiswa'] . ' ' . $item['nim'] . ' ' . $item['judul_penelitian'] . ' ' . $item['pembimbing_1'] . ' ' . $item['penguji_1'] . ' ' . $badge_label . ' ' . $item['jenjang'])); ?>" 
-                     style="background:#ffffff;border:1px solid #E2E8F0;border-radius:24px;padding:24px;box-shadow:0 4px 16px rgba(13,59,34,0.04);display:<?php echo $initial_card_display; ?>;flex-direction:column;justify-content:space-between;transition:transform 0.2s, box-shadow 0.2s;">
+                     style="display:<?php echo $initial_card_display; ?>;">
                     
-                    <div>
+                    <div style="min-width:0;">
                         <!-- Header Badges -->
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <div class="ppb-jadwal-header-badges">
+                            <div class="ppb-jadwal-header-left">
                                 <?php echo $unit_badge_html; ?>
-                                <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;padding:4px 10px;border-radius:9999px;background:<?php echo esc_attr($badge_bg); ?>;color:<?php echo esc_attr($badge_color); ?>;border:1px solid <?php echo esc_attr($badge_border); ?>;">
+                                <span class="ppb-jadwal-pill" style="background:<?php echo esc_attr($badge_bg); ?>;color:<?php echo esc_attr($badge_color); ?>;border:1px solid <?php echo esc_attr($badge_border); ?>;">
                                     <?php echo esc_html($badge_label); ?>
                                 </span>
                             </div>
 
                             <?php if ($item['status'] === 'terjadwal'): ?>
-                                <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:9999px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:10px;font-weight:700;text-transform:uppercase;">
-                                    <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#059669;"></span> Terjadwal
+                                <span class="ppb-jadwal-pill" style="background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;">
+                                    <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#059669;flex-shrink:0;"></span> Terjadwal
                                 </span>
                             <?php elseif ($item['status'] === 'sedang_berlangsung'): ?>
-                                <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:9999px;background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3;font-size:10px;font-weight:700;text-transform:uppercase;">
-                                    <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#E11D48;"></span> Berlangsung
+                                <span class="ppb-jadwal-pill" style="background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3;">
+                                    <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#E11D48;flex-shrink:0;"></span> Berlangsung
                                 </span>
                             <?php else: ?>
-                                <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:9999px;background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;font-size:10px;font-weight:700;text-transform:uppercase;">
+                                <span class="ppb-jadwal-pill" style="background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;">
                                     ✓ Selesai
                                 </span>
                             <?php endif; ?>
                         </div>
 
                         <!-- Research Title -->
-                        <h3 style="font-family:'Fraunces',Georgia,serif;font-size:17px;font-weight:600;color:#0F172A;line-height:1.35;margin:0 0 12px 0;">
+                        <h3 style="font-family:'Fraunces',Georgia,serif;font-size:17px;font-weight:600;color:#0F172A;line-height:1.35;margin:0 0 12px 0;overflow-wrap:break-word;">
                             <?php echo esc_html($item['judul_penelitian']); ?>
                         </h3>
 
                         <!-- Student Info -->
-                        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#475569;margin-bottom:16px;">
-                            <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#E8F0EA;color:#0D3B22;font-weight:700;font-size:11px;">🎓</span>
+                        <div class="ppb-jadwal-student">
+                            <span class="ppb-jadwal-student-avatar">🎓</span>
                             <strong style="color:#0F172A;"><?php echo esc_html($item['nama_mahasiswa']); ?></strong>
                             <span style="color:#CBD5E1;">•</span>
                             <span style="font-family:monospace;color:#64748B;">NIM: <?php echo esc_html($item['nim']); ?></span>
                         </div>
 
                         <!-- Time & Room Details -->
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
-                            <div style="background:#FAF8F5;border:1px solid #EFECE6;border-radius:12px;padding:10px 12px;">
-                                <span style="font-size:10px;color:#854D0E;font-weight:700;display:block;margin-bottom:2px;">🗓️ TANGGAL & WAKTU</span>
-                                <div style="font-size:12px;font-weight:600;color:#1E293B;"><?php echo esc_html($tgl_formatted); ?></div>
-                                <div style="font-size:11px;color:#64748B;margin-top:2px;"><?php echo esc_html($item['jam_mulai'] . ' - ' . $item['jam_selesai']); ?> WITA</div>
+                        <div class="ppb-jadwal-meta-grid">
+                            <div class="ppb-jadwal-meta-box">
+                                <span class="ppb-jadwal-box-label" style="color:#854D0E;">🗓️ TANGGAL &amp; WAKTU</span>
+                                <div class="ppb-jadwal-box-value"><?php echo esc_html($tgl_formatted); ?></div>
+                                <div class="ppb-jadwal-box-sub"><?php echo esc_html($item['jam_mulai'] . ' - ' . $item['jam_selesai']); ?> WITA</div>
                             </div>
 
-                            <div style="background:#FAF8F5;border:1px solid #EFECE6;border-radius:12px;padding:10px 12px;">
-                                <span style="font-size:10px;color:#0D3B22;font-weight:700;display:block;margin-bottom:2px;">📍 LOKASI / RUANG</span>
-                                <div style="font-size:12px;font-weight:600;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?php echo esc_html($item['ruangan']); ?></div>
+                            <div class="ppb-jadwal-meta-box">
+                                <span class="ppb-jadwal-box-label" style="color:#0D3B22;">📍 LOKASI / RUANG</span>
+                                <div class="ppb-jadwal-box-value"><?php echo esc_html($item['ruangan']); ?></div>
                                 <?php if (!empty($item['link_daring'])): ?>
-                                    <a href="<?php echo esc_url($item['link_daring']); ?>" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#2563EB;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-top:2px;">
+                                    <a href="<?php echo esc_url($item['link_daring']); ?>" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#2563EB;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-top:3px;">
                                         📹 Tautan Daring ↗
                                     </a>
                                 <?php else: ?>
-                                    <span style="font-size:11px;color:#64748B;margin-top:2px;display:block;">Sidang Tatap Muka</span>
+                                    <span class="ppb-jadwal-box-sub">Sidang Tatap Muka</span>
                                 <?php endif; ?>
                             </div>
                         </div>
 
                         <!-- Examiners & Supervisors -->
-                        <div style="border-top:1px solid #F1F5F9;padding-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:11px;">
-                            <div style="background:#F8FAFC;border:1px solid #F1F5F9;border-radius:12px;padding:10px 12px;">
-                                <span style="font-size:9px;font-weight:700;text-transform:uppercase;color:#64748B;letter-spacing:0.04em;display:block;margin-bottom:4px;">TIM PEMBIMBING</span>
-                                <div style="font-weight:500;color:#1E293B;line-height:1.4;">1. <?php echo esc_html($item['pembimbing_1']); ?></div>
-                                <div style="font-weight:500;color:#1E293B;line-height:1.4;margin-top:2px;">2. <?php echo esc_html($item['pembimbing_2']); ?></div>
+                        <div class="ppb-jadwal-team-grid">
+                            <div class="ppb-jadwal-team-box">
+                                <span class="ppb-jadwal-box-label" style="color:#64748B;">TIM PEMBIMBING</span>
+                                <div style="font-weight:500;color:#1E293B;line-height:1.45;">1. <?php echo esc_html($item['pembimbing_1']); ?></div>
+                                <div style="font-weight:500;color:#1E293B;line-height:1.45;margin-top:2px;">2. <?php echo esc_html($item['pembimbing_2']); ?></div>
                             </div>
 
-                            <div style="background:#F8FAFC;border:1px solid #F1F5F9;border-radius:12px;padding:10px 12px;">
-                                <span style="font-size:9px;font-weight:700;text-transform:uppercase;color:#64748B;letter-spacing:0.04em;display:block;margin-bottom:4px;">TIM PENGUJI</span>
-                                <div style="font-weight:500;color:#1E293B;line-height:1.4;">1. <?php echo esc_html($item['penguji_1']); ?></div>
-                                <div style="font-weight:500;color:#1E293B;line-height:1.4;margin-top:2px;">2. <?php echo esc_html($item['penguji_2']); ?></div>
+                            <div class="ppb-jadwal-team-box">
+                                <span class="ppb-jadwal-box-label" style="color:#64748B;">TIM PENGUJI</span>
+                                <div style="font-weight:500;color:#1E293B;line-height:1.45;">1. <?php echo esc_html($item['penguji_1']); ?></div>
+                                <div style="font-weight:500;color:#1E293B;line-height:1.45;margin-top:2px;">2. <?php echo esc_html($item['penguji_2']); ?></div>
                             </div>
                         </div>
                     </div>
 
-                    <div style="margin-top:16px;border-top:1px solid #F1F5F9;padding-top:10px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#94A3B8;">
+                    <div class="ppb-jadwal-card-footer">
                         <span>Jurusan Psikologi Pendidikan &amp; Bimbingan</span>
                         <span style="font-family:monospace;"><?php echo esc_html($item['id']); ?></span>
                     </div>
@@ -1788,7 +1955,7 @@ function ppb_shortcode_jadwal_ujian_list() {
                     </span>
                 </div>
 
-                <div id="ppb-cal-selected-cards" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(340px, 1fr));gap:16px;">
+                <div id="ppb-cal-selected-cards" class="ppb-cal-selected-grid">
                     <!-- Injected dynamically when date clicked -->
                 </div>
             </div>
@@ -2116,29 +2283,29 @@ function ppb_shortcode_jadwal_ujian_list() {
                         statusBadge = '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:9999px;background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;font-size:10px;font-weight:700;text-transform:uppercase;">✓ Selesai</span>';
                     }
 
-                    cardsHtml += '<div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:18px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;">' +
-                        '<div>' +
-                            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;flex-wrap:wrap;">' +
-                                '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
-                                    '<span style="font-size:10px;font-weight:800;padding:3px 7px;border-radius:9999px;background:#E8F0EA;color:#0D3B22;">' + jTag + '</span>' +
-                                    '<span style="font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:9999px;background:' + badgeBg + ';color:' + badgeColor + ';border:1px solid ' + badgeBorder + ';">' + badgeLabel + '</span>' +
+                    cardsHtml += '<div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;max-width:100%;overflow:hidden;">' +
+                        '<div style="min-width:0;">' +
+                            '<div class="ppb-jadwal-header-badges" style="margin-bottom:10px;">' +
+                                '<div class="ppb-jadwal-header-left">' +
+                                    '<span class="ppb-jadwal-pill" style="background:#E8F0EA;color:#0D3B22;border:1px solid #BBF7D0;">' + jTag + '</span>' +
+                                    '<span class="ppb-jadwal-pill" style="background:' + badgeBg + ';color:' + badgeColor + ';border:1px solid ' + badgeBorder + ';">' + badgeLabel + '</span>' +
                                 '</div>' +
                                 statusBadge +
                             '</div>' +
-                            '<h4 style="font-family:\'Fraunces\',Georgia,serif;font-size:16px;font-weight:600;color:#0F172A;margin:0 0 10px 0;line-height:1.35;">' + item.judul_penelitian + '</h4>' +
-                            '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin-bottom:12px;">' +
+                            '<h4 style="font-family:\'Fraunces\',Georgia,serif;font-size:16px;font-weight:600;color:#0F172A;margin:0 0 10px 0;line-height:1.35;overflow-wrap:break-word;">' + item.judul_penelitian + '</h4>' +
+                            '<div class="ppb-jadwal-student" style="margin-bottom:12px;">' +
                                 '<strong style="color:#0F172A;">🎓 ' + item.nama_mahasiswa + '</strong>' +
                                 '<span style="color:#CBD5E1;">•</span>' +
                                 '<span style="font-family:monospace;color:#64748B;">NIM: ' + item.nim + '</span>' +
                             '</div>' +
-                            '<div style="background:#ffffff;border:1px solid #EFECE6;border-radius:10px;padding:10px;margin-bottom:12px;font-size:11px;color:#1E293B;">' +
+                            '<div style="background:#ffffff;border:1px solid #EFECE6;border-radius:12px;padding:12px;margin-bottom:12px;font-size:11px;color:#1E293B;line-height:1.5;overflow-wrap:break-word;">' +
                                 '<div>⏰ <strong>Waktu:</strong> ' + item.jam_mulai + ' - ' + item.jam_selesai + ' WITA</div>' +
                                 '<div style="margin-top:2px;">📍 <strong>Ruang:</strong> ' + item.ruangan + '</div>' +
                                 (item.link_daring ? '<div style="margin-top:4px;"><a href="' + item.link_daring + '" target="_blank" style="color:#2563EB;font-weight:600;text-decoration:none;">📹 Tautan Sidang Zoom ↗</a></div>' : '') +
                             '</div>' +
-                            '<div style="border-top:1px solid #EFECE6;padding-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:10px;color:#475569;">' +
-                                '<div><span style="font-weight:700;color:#64748B;">PEMBIMBING:</span><br>1. ' + item.pembimbing_1 + '<br>2. ' + item.pembimbing_2 + '</div>' +
-                                '<div><span style="font-weight:700;color:#64748B;">PENGUJI:</span><br>1. ' + item.penguji_1 + '<br>2. ' + item.penguji_2 + '</div>' +
+                            '<div class="ppb-jadwal-team-grid" style="border-top:1px solid #EFECE6;">' +
+                                '<div class="ppb-jadwal-team-box" style="background:#ffffff;"><span class="ppb-jadwal-box-label" style="color:#64748B;">TIM PEMBIMBING</span><div style="font-weight:500;color:#1E293B;line-height:1.45;">1. ' + item.pembimbing_1 + '</div><div style="font-weight:500;color:#1E293B;line-height:1.45;margin-top:2px;">2. ' + item.pembimbing_2 + '</div></div>' +
+                                '<div class="ppb-jadwal-team-box" style="background:#ffffff;"><span class="ppb-jadwal-box-label" style="color:#64748B;">TIM PENGUJI</span><div style="font-weight:500;color:#1E293B;line-height:1.45;">1. ' + item.penguji_1 + '</div><div style="font-weight:500;color:#1E293B;line-height:1.45;margin-top:2px;">2. ' + item.penguji_2 + '</div></div>' +
                             '</div>' +
                         '</div>' +
                     '</div>';
