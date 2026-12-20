@@ -2206,9 +2206,47 @@ function ppb_ajax_submit_elibrary() {
         $category = $cats[$cat_slug]['full_label'];
     }
 
-    if (empty($title) || empty($author)) {
-        wp_send_json_error(array('message' => 'Mohon lengkapi judul karya dan nama pengusul.'));
+    $peran     = isset($_POST['peran']) ? sanitize_key(wp_unslash($_POST['peran'])) : 'mahasiswa';
+    if (!in_array($peran, array('mahasiswa', 'dosen'), true)) {
+        $peran = 'mahasiswa';
     }
+    $identitas = isset($_POST['identitas']) ? sanitize_text_field(wp_unslash($_POST['identitas'])) : '';
+
+    if (empty($title) || empty($author) || empty($identitas)) {
+        wp_send_json_error(array('message' => 'Mohon lengkapi judul karya, nama pengusul, dan NIM/NIP.'));
+    }
+
+    $nama_sys = '';
+    $verified_id = $identitas;
+    if ($peran === 'dosen') {
+        if (!function_exists('ppb_surat_lookup_dosen_by_nip')) {
+            wp_send_json_error(array('message' => 'Layanan verifikasi NIP Dosen belum tersedia. Hubungi Admin.'));
+        }
+        $chk = ppb_surat_lookup_dosen_by_nip($identitas);
+        if (empty($chk['found'])) {
+            wp_send_json_error(array('message' => 'NIP tidak ditemukan pada direktori Dosen BK FIP UNM.'));
+        }
+        $verified_id = (string) ($chk['nip'] ?: $identitas);
+        $nama_sys    = (string) ($chk['name'] ?? '');
+    } else {
+        if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+            wp_send_json_error(array('message' => 'Layanan verifikasi Master Data Mahasiswa belum tersedia. Hubungi Admin.'));
+        }
+        $chk = ppb_surat_lookup_mahasiswa_by_nim($identitas);
+        if (empty($chk['found'])) {
+            wp_send_json_error(array('message' => 'NIM tidak terdaftar pada Master Data Mahasiswa Jurusan PPB/BK.'));
+        }
+        $settings = function_exists('ppb_surat_get_settings') ? ppb_surat_get_settings() : array();
+        if (!empty($settings['require_active_student']) && strtolower((string) ($chk['status'] ?? 'aktif')) !== 'aktif') {
+            wp_send_json_error(array('message' => sprintf('Pengajuan ditolak karena status mahasiswa tercatat "%s" (hanya mahasiswa Aktif yang dapat mengajukan).', strtoupper((string) $chk['status']))));
+        }
+        $verified_id = (string) ($chk['nim'] ?: $identitas);
+        $nama_sys    = (string) ($chk['nama'] ?? '');
+    }
+
+    $norm_author = strtolower(trim(preg_replace('/\s+/', ' ', $author)));
+    $norm_sys    = strtolower(trim(preg_replace('/\s+/', ' ', $nama_sys)));
+    $nama_match  = ($nama_sys !== '' && $norm_author === $norm_sys) ? '1' : '0';
 
     if ($cat_slug === 'video' && empty($video_url)) {
         wp_send_json_error(array('message' => 'Mohon masukkan tautan video pembelajaran (YouTube / Vimeo / Google Drive) yang valid.'));
@@ -2227,6 +2265,10 @@ function ppb_ajax_submit_elibrary() {
         'category_slug'  => $cat_slug,
         'category'       => $category,
         'author'         => $author,
+        'peran'          => $peran,
+        'identitas'      => $verified_id,
+        'nama_sistem'    => $nama_sys,
+        'nama_match'     => $nama_match,
         'file_url'       => $file_url,
         'video_url'      => $video_url,
         'video_duration' => $vid_dur,
@@ -2240,9 +2282,12 @@ function ppb_ajax_submit_elibrary() {
     update_option('ppb_elibrary_submissions', array_slice($subs, 0, 150), false);
     delete_transient('ppb_elib_admin_alerts_v2');
 
+    $public_entry = $entry;
+    unset($public_entry['nama_sistem'], $public_entry['nama_match']);
+
     wp_send_json_success(array(
         'ticket'  => $ticket,
-        'entry'   => $entry,
+        'entry'   => $public_entry,
         'message' => 'Pengajuan karya ' . $ticket . ' tercatat untuk kurasi repositori.',
     ));
 }
@@ -2665,7 +2710,12 @@ function ppb_render_elibrary_workspace_html($include_tabs = true) {
                         '<option value="media">🎧 Media, Slide &amp; Referensi Belajar</option>' +
                     '</select></div>' +
                     '<div class="bk-form-group"><label class="bk-form-label" for="sub-jdl">Judul Karya / Materi *</label><input type="text" id="sub-jdl" class="bk-inp" required placeholder="Contoh: Video Praktik Teknik Kursi Kosong Gestalt"></div>' +
-                    '<div class="bk-form-group"><label class="bk-form-label" for="sub-usr">Nama Pengusul / Penyusun *</label><input type="text" id="sub-usr" class="bk-inp" required placeholder="Contoh: Dr. Suciani Latif, M.Pd. · Dosen BK"></div>' +
+                    '<div class="bk-form-group"><label class="bk-form-label" for="sub-peran">Peran Pengusul *</label><select id="sub-peran" class="bk-inp">' +
+                        '<option value="mahasiswa">🎓 Mahasiswa (Verifikasi NIM)</option>' +
+                        '<option value="dosen">👨‍🏫 Dosen (Verifikasi NIP)</option>' +
+                    '</select></div>' +
+                    '<div class="bk-form-group"><label class="bk-form-label" for="sub-id">NIM / NIP (Terdaftar di Database) *</label><input type="text" id="sub-id" class="bk-inp" required placeholder="Masukkan NIM mahasiswa atau NIP dosen"><span style="display:block;font-size:11px;color:#64748b;margin-top:3px;">Wajib terdaftar di Master Data Mahasiswa / Direktori Dosen.</span></div>' +
+                    '<div class="bk-form-group"><label class="bk-form-label" for="sub-usr">Nama Pengusul / Penyusun *</label><input type="text" id="sub-usr" class="bk-inp" required placeholder="Contoh: Dr. Suciani Latif, M.Pd."></div>' +
                     '<div class="bk-form-group" id="sub-grp-video" style="display:none;"><label class="bk-form-label" for="sub-vid">Tautan Video Pembelajaran (YouTube / Vimeo / Drive) *</label><input type="url" id="sub-vid" class="bk-inp" placeholder="https://www.youtube.com/watch?v=..."></div>' +
                     '<div class="bk-form-group" id="sub-grp-duration" style="display:none;"><label class="bk-form-label" for="sub-dur">Durasi Video (Opsional)</label><input type="text" id="sub-dur" class="bk-inp" placeholder="Contoh: 14:25"></div>' +
                     '<div class="bk-form-group" id="sub-grp-article" style="display:none;"><label class="bk-form-label" for="sub-art">Isi Draf Artikel (Opsional jika melampirkan tautan PDF)</label><textarea id="sub-art" class="bk-inp" style="min-height:130px;padding:10px 14px;resize:vertical;" placeholder="Tuliskan isi lengkap atau ringkasan naskah artikel edukasi BK Anda di sini…"></textarea></div>' +
@@ -2839,6 +2889,8 @@ function ppb_render_elibrary_workspace_html($include_tabs = true) {
                 fd.append('title', jdl);
                 fd.append('category_slug', catSlug);
                 fd.append('category', katLabel);
+                fd.append('peran', (document.getElementById('sub-peran') || {}).value || 'mahasiswa');
+                fd.append('identitas', ((document.getElementById('sub-id') || {}).value || '').trim());
                 fd.append('author', usr);
                 fd.append('file_url', lnk);
                 fd.append('video_url', vid);

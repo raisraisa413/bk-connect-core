@@ -511,25 +511,44 @@ function ppb_ajax_pm_submit() {
     $jenjang = isset($_POST['unit_jenjang']) ? sanitize_key(wp_unslash($_POST['unit_jenjang'])) : 's1';
     $raw_p   = isset($_POST['payload']) && is_array($_POST['payload']) ? $_POST['payload'] : [];
 
-    if ($nama === '' || $nim === '') {
-        wp_send_json_error(['message' => 'Nama Lengkap dan NIM wajib diisi.']);
+    $peran   = isset($_POST['pemohon_peran']) ? sanitize_key(wp_unslash($_POST['pemohon_peran'])) : 'mahasiswa';
+    if ($mod !== 'elibrary' || !in_array($peran, ['mahasiswa', 'dosen'], true)) {
+        $peran = 'mahasiswa';
     }
 
-    if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
-        wp_send_json_error(['message' => 'Layanan verifikasi Master Data Mahasiswa belum tersedia. Hubungi Admin.']);
+    if ($nama === '' || $nim === '') {
+        wp_send_json_error(['message' => $peran === 'dosen' ? 'Nama Lengkap dan NIP wajib diisi.' : 'Nama Lengkap dan NIM wajib diisi.']);
     }
-    $chk = ppb_surat_lookup_mahasiswa_by_nim($nim);
-    if (empty($chk['found'])) {
-        wp_send_json_error(['message' => 'NIM tidak terdaftar pada Master Data Mahasiswa Jurusan PPB/BK. Pastikan penulisan NIM benar atau hubungi Tata Usaha jika Anda mahasiswa baru yang belum terdata.']);
-    }
-    $settings = function_exists('ppb_surat_get_settings') ? ppb_surat_get_settings() : [];
-    if (!empty($settings['require_active_student']) && strtolower((string) ($chk['status'] ?? 'aktif')) !== 'aktif') {
-        wp_send_json_error(['message' => sprintf('Pengajuan ditolak karena status mahasiswa tercatat "%s" (hanya mahasiswa Aktif yang dapat mengajukan).', strtoupper((string) $chk['status']))]);
-    }
-    $nim        = $chk['nim'];
+
     $nama_input = $nama;
-    $nama_sys   = (string) ($chk['nama'] ?? '');
-    $jenjang    = !empty($chk['jenjang']) ? sanitize_key($chk['jenjang']) : $jenjang;
+    if ($peran === 'dosen') {
+        if (!function_exists('ppb_surat_lookup_dosen_by_nip')) {
+            wp_send_json_error(['message' => 'Layanan verifikasi NIP Dosen belum tersedia. Hubungi Admin.']);
+        }
+        $chk = ppb_surat_lookup_dosen_by_nip($nim);
+        if (empty($chk['found'])) {
+            wp_send_json_error(['message' => 'NIP tidak ditemukan pada direktori Dosen BK FIP UNM.']);
+        }
+        $nim        = (string) ($chk['nip'] ?: $nim);
+        $nama_sys   = (string) ($chk['name'] ?? '');
+        $status_mhs = 'dosen';
+    } else {
+        if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+            wp_send_json_error(['message' => 'Layanan verifikasi Master Data Mahasiswa belum tersedia. Hubungi Admin.']);
+        }
+        $chk = ppb_surat_lookup_mahasiswa_by_nim($nim);
+        if (empty($chk['found'])) {
+            wp_send_json_error(['message' => 'NIM tidak terdaftar pada Master Data Mahasiswa Jurusan PPB/BK. Pastikan penulisan NIM benar atau hubungi Tata Usaha jika Anda mahasiswa baru yang belum terdata.']);
+        }
+        $settings = function_exists('ppb_surat_get_settings') ? ppb_surat_get_settings() : [];
+        if (!empty($settings['require_active_student']) && strtolower((string) ($chk['status'] ?? 'aktif')) !== 'aktif') {
+            wp_send_json_error(['message' => sprintf('Pengajuan ditolak karena status mahasiswa tercatat "%s" (hanya mahasiswa Aktif yang dapat mengajukan).', strtoupper((string) $chk['status']))]);
+        }
+        $nim        = $chk['nim'];
+        $nama_sys   = (string) ($chk['nama'] ?? '');
+        $jenjang    = !empty($chk['jenjang']) ? sanitize_key($chk['jenjang']) : $jenjang;
+        $status_mhs = (string) ($chk['status'] ?? 'aktif');
+    }
 
     $clean = ppb_pm_sanitize_payload($mod, $raw_p);
     if (is_wp_error($clean)) {
@@ -540,9 +559,10 @@ function ppb_ajax_pm_submit() {
     $norm_cmp = function ($s) {
         return strtolower(trim(preg_replace('/\s+/', ' ', (string) $s)));
     };
+    $clean['_meta_peran']       = $peran;
     $clean['_meta_nama_sistem'] = $nama_sys;
     $clean['_meta_nama_match']  = ($nama_sys !== '' && $norm_cmp($nama_input) === $norm_cmp($nama_sys)) ? '1' : '0';
-    $clean['_meta_status_mhs']  = (string) ($chk['status'] ?? 'aktif');
+    $clean['_meta_status_mhs']  = $status_mhs;
 
     $judul = ppb_pm_extract_title($mod, $nama_input, $clean);
     $code  = ppb_pm_generate_code($mod);
@@ -662,15 +682,32 @@ function ppb_ajax_pm_revise() {
     if ($row['status'] !== 'revision') {
         wp_send_json_error(['message' => 'Pengajuan ini tidak sedang dalam status Perlu Revisi.']);
     }
+    $old_pl = json_decode((string) ($row['payload_json'] ?? '{}'), true) ?: [];
+    $peran  = ($row['module_type'] === 'elibrary' && ($old_pl['_meta_peran'] ?? 'mahasiswa') === 'dosen') ? 'dosen' : 'mahasiswa';
+
     if ($nim === '' || strtoupper(preg_replace('/\s+/', '', $nim)) !== strtoupper(preg_replace('/\s+/', '', $row['pemohon_nim']))) {
-        wp_send_json_error(['message' => 'NIM wajib diisi dan harus cocok dengan pengajuan asal.']);
+        wp_send_json_error(['message' => ($peran === 'dosen' ? 'NIP' : 'NIM') . ' wajib diisi dan harus cocok dengan pengajuan asal.']);
     }
-    if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
-        wp_send_json_error(['message' => 'Layanan verifikasi Master Data Mahasiswa belum tersedia. Hubungi Admin.']);
-    }
-    $chk = ppb_surat_lookup_mahasiswa_by_nim($nim);
-    if (empty($chk['found'])) {
-        wp_send_json_error(['message' => 'NIM tidak terdaftar pada Master Data Mahasiswa Jurusan PPB/BK.']);
+    if ($peran === 'dosen') {
+        if (!function_exists('ppb_surat_lookup_dosen_by_nip')) {
+            wp_send_json_error(['message' => 'Layanan verifikasi NIP Dosen belum tersedia. Hubungi Admin.']);
+        }
+        $chk = ppb_surat_lookup_dosen_by_nip($nim);
+        if (empty($chk['found'])) {
+            wp_send_json_error(['message' => 'NIP tidak ditemukan pada direktori Dosen BK FIP UNM.']);
+        }
+        $nama_sys   = (string) ($chk['name'] ?? '');
+        $status_mhs = 'dosen';
+    } else {
+        if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+            wp_send_json_error(['message' => 'Layanan verifikasi Master Data Mahasiswa belum tersedia. Hubungi Admin.']);
+        }
+        $chk = ppb_surat_lookup_mahasiswa_by_nim($nim);
+        if (empty($chk['found'])) {
+            wp_send_json_error(['message' => 'NIM tidak terdaftar pada Master Data Mahasiswa Jurusan PPB/BK.']);
+        }
+        $nama_sys   = (string) ($chk['nama'] ?? '');
+        $status_mhs = (string) ($chk['status'] ?? 'aktif');
     }
 
     $clean = ppb_pm_sanitize_payload($row['module_type'], $raw_p);
@@ -679,13 +716,13 @@ function ppb_ajax_pm_revise() {
     }
 
     $new_nama = $nama !== '' ? $nama : $row['pemohon_nama'];
-    $nama_sys = (string) ($chk['nama'] ?? '');
     $norm_cmp = function ($s) {
         return strtolower(trim(preg_replace('/\s+/', ' ', (string) $s)));
     };
+    $clean['_meta_peran']       = $peran;
     $clean['_meta_nama_sistem'] = $nama_sys;
     $clean['_meta_nama_match']  = ($nama_sys !== '' && $norm_cmp($new_nama) === $norm_cmp($nama_sys)) ? '1' : '0';
-    $clean['_meta_status_mhs']  = (string) ($chk['status'] ?? 'aktif');
+    $clean['_meta_status_mhs']  = $status_mhs;
     $judul    = ppb_pm_extract_title($row['module_type'], $new_nama, $clean);
 
     $wpdb->update($table, [
@@ -771,11 +808,26 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                 <?php endif; ?>
 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px;">
+                    <?php if ($locked === 'elibrary') : ?>
+                    <div>
+                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Peran Pengusul *</label>
+                        <select name="pemohon_peran" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
+                            <option value="mahasiswa">🎓 Mahasiswa (NIM)</option>
+                            <option value="dosen">👨‍🏫 Dosen (NIP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">NIM / NIP (Terdaftar) *</label>
+                        <input type="text" name="pemohon_nim" required placeholder="NIM mahasiswa atau NIP dosen" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
+                        <span style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib terdaftar di database Mahasiswa / Dosen.</span>
+                    </div>
+                    <?php else : ?>
                     <div>
                         <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">NIM (Terdaftar di Database) *</label>
                         <input type="text" name="pemohon_nim" required placeholder="cth. 220404501001" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
                         <span style="display:block;font-size:11px;color:#6B7280;margin-top:3px;">Wajib NIM yang terdaftar di Master Data Mahasiswa.</span>
                     </div>
+                    <?php endif; ?>
                     <div>
                         <label style="display:block;font-size:12px;font-weight:700;color:#0D3B22;margin-bottom:5px;">Nama Lengkap *</label>
                         <input type="text" name="pemohon_nama" required placeholder="Sesuai KRS / Siakad" style="width:100%;padding:10px 12px;border:1.5px solid #D1D5DB;border-radius:9px;font-size:13.5px;box-sizing:border-box;">
