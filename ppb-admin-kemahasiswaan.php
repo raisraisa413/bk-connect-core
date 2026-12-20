@@ -2000,6 +2000,9 @@ function ppb_shortcode_prestasi_list() {
     })();
     </script>
     <?php
+    if (function_exists('ppb_pm_render_inline_cta')) {
+        echo ppb_pm_render_inline_cta('prestasi');
+    }
     return ob_get_clean();
 }
 }
@@ -2295,6 +2298,9 @@ function ppb_shortcode_karya_list() {
     })();
     </script>
     <?php
+    if (function_exists('ppb_pm_render_inline_cta')) {
+        echo ppb_pm_render_inline_cta('karya');
+    }
     return ob_get_clean();
 }
 }

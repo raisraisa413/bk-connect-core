@@ -3624,6 +3624,9 @@ function ppb_shortcode_lab_bidang($atts = []) {
     })();
     </script>
     <?php
+    if (function_exists('ppb_pm_render_inline_cta')) {
+        echo ppb_pm_render_inline_cta('lab_bk');
+    }
     return ob_get_clean();
 }
 }

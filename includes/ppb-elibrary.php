@@ -2432,6 +2432,7 @@ function ppb_render_elibrary_workspace_html($include_tabs = true) {
                 </div>
                 <button type="button" class="bk-btn bk-btn-gold" id="bk-elib-open-submit">Ajukan Karya ke E-Library →</button>
             </aside>
+            <?php if (function_exists('ppb_pm_render_inline_cta')) echo ppb_pm_render_inline_cta('elibrary'); ?>
         <?php endif; ?>
 
         <!-- Slide-over Drawer Pengajuan Karya 6 Tipe -->

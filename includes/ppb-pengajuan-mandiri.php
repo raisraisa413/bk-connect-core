@@ -1175,3 +1175,42 @@ function ppb_pm_render_admin_page() {
     <?php
 }
 }
+
+/* ========================================================================== */
+/* 6. HELPER CTA COLLAPSIBLE UNTUK MASING-MASING HALAMAN MODUL                */
+/* ========================================================================== */
+
+if (!function_exists('ppb_pm_render_inline_cta')) {
+function ppb_pm_render_inline_cta($modul) {
+    $mods = ppb_pm_modules();
+    if (!isset($mods[$modul])) {
+        return '';
+    }
+    $meta   = $mods[$modul];
+    $kode   = isset($_GET['kode']) ? strtoupper(sanitize_text_field(wp_unslash($_GET['kode']))) : '';
+    $is_open = ($kode !== '' && strpos($kode, $meta['prefix'] . '-') === 0);
+
+    ob_start();
+    ?>
+    <details class="ppb-pm-inline-cta"<?php echo $is_open ? ' open' : ''; ?> style="margin:24px 0;border:1.5px solid #D4E3D8;border-radius:16px;background:#FAF8F5;overflow:hidden;font-family:'Plus Jakarta Sans',sans-serif;">
+        <summary style="list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;background:#F0F6F2;">
+            <div>
+                <strong style="display:block;font-size:15px;color:#0D3B22;">
+                    <?php echo esc_html($meta['icon'] . ' ' . $meta['label']); ?> (Mandiri Tanpa Login)
+                </strong>
+                <span style="font-size:12.5px;color:#4B5563;">
+                    <?php echo esc_html($meta['desc']); ?> Dapat kode tracking untuk cek status &amp; revisi.
+                </span>
+            </div>
+            <span style="display:inline-flex;align-items:center;gap:6px;background:#0D3B22;color:#F5B82E;padding:9px 15px;border-radius:10px;font-size:12.5px;font-weight:800;white-space:nowrap;">
+                Ajukan / Cek Kode ▾
+            </span>
+        </summary>
+        <div style="padding:4px 16px 16px;background:#fff;">
+            <?php echo ppb_render_pengajuan_mandiri_shortcode(['modul' => $modul]); ?>
+        </div>
+    </details>
+    <?php
+    return ob_get_clean();
+}
+}

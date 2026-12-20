@@ -1110,6 +1110,9 @@ function ppb_render_berita_grid_swiss() {
         </script>
     </section>
     <?php
+    if (function_exists('ppb_pm_render_inline_cta')) {
+        echo ppb_pm_render_inline_cta('berita');
+    }
     return ob_get_clean();
 }
 }

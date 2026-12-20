@@ -2364,6 +2364,9 @@ function ppb_shortcode_jadwal_ujian_list() {
         </script>
     </section>
     <?php
+    if (function_exists('ppb_pm_render_inline_cta')) {
+        echo ppb_pm_render_inline_cta('jadwal');
+    }
     return ob_get_clean();
 }
 }
