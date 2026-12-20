@@ -3648,20 +3648,38 @@ function ppb_ajax_submit_lab_pendaftaran() {
     $catatan = sanitize_textarea_field(wp_unslash($_POST['catatan'] ?? ''));
 
     if ($nama === '' || $nim === '' || $kontak === '') {
-        wp_send_json_error(['message' => 'Nama, NIM/Status, dan Kontak wajib diisi.']);
+        wp_send_json_error(['message' => 'Nama, NIM, dan Kontak wajib diisi.']);
     }
+
+    if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+        wp_send_json_error(['message' => 'Layanan verifikasi Master Data Mahasiswa belum tersedia. Hubungi Admin.']);
+    }
+    $chk = ppb_surat_lookup_mahasiswa_by_nim($nim);
+    if (empty($chk['found'])) {
+        wp_send_json_error(['message' => 'NIM tidak terdaftar pada Master Data Mahasiswa Jurusan PPB/BK.']);
+    }
+    $settings = function_exists('ppb_surat_get_settings') ? ppb_surat_get_settings() : [];
+    if (!empty($settings['require_active_student']) && strtolower((string) ($chk['status'] ?? 'aktif')) !== 'aktif') {
+        wp_send_json_error(['message' => sprintf('Pengajuan ditolak karena status mahasiswa tercatat "%s" (hanya mahasiswa Aktif yang dapat mengajukan).', strtoupper((string) $chk['status']))]);
+    }
+    $nama_sys   = (string) ($chk['nama'] ?? '');
+    $norm_nama  = strtolower(trim(preg_replace('/\s+/', ' ', $nama)));
+    $norm_sys   = strtolower(trim(preg_replace('/\s+/', ' ', $nama_sys)));
+    $nama_match = ($nama_sys !== '' && $norm_nama === $norm_sys) ? '1' : '0';
 
     $list = get_option('ppb_lab_pendaftaran_list', []);
     if (!is_array($list)) $list = [];
     array_unshift($list, [
-        'waktu'   => current_time('Y-m-d H:i'),
-        'bidang'  => $bidang,
-        'program' => $program,
-        'nama'    => $nama,
-        'nim'     => $nim,
-        'kontak'  => $kontak,
-        'catatan' => $catatan,
-        'status'  => 'Menunggu',
+        'waktu'       => current_time('Y-m-d H:i'),
+        'bidang'      => $bidang,
+        'program'     => $program,
+        'nama'        => $nama,
+        'nama_sistem' => $nama_sys,
+        'nama_match'  => $nama_match,
+        'nim'         => $chk['nim'],
+        'kontak'      => $kontak,
+        'catatan'     => $catatan,
+        'status'      => 'Menunggu',
     ]);
     update_option('ppb_lab_pendaftaran_list', array_slice($list, 0, 200), false);
 

@@ -526,22 +526,31 @@ function ppb_ajax_pm_submit() {
     if (!empty($settings['require_active_student']) && strtolower((string) ($chk['status'] ?? 'aktif')) !== 'aktif') {
         wp_send_json_error(['message' => sprintf('Pengajuan ditolak karena status mahasiswa tercatat "%s" (hanya mahasiswa Aktif yang dapat mengajukan).', strtoupper((string) $chk['status']))]);
     }
-    $nim     = $chk['nim'];
-    $nama    = !empty($chk['nama']) ? $chk['nama'] : $nama;
-    $jenjang = !empty($chk['jenjang']) ? sanitize_key($chk['jenjang']) : $jenjang;
+    $nim        = $chk['nim'];
+    $nama_input = $nama;
+    $nama_sys   = (string) ($chk['nama'] ?? '');
+    $jenjang    = !empty($chk['jenjang']) ? sanitize_key($chk['jenjang']) : $jenjang;
 
     $clean = ppb_pm_sanitize_payload($mod, $raw_p);
     if (is_wp_error($clean)) {
         wp_send_json_error(['message' => $clean->get_error_message()]);
     }
 
-    $judul = ppb_pm_extract_title($mod, $nama, $clean);
+    // Simpan perbandingan nama untuk verifikasi admin (tidak dikirim balik ke publik)
+    $norm_cmp = function ($s) {
+        return strtolower(trim(preg_replace('/\s+/', ' ', (string) $s)));
+    };
+    $clean['_meta_nama_sistem'] = $nama_sys;
+    $clean['_meta_nama_match']  = ($nama_sys !== '' && $norm_cmp($nama_input) === $norm_cmp($nama_sys)) ? '1' : '0';
+    $clean['_meta_status_mhs']  = (string) ($chk['status'] ?? 'aktif');
+
+    $judul = ppb_pm_extract_title($mod, $nama_input, $clean);
     $code  = ppb_pm_generate_code($mod);
 
     $ok = $wpdb->insert($table, [
         'tracking_code'  => $code,
         'module_type'    => $mod,
-        'pemohon_nama'   => $nama,
+        'pemohon_nama'   => $nama_input,
         'pemohon_nim'    => $nim,
         'pemohon_email'  => $email,
         'pemohon_wa'     => $wa,
@@ -593,8 +602,16 @@ function ppb_ajax_pm_track() {
         wp_send_json_error(['message' => 'Kode Tracking tidak ditemukan. Periksa kembali penulisan kode Anda.']);
     }
 
-    $mods  = ppb_pm_modules();
-    $badge = ppb_pm_status_badge($row['status']);
+    $mods    = ppb_pm_modules();
+    $badge   = ppb_pm_status_badge($row['status']);
+    $raw_pl  = json_decode((string) ($row['payload_json'] ?? '{}'), true) ?: [];
+    $pub_pl  = [];
+    foreach ($raw_pl as $pk => $pv) {
+        if (strpos((string) $pk, '_meta_') === 0) {
+            continue;
+        }
+        $pub_pl[$pk] = $pv;
+    }
     wp_send_json_success([
         'tracking_code'  => $row['tracking_code'],
         'module_type'    => $row['module_type'],
@@ -605,7 +622,7 @@ function ppb_ajax_pm_track() {
         'pemohon_wa'     => $row['pemohon_wa'],
         'unit_jenjang'   => $row['unit_jenjang'],
         'judul'          => $row['judul'],
-        'payload'        => json_decode((string) ($row['payload_json'] ?? '{}'), true) ?: [],
+        'payload'        => $pub_pl,
         'status'         => $row['status'],
         'status_label'   => $badge['label'],
         'status_bg'      => $badge['bg'],
@@ -662,6 +679,13 @@ function ppb_ajax_pm_revise() {
     }
 
     $new_nama = $nama !== '' ? $nama : $row['pemohon_nama'];
+    $nama_sys = (string) ($chk['nama'] ?? '');
+    $norm_cmp = function ($s) {
+        return strtolower(trim(preg_replace('/\s+/', ' ', (string) $s)));
+    };
+    $clean['_meta_nama_sistem'] = $nama_sys;
+    $clean['_meta_nama_match']  = ($nama_sys !== '' && $norm_cmp($new_nama) === $norm_cmp($nama_sys)) ? '1' : '0';
+    $clean['_meta_status_mhs']  = (string) ($chk['status'] ?? 'aktif');
     $judul    = ppb_pm_extract_title($row['module_type'], $new_nama, $clean);
 
     $wpdb->update($table, [
@@ -1139,7 +1163,19 @@ function ppb_pm_render_admin_page() {
                     </td>
                     <td>
                         <strong><?php echo esc_html($r['pemohon_nama']); ?></strong><br>
-                        NIM: <?php echo esc_html($r['pemohon_nim']); ?><br>
+                        NIM: <code><?php echo esc_html($r['pemohon_nim']); ?></code><br>
+                        <?php
+                        $nama_sys   = (string) ($payload['_meta_nama_sistem'] ?? '');
+                        $nama_match = (string) ($payload['_meta_nama_match'] ?? '');
+                        if ($nama_sys !== '') :
+                            if ($nama_match === '1') : ?>
+                                <span style="display:inline-block;margin-top:3px;background:#DCFCE7;color:#166534;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:700;">✅ Cocok dgn Sistem</span><br>
+                            <?php else : ?>
+                                <span style="display:inline-block;margin-top:3px;background:#FEF3C7;color:#92400E;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:700;">⚠️ Beda dgn Sistem</span><br>
+                                <span style="font-size:11px;color:#92400E;">Sistem: <strong><?php echo esc_html($nama_sys); ?></strong></span><br>
+                            <?php endif;
+                        endif;
+                        ?>
                         <?php if ($r['pemohon_wa']) echo esc_html($r['pemohon_wa']) . '<br>'; ?>
                         <span style="font-size:11px;color:#6B7280;"><?php echo esc_html($r['updated_at']); ?></span>
                     </td>
@@ -1148,7 +1184,7 @@ function ppb_pm_render_admin_page() {
                         <details style="margin-top:6px;">
                             <summary style="cursor:pointer;color:#0D3B22;font-size:12px;">Lihat isian lengkap</summary>
                             <div style="font-size:12px;margin-top:6px;background:#F9FAFB;padding:8px;border-radius:6px;">
-                                <?php foreach ($payload as $pk => $pv) : if ($pv === '') continue; ?>
+                                <?php foreach ($payload as $pk => $pv) : if ($pv === '' || strpos((string) $pk, '_meta_') === 0) continue; ?>
                                     <div style="margin-bottom:4px;"><strong><?php echo esc_html($pk); ?>:</strong> <?php echo preg_match('/^https?:\/\//i', (string) $pv) ? '<a href="' . esc_url($pv) . '" target="_blank" rel="noopener">' . esc_html($pv) . '</a>' : nl2br(esc_html((string) $pv)); ?></div>
                                 <?php endforeach; ?>
                             </div>
