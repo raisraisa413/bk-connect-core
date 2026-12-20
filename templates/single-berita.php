@@ -242,6 +242,29 @@ while (have_posts()) : the_post();
 .ppb-article-body li {
     margin-bottom: 0.5em;
 }
+.ppb-article-body figure {
+    margin: 26px 0;
+    background: #FAF8F5;
+    border: 1px solid #D4E3D8;
+    border-radius: 16px;
+    overflow: hidden;
+}
+.ppb-article-body figure img {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+}
+.ppb-article-body figcaption {
+    padding: 10px 16px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #4B5563;
+    font-style: italic;
+    text-align: center;
+    background: #FAF8F5;
+    border-top: 1px solid #E5E7EB;
+}
 </style>
 
 <?php

@@ -110,8 +110,8 @@ function ppb_pm_modules() {
             'fields'      => [
                 ['key' => 'judul', 'label' => 'Judul Berita / Artikel', 'type' => 'text', 'required' => true, 'placeholder' => 'Judul berita yang jelas & informatif'],
                 ['key' => 'ringkasan', 'label' => 'Ringkasan Singkat (1-2 kalimat)', 'type' => 'textarea', 'required' => true, 'placeholder' => 'Ringkasan yang akan muncul di kartu berita'],
-                ['key' => 'konten', 'label' => 'Isi Berita Lengkap', 'type' => 'textarea', 'rows' => 6, 'required' => true, 'placeholder' => 'Tuliskan isi berita (minimal 80 karakter)...'],
-                ['key' => 'link_foto', 'label' => 'Link Foto Dokumentasi (Google Drive)', 'type' => 'url', 'required' => false, 'placeholder' => 'https://drive.google.com/...'],
+                ['key' => 'konten', 'label' => 'Isi Berita Lengkap', 'type' => 'textarea', 'rows' => 10, 'required' => true, 'placeholder' => 'Tuliskan isi berita (minimal 40 karakter). Gunakan tombol format di atas untuk tebal, miring, subjudul, kutipan, daftar, atau sisipkan foto di tengah paragraf...'],
+                ['key' => 'link_foto', 'label' => 'Link Folder Dokumentasi Lengkap (Google Drive, Opsional)', 'type' => 'url', 'required' => false, 'placeholder' => 'https://drive.google.com/...'],
             ],
         ],
         'prestasi' => [
@@ -346,6 +346,427 @@ function ppb_pm_extract_title($module_type, $nama, $payload) {
 }
 
 /* ========================================================================== */
+/* 1b. HELPER UPLOAD GAMBAR STAGING & FORMATTER BERITA                        */
+/* ========================================================================== */
+
+if (!function_exists('ppb_pm_staging_dir')) {
+function ppb_pm_staging_dir() {
+    $upload = wp_upload_dir();
+    $dir    = trailingslashit($upload['basedir']) . 'ppb-pm-staging';
+    $url    = trailingslashit($upload['baseurl']) . 'ppb-pm-staging';
+    if (!file_exists($dir)) {
+        wp_mkdir_p($dir);
+    }
+    $idx = $dir . '/index.php';
+    if (!file_exists($idx)) {
+        @file_put_contents($idx, "<?php // Silence is golden.\n");
+    }
+    $ht = $dir . '/.htaccess';
+    if (!file_exists($ht)) {
+        $rules = "Options -Indexes\n<FilesMatch \"\\.(php|phtml|php\\d|phar|cgi|pl|py|sh)$\">\n    Require all denied\n</FilesMatch>\n";
+        @file_put_contents($ht, $rules);
+    }
+    return ['dir' => $dir, 'url' => $url];
+}
+}
+
+if (!function_exists('ppb_pm_handle_image_upload')) {
+function ppb_pm_handle_image_upload($file_arr, $max_bytes = 3145728) {
+    if (!is_array($file_arr) || empty($file_arr['name']) || empty($file_arr['tmp_name'])) {
+        return null;
+    }
+    $err = isset($file_arr['error']) ? (int) $file_arr['error'] : UPLOAD_ERR_NO_FILE;
+    if ($err === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($err !== UPLOAD_ERR_OK) {
+        return new WP_Error('upload_err', 'Gagal mengunggah gambar. Pastikan ukuran file maksimal 3 MB.');
+    }
+    $size = isset($file_arr['size']) ? (int) $file_arr['size'] : 0;
+    if ($size <= 0 || $size > $max_bytes) {
+        return new WP_Error('file_too_large', 'Ukuran gambar maksimal 3 MB.');
+    }
+    $allowed_mimes = [
+        'jpg|jpeg|jpe' => 'image/jpeg',
+        'png'          => 'image/png',
+        'webp'         => 'image/webp',
+    ];
+    $check = wp_check_filetype_and_ext($file_arr['tmp_name'], $file_arr['name'], $allowed_mimes);
+    if (empty($check['ext']) || empty($check['type']) || !in_array($check['type'], $allowed_mimes, true)) {
+        return new WP_Error('invalid_mime', 'Format gambar harus JPG, PNG, atau WebP.');
+    }
+    $img_info = @getimagesize($file_arr['tmp_name']);
+    if (!$img_info || empty($img_info['mime']) || !in_array($img_info['mime'], $allowed_mimes, true)) {
+        return new WP_Error('invalid_image', 'File yang diunggah bukan gambar yang valid.');
+    }
+
+    $staging = ppb_pm_staging_dir();
+    $ext     = strtolower($check['ext']);
+    if ($ext === 'jpe' || $ext === 'jpeg') {
+        $ext = 'jpg';
+    }
+    $rand     = strtolower(wp_generate_password(10, false, false));
+    $filename = 'pm-' . current_time('Ymd-His') . '-' . $rand . '.' . $ext;
+    $dest     = trailingslashit($staging['dir']) . $filename;
+
+    $moved = is_uploaded_file($file_arr['tmp_name'])
+        ? @move_uploaded_file($file_arr['tmp_name'], $dest)
+        : @copy($file_arr['tmp_name'], $dest);
+
+    if (!$moved || !file_exists($dest)) {
+        return new WP_Error('move_failed', 'Server tidak dapat menyimpan gambar sementara.');
+    }
+    @chmod($dest, 0644);
+
+    return [
+        'file' => $filename,
+        'url'  => trailingslashit($staging['url']) . $filename,
+    ];
+}
+}
+
+if (!function_exists('ppb_pm_delete_staging_file')) {
+function ppb_pm_delete_staging_file($basename) {
+    $basename = basename(trim((string) $basename));
+    if ($basename === '' || strpos($basename, 'pm-') !== 0) {
+        return;
+    }
+    $staging = ppb_pm_staging_dir();
+    $path    = trailingslashit($staging['dir']) . $basename;
+    if (file_exists($path) && is_file($path)) {
+        @unlink($path);
+    }
+}
+}
+
+if (!function_exists('ppb_pm_delete_staging_files_from_payload')) {
+function ppb_pm_delete_staging_files_from_payload($payload) {
+    if (!is_array($payload)) {
+        return;
+    }
+    if (!empty($payload['cover_image']['file'])) {
+        ppb_pm_delete_staging_file($payload['cover_image']['file']);
+    }
+    if (!empty($payload['inline_images']) && is_array($payload['inline_images'])) {
+        foreach ($payload['inline_images'] as $img) {
+            if (!empty($img['file'])) {
+                ppb_pm_delete_staging_file($img['file']);
+            }
+        }
+    }
+}
+}
+
+if (!function_exists('ppb_pm_sideload_staging_image')) {
+function ppb_pm_sideload_staging_image($item, $post_id, $caption = '') {
+    $result = ['attach_id' => 0, 'url' => '', 'caption' => (string) $caption];
+    if (!is_array($item)) {
+        return $result;
+    }
+    $file = isset($item['file']) ? basename(trim((string) $item['file'])) : '';
+    $url  = isset($item['url']) ? esc_url_raw(trim((string) $item['url'])) : '';
+
+    if ($file !== '' && strpos($file, 'pm-') === 0) {
+        $staging = ppb_pm_staging_dir();
+        $src     = trailingslashit($staging['dir']) . $file;
+        if (file_exists($src) && is_file($src)) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+            require_once ABSPATH . 'wp-admin/includes/media.php';
+            require_once ABSPATH . 'wp-admin/includes/image.php';
+
+            $tmp = wp_tempnam($file);
+            if ($tmp && @copy($src, $tmp)) {
+                $file_array = [
+                    'name'     => $file,
+                    'tmp_name' => $tmp,
+                ];
+                $att_id = media_handle_sideload($file_array, (int) $post_id, $caption);
+                if (!is_wp_error($att_id) && $att_id > 0) {
+                    if ($caption !== '') {
+                        wp_update_post([
+                            'ID'           => $att_id,
+                            'post_excerpt' => $caption,
+                        ]);
+                        update_post_meta($att_id, '_wp_attachment_image_alt', $caption);
+                    }
+                    @unlink($src);
+                    $result['attach_id'] = (int) $att_id;
+                    $result['url']       = wp_get_attachment_image_url($att_id, 'large') ?: wp_get_attachment_url($att_id);
+                    return $result;
+                }
+                @unlink($tmp);
+            }
+        }
+    }
+
+    if ($url !== '' && preg_match('/^https?:\/\//i', $url)) {
+        $result['url'] = $url;
+    }
+    return $result;
+}
+}
+
+if (!function_exists('ppb_pm_build_figure_html')) {
+function ppb_pm_build_figure_html($img_data, $extra_class = '') {
+    $url = isset($img_data['url']) ? esc_url($img_data['url']) : '';
+    if ($url === '') {
+        return '';
+    }
+    $cap    = trim((string) ($img_data['caption'] ?? ''));
+    $att_id = isset($img_data['attach_id']) ? (int) $img_data['attach_id'] : 0;
+    $cls    = trim('wp-block-image size-large ' . $extra_class);
+    $img_cl = $att_id > 0 ? ' class="wp-image-' . $att_id . '"' : '';
+    $html   = '<figure class="' . esc_attr($cls) . '"><img src="' . $url . '" alt="' . esc_attr($cap !== '' ? $cap : 'Dokumentasi berita') . '"' . $img_cl . ' />';
+    if ($cap !== '') {
+        $html .= '<figcaption>' . esc_html($cap) . '</figcaption>';
+    }
+    $html .= '</figure>';
+    return $html;
+}
+}
+
+if (!function_exists('ppb_pm_format_inline_text')) {
+function ppb_pm_format_inline_text($text) {
+    $safe = esc_html((string) $text);
+    // **tebal**
+    $safe = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $safe);
+    // *miring* (hindari karakter spasi di tepi)
+    $safe = preg_replace('/(?<!\*)\*([^\s*](?:.*?[^\s*])?)\*(?!\*)/s', '<em>$1</em>', $safe);
+    return $safe;
+}
+}
+
+if (!function_exists('ppb_pm_format_berita_content')) {
+function ppb_pm_format_berita_content($raw, $inline_images_map = []) {
+    $raw   = str_replace(["\r\n", "\r"], "\n", (string) $raw);
+    $lines = explode("\n", $raw);
+    $out   = [];
+    $used  = [];
+    $list  = [];
+    $para  = [];
+
+    $flush_list = function () use (&$list, &$out) {
+        if (!empty($list)) {
+            $out[] = '<ul>' . implode('', $list) . '</ul>';
+            $list  = [];
+        }
+    };
+    $flush_para = function () use (&$para, &$out) {
+        if (!empty($para)) {
+            $out[] = '<p>' . implode('<br />', $para) . '</p>';
+            $para  = [];
+        }
+    };
+
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            $flush_list();
+            $flush_para();
+            continue;
+        }
+        // Baris marker foto tunggal: [foto1]
+        if (preg_match('/^\[(foto\d+)\]$/i', $trimmed, $m)) {
+            $flush_list();
+            $flush_para();
+            $key = strtolower($m[1]);
+            if (!empty($inline_images_map[$key]['url'])) {
+                $out[]      = ppb_pm_build_figure_html($inline_images_map[$key], 'ppb-pm-inline-figure');
+                $used[$key] = true;
+            }
+            continue;
+        }
+        // Subjudul ## atau ###
+        if (preg_match('/^###\s+(.+)$/', $trimmed, $m)) {
+            $flush_list();
+            $flush_para();
+            $out[] = '<h3>' . ppb_pm_format_inline_text($m[1]) . '</h3>';
+            continue;
+        }
+        if (preg_match('/^##\s+(.+)$/', $trimmed, $m)) {
+            $flush_list();
+            $flush_para();
+            $out[] = '<h2>' . ppb_pm_format_inline_text($m[1]) . '</h2>';
+            continue;
+        }
+        // Kutipan > ...
+        if (preg_match('/^>\s*(.+)$/', $trimmed, $m)) {
+            $flush_list();
+            $flush_para();
+            $out[] = '<blockquote><p>' . ppb_pm_format_inline_text($m[1]) . '</p></blockquote>';
+            continue;
+        }
+        // Daftar poin - ... atau * ...
+        if (preg_match('/^[-*]\s+(.+)$/', $trimmed, $m)) {
+            $flush_para();
+            $list[] = '<li>' . ppb_pm_format_inline_text($m[1]) . '</li>';
+            continue;
+        }
+
+        $flush_list();
+        // Dukung marker [fotoN] di tengah baris paragraf
+        if (preg_match('/\[(foto\d+)\]/i', $trimmed)) {
+            $parts = preg_split('/(\[foto\d+\])/i', $trimmed, -1, PREG_SPLIT_DELIM_CAPTURE);
+            foreach ($parts as $part) {
+                $pt = trim($part);
+                if ($pt === '') {
+                    continue;
+                }
+                if (preg_match('/^\[(foto\d+)\]$/i', $pt, $mm)) {
+                    $flush_para();
+                    $key = strtolower($mm[1]);
+                    if (!empty($inline_images_map[$key]['url'])) {
+                        $out[]      = ppb_pm_build_figure_html($inline_images_map[$key], 'ppb-pm-inline-figure');
+                        $used[$key] = true;
+                    }
+                } else {
+                    $para[] = ppb_pm_format_inline_text($pt);
+                }
+            }
+            $flush_para();
+            continue;
+        }
+
+        $para[] = ppb_pm_format_inline_text($trimmed);
+    }
+
+    $flush_list();
+    $flush_para();
+
+    // Lampirkan foto isi yang belum disisipkan via marker agar tidak ada foto hilang
+    foreach ($inline_images_map as $key => $img_data) {
+        if (empty($used[$key]) && !empty($img_data['url'])) {
+            $out[] = ppb_pm_build_figure_html($img_data, 'ppb-pm-inline-figure');
+        }
+    }
+
+    return wp_kses_post(implode("\n\n", $out));
+}
+}
+
+if (!function_exists('ppb_pm_process_berita_media_from_request')) {
+function ppb_pm_process_berita_media_from_request($existing_payload = []) {
+    $staging     = ppb_pm_staging_dir();
+    $allowed_old = [];
+    if (!empty($existing_payload['cover_image']['file'])) {
+        $allowed_old[] = basename((string) $existing_payload['cover_image']['file']);
+    }
+    if (!empty($existing_payload['inline_images']) && is_array($existing_payload['inline_images'])) {
+        foreach ($existing_payload['inline_images'] as $old_img) {
+            if (!empty($old_img['file'])) {
+                $allowed_old[] = basename((string) $old_img['file']);
+            }
+        }
+    }
+    $kept_files = [];
+
+    // 1. Foto Sampul
+    $cover_raw = isset($_POST['cover_image']) && is_array($_POST['cover_image']) ? wp_unslash($_POST['cover_image']) : [];
+    $cover_cap = sanitize_text_field((string) ($cover_raw['caption'] ?? ''));
+    $cover_url = trim((string) ($cover_raw['url'] ?? ''));
+    if ($cover_url !== '') {
+        $cover_url = esc_url_raw($cover_url);
+        if (!preg_match('/^https?:\/\//i', $cover_url)) {
+            $cover_url = '';
+        }
+    }
+    $cover_file = '';
+    if (!empty($_FILES['cover_image_file']) && !empty($_FILES['cover_image_file']['name'])) {
+        $up = ppb_pm_handle_image_upload($_FILES['cover_image_file']);
+        if (is_wp_error($up)) {
+            return $up;
+        }
+        if (is_array($up)) {
+            $cover_file = $up['file'];
+            $cover_url  = $up['url'];
+        }
+    } elseif (!empty($cover_raw['existing_file'])) {
+        $ef = basename(trim((string) $cover_raw['existing_file']));
+        if (in_array($ef, $allowed_old, true)) {
+            $cover_file   = $ef;
+            $cover_url    = trailingslashit($staging['url']) . $ef;
+            $kept_files[] = $ef;
+        }
+    }
+    $cover_data = ['file' => $cover_file, 'url' => $cover_url, 'caption' => $cover_cap];
+
+    // 2. Foto Isi (maks. 5)
+    $inline_raw   = isset($_POST['inline_images']) && is_array($_POST['inline_images']) ? wp_unslash($_POST['inline_images']) : [];
+    $inline_files = isset($_FILES['inline_image_files']) && is_array($_FILES['inline_image_files']) ? $_FILES['inline_image_files'] : [];
+    $inline_out   = [];
+
+    $count = 0;
+    foreach ($inline_raw as $idx => $ir) {
+        if ($count >= 5) {
+            break;
+        }
+        if (!is_array($ir)) {
+            continue;
+        }
+        $key = isset($ir['key']) ? strtolower(sanitize_key((string) $ir['key'])) : ('foto' . ($idx + 1));
+        if (!preg_match('/^foto\d+$/', $key)) {
+            $key = 'foto' . ($idx + 1);
+        }
+        $cap = sanitize_text_field((string) ($ir['caption'] ?? ''));
+        $url = trim((string) ($ir['url'] ?? ''));
+        if ($url !== '') {
+            $url = esc_url_raw($url);
+            if (!preg_match('/^https?:\/\//i', $url)) {
+                $url = '';
+            }
+        }
+        $file = '';
+        if (isset($inline_files['name'][$idx]) && $inline_files['name'][$idx] !== '') {
+            $single_file = [
+                'name'     => $inline_files['name'][$idx],
+                'type'     => $inline_files['type'][$idx] ?? '',
+                'tmp_name' => $inline_files['tmp_name'][$idx] ?? '',
+                'error'    => $inline_files['error'][$idx] ?? UPLOAD_ERR_NO_FILE,
+                'size'     => $inline_files['size'][$idx] ?? 0,
+            ];
+            $up = ppb_pm_handle_image_upload($single_file);
+            if (is_wp_error($up)) {
+                return $up;
+            }
+            if (is_array($up)) {
+                $file = $up['file'];
+                $url  = $up['url'];
+            }
+        } elseif (!empty($ir['existing_file'])) {
+            $ef = basename(trim((string) $ir['existing_file']));
+            if (in_array($ef, $allowed_old, true)) {
+                $file         = $ef;
+                $url          = trailingslashit($staging['url']) . $ef;
+                $kept_files[] = $ef;
+            }
+        }
+
+        if ($file !== '' || $url !== '') {
+            $inline_out[] = [
+                'key'     => $key,
+                'file'    => $file,
+                'url'     => $url,
+                'caption' => $cap,
+            ];
+            $count++;
+        }
+    }
+
+    // Hapus file staging lama yang tidak lagi dipakai saat revisi
+    foreach ($allowed_old as $old_f) {
+        if (!in_array($old_f, $kept_files, true)) {
+            ppb_pm_delete_staging_file($old_f);
+        }
+    }
+
+    return [
+        'cover_image'   => $cover_data,
+        'inline_images' => $inline_out,
+    ];
+}
+}
+
+/* ========================================================================== */
 /* 2. PUBLIKASI OTOMATIS SAAT ADMIN APPROVE                                   */
 /* ========================================================================== */
 
@@ -390,23 +811,57 @@ function ppb_pm_publish_entry($row) {
     }
 
     if ($mod === 'berita') {
-        $content = wpautop(esc_html($payload['konten'] ?? ''));
-        if (!empty($payload['link_foto'])) {
-            $content .= "\n<p><strong>Dokumentasi:</strong> <a href=\"" . esc_url($payload['link_foto']) . "\" target=\"_blank\" rel=\"noopener noreferrer\">Lihat Foto</a></p>";
-        }
         $post_id = wp_insert_post([
             'post_type'    => 'post',
             'post_title'   => $payload['judul'] ?? $row['judul'],
             'post_excerpt' => $payload['ringkasan'] ?? '',
-            'post_content' => $content,
-            'post_status'  => 'publish',
+            'post_content' => '',
+            'post_status'  => 'draft',
         ], true);
         if (is_wp_error($post_id)) return $post_id;
+
+        // 1. Sideload foto sampul (featured image) jika ada
+        $cover_prefix = '';
+        if (!empty($payload['cover_image']) && is_array($payload['cover_image'])) {
+            $cover_cap = trim((string) ($payload['cover_image']['caption'] ?? ''));
+            $cover_res = ppb_pm_sideload_staging_image($payload['cover_image'], $post_id, $cover_cap);
+            if (!empty($cover_res['attach_id'])) {
+                set_post_thumbnail($post_id, $cover_res['attach_id']);
+            } elseif (!empty($cover_res['url'])) {
+                $cover_prefix = ppb_pm_build_figure_html($cover_res, 'ppb-pm-cover-figure') . "\n\n";
+            }
+        }
+
+        // 2. Sideload foto-foto isi ([foto1], [foto2], ...)
+        $inline_map = [];
+        if (!empty($payload['inline_images']) && is_array($payload['inline_images'])) {
+            foreach ($payload['inline_images'] as $idx => $img_item) {
+                $key = !empty($img_item['key']) ? strtolower(sanitize_key($img_item['key'])) : ('foto' . ($idx + 1));
+                $cap = trim((string) ($img_item['caption'] ?? ''));
+                $res = ppb_pm_sideload_staging_image($img_item, $post_id, $cap);
+                if (!empty($res['url'])) {
+                    $inline_map[$key] = $res;
+                }
+            }
+        }
+
+        // 3. Format markup teks & sisipkan foto sesuai posisi marker
+        $content = $cover_prefix . ppb_pm_format_berita_content($payload['konten'] ?? '', $inline_map);
+        if (!empty($payload['link_foto'])) {
+            $content .= "\n\n<p><strong>Dokumentasi Lengkap:</strong> <a href=\"" . esc_url($payload['link_foto']) . "\" target=\"_blank\" rel=\"noopener noreferrer\">Lihat Folder Foto</a></p>";
+        }
+
+        wp_update_post([
+            'ID'           => $post_id,
+            'post_content' => $content,
+        ]);
+
         $author_role = (($payload['_meta_peran'] ?? 'mahasiswa') === 'dosen') ? 'dosen' : 'mahasiswa';
         update_post_meta($post_id, '_ppb_berita_ringkasan', $payload['ringkasan'] ?? '');
         update_post_meta($post_id, '_ppb_berita_author_nama', $nama);
         update_post_meta($post_id, '_ppb_berita_author_role', $author_role);
-        return ['ref' => 'Berita #' . $post_id, 'url' => get_permalink($post_id) ?: ''];
+        update_post_meta($post_id, '_ppb_pm_tracking_code', $row['tracking_code'] ?? '');
+        return ['ref' => 'Draft Berita #' . $post_id, 'url' => get_edit_post_link($post_id, 'raw') ?: ''];
     }
 
     if ($mod === 'prestasi') {
@@ -588,6 +1043,15 @@ function ppb_ajax_pm_submit() {
         wp_send_json_error(['message' => $clean->get_error_message()]);
     }
 
+    if ($mod === 'berita') {
+        $media = ppb_pm_process_berita_media_from_request([]);
+        if (is_wp_error($media)) {
+            wp_send_json_error(['message' => $media->get_error_message()]);
+        }
+        $clean['cover_image']   = $media['cover_image'];
+        $clean['inline_images'] = $media['inline_images'];
+    }
+
     // Simpan perbandingan nama untuk verifikasi admin (tidak dikirim balik ke publik)
     $norm_cmp = function ($s) {
         return strtolower(trim(preg_replace('/\s+/', ' ', (string) $s)));
@@ -747,6 +1211,15 @@ function ppb_ajax_pm_revise() {
     $clean = ppb_pm_sanitize_payload($row['module_type'], $raw_p);
     if (is_wp_error($clean)) {
         wp_send_json_error(['message' => $clean->get_error_message()]);
+    }
+
+    if ($row['module_type'] === 'berita') {
+        $media = ppb_pm_process_berita_media_from_request($old_pl);
+        if (is_wp_error($media)) {
+            wp_send_json_error(['message' => $media->get_error_message()]);
+        }
+        $clean['cover_image']   = $media['cover_image'];
+        $clean['inline_images'] = $media['inline_images'];
     }
 
     $new_nama = $nama !== '' ? $nama : $row['pemohon_nama'];
@@ -1081,6 +1554,193 @@ function ppb_pm_render_styles_once() {
                 text-align: center;
             }
         }
+        /* --- Editor Berita Mandiri (Foto Sampul, Toolbar, Foto Isi, Pratinjau) --- */
+        .ppb-pm-ed-box {
+            border: 1px solid #D4E3D8;
+            border-radius: 12px;
+            background: #FAF8F5;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .ppb-pm-ed-box-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .ppb-pm-ed-box-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0D3B22;
+        }
+        .ppb-pm-ed-hint {
+            font-size: 11.5px;
+            color: #6B7280;
+            line-height: 1.45;
+            margin: 4px 0 0;
+        }
+        .ppb-pm-ed-grid {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: 12px;
+            align-items: start;
+        }
+        @media (max-width: 560px) {
+            .ppb-pm-ed-grid { grid-template-columns: 1fr; }
+        }
+        .ppb-pm-ed-thumb {
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            border-radius: 8px;
+            border: 1px dashed #B7C9BC;
+            background: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9CA3AF;
+            font-size: 11.5px;
+            overflow: hidden;
+            text-align: center;
+            padding: 4px;
+        }
+        .ppb-pm-ed-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            border-radius: 6px;
+        }
+        .ppb-pm-ed-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding: 6px 8px;
+            background: #FFFFFF;
+            border: 1px solid #D4E3D8;
+            border-bottom: none;
+            border-radius: 10px 10px 0 0;
+        }
+        .ppb-pm-ed-tools {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .ppb-pm-ed-btn {
+            background: #F3F6F4;
+            color: #0D3B22;
+            border: 1px solid #D4E3D8;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            line-height: 1.2;
+            font-family: inherit;
+        }
+        .ppb-pm-ed-btn:hover {
+            background: #E8F0EA;
+            border-color: #0D3B22;
+        }
+        .ppb-pm-ed-btn.is-primary {
+            background: #0D3B22;
+            color: #F5B82E;
+            border-color: #0D3B22;
+        }
+        .ppb-pm-ed-btn.is-danger {
+            background: #FEF2F2;
+            color: #991B1B;
+            border-color: #FECACA;
+        }
+        .ppb-pm-ed-mode {
+            display: inline-flex;
+            background: #F3F6F4;
+            padding: 2px;
+            border-radius: 7px;
+            border: 1px solid #D4E3D8;
+        }
+        .ppb-pm-ed-mode button {
+            border: none;
+            background: transparent;
+            color: #4B5563;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .ppb-pm-ed-mode button.is-active {
+            background: #FFFFFF;
+            color: #0D3B22;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+        }
+        .ppb-pm-ed-textarea {
+            border-radius: 0 0 10px 10px !important;
+            border-top: 1px solid #D4E3D8 !important;
+            font-family: inherit;
+            line-height: 1.65;
+            min-height: 210px;
+        }
+        .ppb-pm-ed-preview {
+            border: 1px solid #D4E3D8;
+            border-top: 1px solid #D4E3D8;
+            border-radius: 0 0 10px 10px;
+            background: #FFFFFF;
+            padding: 18px;
+            min-height: 210px;
+            font-size: 14.5px;
+            line-height: 1.75;
+            color: #374151;
+        }
+        .ppb-pm-ed-preview h2, .ppb-pm-ed-preview h3 {
+            font-family: var(--font-display, 'Fraunces', Georgia, serif);
+            color: #0D3B22;
+            margin: 1em 0 0.45em;
+            line-height: 1.3;
+        }
+        .ppb-pm-ed-preview p { margin: 0 0 1em; }
+        .ppb-pm-ed-preview blockquote {
+            border-left: 4px solid #F5B82E;
+            background: #FAF8F5;
+            padding: 10px 14px;
+            margin: 14px 0;
+            border-radius: 0 10px 10px 0;
+            font-style: italic;
+            color: #0D3B22;
+        }
+        .ppb-pm-ed-preview ul { margin: 0 0 1em; padding-left: 22px; }
+        .ppb-pm-ed-preview figure {
+            margin: 16px 0;
+            background: #FAF8F5;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .ppb-pm-ed-preview figure img {
+            width: 100%;
+            max-height: 360px;
+            object-fit: cover;
+            display: block;
+        }
+        .ppb-pm-ed-preview figcaption {
+            padding: 8px 12px;
+            font-size: 12px;
+            color: #6B7280;
+            font-style: italic;
+            text-align: center;
+        }
+        .ppb-pm-inline-card {
+            background: #FFFFFF;
+            border: 1px solid #D4E3D8;
+            border-radius: 10px;
+            padding: 10px;
+            margin-top: 8px;
+        }
     </style>
     <?php
 }
@@ -1154,7 +1814,7 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
 
             <!-- TAB FORM -->
             <div class="ppb-pm-panel-form"<?php echo $initial_tab === 'form' ? '' : ' style="display:none;"'; ?>>
-                <form class="ppb-pm-form" autocomplete="off">
+                <form class="ppb-pm-form" autocomplete="off" enctype="multipart/form-data">
                     <input type="hidden" name="action" value="ppb_pm_submit">
                     <input type="hidden" name="nonce" value="<?php echo esc_attr($nonce); ?>">
                     <input type="hidden" name="tracking_code" value="">
@@ -1391,6 +2051,353 @@ function ppb_render_pengajuan_mandiri_shortcode($atts = []) {
                 }
                 syncElibFields();
             }
+            if (modKey === 'berita') {
+                initBeritaEditor(vals);
+            }
+        }
+
+        function initBeritaEditor(vals){
+            var judulWrap = dynBox.querySelector('[data-pm-field="judul"]');
+            var kontenWrap = dynBox.querySelector('[data-pm-field="konten"]');
+            if (!kontenWrap) return;
+
+            var coverInit = (vals && vals.cover_image && typeof vals.cover_image === 'object') ? vals.cover_image : {};
+            var inlineInit = (vals && Array.isArray(vals.inline_images)) ? vals.inline_images : [];
+
+            // 1. Foto Sampul (di depan artikel)
+            var coverBox = document.createElement('div');
+            coverBox.className = 'ppb-pm-ed-box';
+            coverBox.style.gridColumn = '1 / -1';
+            coverBox.innerHTML =
+                '<div class="ppb-pm-ed-box-head">' +
+                    '<span class="ppb-pm-ed-box-title">🖼️ Foto Sampul / Utama (Ditampilkan di Depan Artikel)</span>' +
+                    '<button type="button" class="ppb-pm-ed-btn is-danger ppb-pm-cover-clear" style="display:none;">Hapus Foto</button>' +
+                '</div>' +
+                '<div class="ppb-pm-ed-grid">' +
+                    '<div class="ppb-pm-ed-thumb ppb-pm-cover-thumb">Belum ada foto</div>' +
+                    '<div style="display:grid;gap:8px;">' +
+                        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+                            '<input type="file" name="cover_image_file" class="ppb-pm-cover-file" accept="image/jpeg,image/png,image/webp" style="font-size:12px;max-width:100%;">' +
+                            '<span style="font-size:11px;color:#6B7280;">JPG/PNG/WebP · Maks. 3 MB</span>' +
+                        '</div>' +
+                        '<input type="url" name="cover_image[url]" class="ppb-pm-input ppb-pm-cover-url" value="' + esc(coverInit.file ? '' : (coverInit.url || '')) + '" placeholder="Atau tempel URL gambar langsung (https://...)">' +
+                        '<input type="text" name="cover_image[caption]" class="ppb-pm-input ppb-pm-cover-cap" value="' + esc(coverInit.caption || '') + '" placeholder="Keterangan foto sampul / kredit fotografer (opsional)">' +
+                        '<input type="hidden" name="cover_image[existing_file]" class="ppb-pm-cover-existing" value="' + esc(coverInit.file || '') + '">' +
+                    '</div>' +
+                '</div>';
+
+            if (judulWrap && judulWrap.parentNode) {
+                judulWrap.parentNode.insertBefore(coverBox, judulWrap);
+            }
+
+            var coverFile = coverBox.querySelector('.ppb-pm-cover-file');
+            var coverUrl = coverBox.querySelector('.ppb-pm-cover-url');
+            var coverCap = coverBox.querySelector('.ppb-pm-cover-cap');
+            var coverExisting = coverBox.querySelector('.ppb-pm-cover-existing');
+            var coverThumb = coverBox.querySelector('.ppb-pm-cover-thumb');
+            var coverClear = coverBox.querySelector('.ppb-pm-cover-clear');
+            var coverPreviewSrc = coverInit.url || '';
+
+            function updateCoverPreview(){
+                if (coverPreviewSrc) {
+                    coverThumb.innerHTML = '<img src="' + esc(coverPreviewSrc) + '" alt="Foto Sampul">';
+                    coverClear.style.display = 'inline-block';
+                } else {
+                    coverThumb.textContent = 'Belum ada foto';
+                    coverClear.style.display = 'none';
+                }
+            }
+            updateCoverPreview();
+
+            coverFile.addEventListener('change', function(){
+                if (coverFile.files && coverFile.files[0]) {
+                    coverPreviewSrc = URL.createObjectURL(coverFile.files[0]);
+                    coverUrl.value = '';
+                    coverExisting.value = '';
+                    updateCoverPreview();
+                }
+            });
+            coverUrl.addEventListener('input', function(){
+                var u = coverUrl.value.trim();
+                if (u) {
+                    coverFile.value = '';
+                    coverExisting.value = '';
+                    coverPreviewSrc = /^https?:\/\//i.test(u) ? u : '';
+                } else if (!coverFile.files || !coverFile.files[0]) {
+                    coverPreviewSrc = coverExisting.value ? (coverInit.url || '') : '';
+                }
+                updateCoverPreview();
+            });
+            coverClear.addEventListener('click', function(){
+                coverFile.value = '';
+                coverUrl.value = '';
+                coverCap.value = '';
+                coverExisting.value = '';
+                coverPreviewSrc = '';
+                updateCoverPreview();
+            });
+
+            // 2. Toolbar Format + Tab Tulis/Pratinjau pada Isi Berita
+            var ta = kontenWrap.querySelector('textarea[name="payload[konten]"]');
+            if (!ta) return;
+            ta.classList.add('ppb-pm-ed-textarea');
+
+            var toolbar = document.createElement('div');
+            toolbar.className = 'ppb-pm-ed-toolbar';
+            toolbar.innerHTML =
+                '<div class="ppb-pm-ed-tools">' +
+                    '<button type="button" class="ppb-pm-ed-btn" data-fmt="bold" title="Tebal"><strong>B</strong></button>' +
+                    '<button type="button" class="ppb-pm-ed-btn" data-fmt="italic" title="Miring"><em>I</em></button>' +
+                    '<button type="button" class="ppb-pm-ed-btn" data-fmt="h2" title="Subjudul">H2</button>' +
+                    '<button type="button" class="ppb-pm-ed-btn" data-fmt="quote" title="Kutipan">&ldquo;&rdquo; Kutipan</button>' +
+                    '<button type="button" class="ppb-pm-ed-btn" data-fmt="list" title="Daftar Poin">&bull; Daftar</button>' +
+                    '<button type="button" class="ppb-pm-ed-btn is-primary" data-fmt="add_photo" title="Tambah Foto Isi">+ Sisip Foto</button>' +
+                '</div>' +
+                '<div class="ppb-pm-ed-mode" role="tablist">' +
+                    '<button type="button" class="is-active" data-ed-mode="write">✏️ Tulis</button>' +
+                    '<button type="button" data-ed-mode="preview">👁️ Pratinjau</button>' +
+                '</div>';
+
+            var previewDiv = document.createElement('div');
+            previewDiv.className = 'ppb-pm-ed-preview';
+            previewDiv.style.display = 'none';
+
+            ta.parentNode.insertBefore(toolbar, ta);
+            ta.parentNode.insertBefore(previewDiv, ta.nextSibling);
+
+            // 3. Panel Foto Isi ([foto1], [foto2], ...)
+            var inlineBox = document.createElement('div');
+            inlineBox.className = 'ppb-pm-ed-box';
+            inlineBox.style.gridColumn = '1 / -1';
+            inlineBox.style.marginTop = '12px';
+            inlineBox.style.marginBottom = '0';
+            inlineBox.innerHTML =
+                '<div class="ppb-pm-ed-box-head">' +
+                    '<div>' +
+                        '<span class="ppb-pm-ed-box-title">📸 Foto di Tengah Artikel (Maks. 5 Foto)</span>' +
+                        '<p class="ppb-pm-ed-hint">Tambahkan foto, lalu klik <strong>Sisipkan [fotoN]</strong> untuk menaruhnya tepat di posisi kursor pada teks berita.</p>' +
+                    '</div>' +
+                    '<button type="button" class="ppb-pm-ed-btn is-primary ppb-pm-add-inline-btn">+ Tambah Foto Isi</button>' +
+                '</div>' +
+                '<div class="ppb-pm-inline-list"></div>';
+            kontenWrap.parentNode.insertBefore(inlineBox, kontenWrap.nextSibling);
+
+            var inlineList = inlineBox.querySelector('.ppb-pm-inline-list');
+            var addInlineBtn = inlineBox.querySelector('.ppb-pm-add-inline-btn');
+            var nextFotoNum = 1;
+            var MAX_INLINE = 5;
+
+            function insertAtCursor(snippet){
+                ta.focus();
+                var start = ta.selectionStart || 0;
+                var end = ta.selectionEnd || 0;
+                var val = ta.value;
+                ta.value = val.slice(0, start) + snippet + val.slice(end);
+                var pos = start + snippet.length;
+                ta.setSelectionRange(pos, pos);
+                ta.dispatchEvent(new Event('input'));
+            }
+
+            function wrapSelection(before, after, fallbackText){
+                ta.focus();
+                var start = ta.selectionStart || 0;
+                var end = ta.selectionEnd || 0;
+                var sel = ta.value.slice(start, end) || fallbackText;
+                var rep = before + sel + after;
+                ta.value = ta.value.slice(0, start) + rep + ta.value.slice(end);
+                ta.setSelectionRange(start + before.length, start + before.length + sel.length);
+            }
+
+            function countInlineCards(){
+                return inlineList.querySelectorAll('.ppb-pm-inline-card').length;
+            }
+
+            function addInlineCard(data, insertNow){
+                if (countInlineCards() >= MAX_INLINE) {
+                    alert('Maksimal ' + MAX_INLINE + ' foto isi per berita.');
+                    return;
+                }
+                data = data || {};
+                var idx = nextFotoNum++;
+                var key = (data.key && /^foto\d+$/i.test(data.key)) ? data.key.toLowerCase() : ('foto' + idx);
+                var matchNum = key.match(/(\d+)$/);
+                if (matchNum && parseInt(matchNum[1], 10) >= nextFotoNum) {
+                    nextFotoNum = parseInt(matchNum[1], 10) + 1;
+                }
+                var card = document.createElement('div');
+                card.className = 'ppb-pm-inline-card';
+                card.setAttribute('data-foto-key', key);
+                card.innerHTML =
+                    '<div class="ppb-pm-ed-box-head" style="margin-bottom:6px;">' +
+                        '<code style="font-size:12px;font-weight:800;color:#0D3B22;background:#E8F0EA;padding:2px 8px;border-radius:6px;">[' + esc(key) + ']</code>' +
+                        '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+                            '<button type="button" class="ppb-pm-ed-btn is-primary ppb-pm-ins-btn">Sisipkan [' + esc(key) + ']</button>' +
+                            '<button type="button" class="ppb-pm-ed-btn is-danger ppb-pm-del-btn">Hapus</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="ppb-pm-ed-grid">' +
+                        '<div class="ppb-pm-ed-thumb ppb-pm-in-thumb">Belum ada foto</div>' +
+                        '<div style="display:grid;gap:6px;">' +
+                            '<input type="file" name="inline_image_files[' + idx + ']" class="ppb-pm-in-file" accept="image/jpeg,image/png,image/webp" style="font-size:12px;max-width:100%;">' +
+                            '<input type="url" name="inline_images[' + idx + '][url]" class="ppb-pm-input ppb-pm-in-url" value="' + esc(data.file ? '' : (data.url || '')) + '" placeholder="Atau URL gambar langsung (https://...)">' +
+                            '<input type="text" name="inline_images[' + idx + '][caption]" class="ppb-pm-input ppb-pm-in-cap" value="' + esc(data.caption || '') + '" placeholder="Keterangan foto (caption, opsional)">' +
+                            '<input type="hidden" name="inline_images[' + idx + '][key]" value="' + esc(key) + '">' +
+                            '<input type="hidden" name="inline_images[' + idx + '][existing_file]" class="ppb-pm-in-existing" value="' + esc(data.file || '') + '">' +
+                        '</div>' +
+                    '</div>';
+
+                inlineList.appendChild(card);
+                var thumb = card.querySelector('.ppb-pm-in-thumb');
+                var fInp = card.querySelector('.ppb-pm-in-file');
+                var uInp = card.querySelector('.ppb-pm-in-url');
+                var cInp = card.querySelector('.ppb-pm-in-cap');
+                var eInp = card.querySelector('.ppb-pm-in-existing');
+                card._previewSrc = data.url || '';
+
+                function syncThumb(){
+                    if (card._previewSrc) {
+                        thumb.innerHTML = '<img src="' + esc(card._previewSrc) + '" alt="' + esc(key) + '">';
+                    } else {
+                        thumb.textContent = 'Belum ada foto';
+                    }
+                }
+                syncThumb();
+
+                fInp.addEventListener('change', function(){
+                    if (fInp.files && fInp.files[0]) {
+                        card._previewSrc = URL.createObjectURL(fInp.files[0]);
+                        uInp.value = '';
+                        eInp.value = '';
+                        syncThumb();
+                    }
+                });
+                uInp.addEventListener('input', function(){
+                    var u = uInp.value.trim();
+                    if (u) {
+                        fInp.value = '';
+                        eInp.value = '';
+                        card._previewSrc = /^https?:\/\//i.test(u) ? u : '';
+                    } else if (!fInp.files || !fInp.files[0]) {
+                        card._previewSrc = eInp.value ? (data.url || '') : '';
+                    }
+                    syncThumb();
+                });
+                card.querySelector('.ppb-pm-ins-btn').addEventListener('click', function(){
+                    insertAtCursor('\n\n[' + key + ']\n\n');
+                });
+                card.querySelector('.ppb-pm-del-btn').addEventListener('click', function(){
+                    card.remove();
+                    addInlineBtn.disabled = countInlineCards() >= MAX_INLINE;
+                });
+
+                addInlineBtn.disabled = countInlineCards() >= MAX_INLINE;
+                if (insertNow) {
+                    insertAtCursor('\n\n[' + key + ']\n\n');
+                }
+            }
+
+            if (inlineInit.length > 0) {
+                inlineInit.forEach(function(it){ addInlineCard(it, false); });
+            }
+            addInlineBtn.addEventListener('click', function(){ addInlineCard({}, false); });
+
+            function formatInlineJS(s){
+                var out = esc(s);
+                out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+                out = out.replace(/(^|[^*])\*([^\s*](?:.*?[^\s*])?)\*(?!\*)/g, '$1<em>$2</em>');
+                return out;
+            }
+
+            function buildPreviewHTML(){
+                var imgMap = {};
+                inlineList.querySelectorAll('.ppb-pm-inline-card').forEach(function(c){
+                    var k = (c.getAttribute('data-foto-key') || '').toLowerCase();
+                    var cap = (c.querySelector('.ppb-pm-in-cap').value || '').trim();
+                    if (k && c._previewSrc) {
+                        imgMap[k] = { url: c._previewSrc, caption: cap };
+                    }
+                });
+                var html = '';
+                var judulEl = dynBox.querySelector('input[name="payload[judul]"]');
+                var ringEl = dynBox.querySelector('textarea[name="payload[ringkasan]"]');
+                if (coverPreviewSrc) {
+                    html += '<figure style="margin-top:0;"><img src="' + esc(coverPreviewSrc) + '" alt="Foto Sampul">';
+                    if (coverCap.value.trim()) html += '<figcaption>' + esc(coverCap.value.trim()) + '</figcaption>';
+                    html += '</figure>';
+                }
+                if (judulEl && judulEl.value.trim()) {
+                    html += '<h2 style="margin-top:0.2em;">' + esc(judulEl.value.trim()) + '</h2>';
+                }
+                if (ringEl && ringEl.value.trim()) {
+                    html += '<p style="font-style:italic;color:#4B5563;">' + esc(ringEl.value.trim()) + '</p>';
+                }
+
+                var raw = (ta.value || '').replace(/\r\n?/g, '\n');
+                var lines = raw.split('\n');
+                var out = [], list = [], para = [], used = {};
+                function flushList(){ if (list.length) { out.push('<ul>' + list.join('') + '</ul>'); list = []; } }
+                function flushPara(){ if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } }
+                function renderFig(d){
+                    return '<figure><img src="' + esc(d.url) + '" alt="' + esc(d.caption || 'Foto') + '">' + (d.caption ? '<figcaption>' + esc(d.caption) + '</figcaption>' : '') + '</figure>';
+                }
+                lines.forEach(function(ln){
+                    var t = ln.trim();
+                    if (!t) { flushList(); flushPara(); return; }
+                    var mf = t.match(/^\[(foto\d+)\]$/i);
+                    if (mf) {
+                        flushList(); flushPara();
+                        var fk = mf[1].toLowerCase();
+                        if (imgMap[fk]) { out.push(renderFig(imgMap[fk])); used[fk] = true; }
+                        else { out.push('<p style="color:#B45309;font-size:12px;"><em>[Penanda ' + esc(t) + ' — foto belum dipilih]</em></p>'); }
+                        return;
+                    }
+                    var m3 = t.match(/^###\s+(.+)$/);
+                    if (m3) { flushList(); flushPara(); out.push('<h3>' + formatInlineJS(m3[1]) + '</h3>'); return; }
+                    var m2 = t.match(/^##\s+(.+)$/);
+                    if (m2) { flushList(); flushPara(); out.push('<h2>' + formatInlineJS(m2[1]) + '</h2>'); return; }
+                    var mq = t.match(/^>\s*(.+)$/);
+                    if (mq) { flushList(); flushPara(); out.push('<blockquote><p>' + formatInlineJS(mq[1]) + '</p></blockquote>'); return; }
+                    var ml = t.match(/^[-*]\s+(.+)$/);
+                    if (ml) { flushPara(); list.push('<li>' + formatInlineJS(ml[1]) + '</li>'); return; }
+                    flushList();
+                    para.push(formatInlineJS(t));
+                });
+                flushList(); flushPara();
+                Object.keys(imgMap).forEach(function(k){
+                    if (!used[k]) out.push(renderFig(imgMap[k]));
+                });
+                if (!out.length && !html) {
+                    return '<p style="color:#9CA3AF;"><em>Belum ada isi berita untuk dipratinjau.</em></p>';
+                }
+                return html + out.join('');
+            }
+
+            toolbar.querySelectorAll('[data-fmt]').forEach(function(btn){
+                btn.addEventListener('click', function(){
+                    var f = btn.getAttribute('data-fmt');
+                    if (f === 'bold') wrapSelection('**', '**', 'teks tebal');
+                    else if (f === 'italic') wrapSelection('*', '*', 'teks miring');
+                    else if (f === 'h2') insertAtCursor('\n\n## Subjudul Bagian\n');
+                    else if (f === 'quote') insertAtCursor('\n\n> Kutipan penting dari narasumber\n');
+                    else if (f === 'list') insertAtCursor('\n- Poin pertama\n- Poin kedua\n');
+                    else if (f === 'add_photo') addInlineCard({}, true);
+                });
+            });
+
+            toolbar.querySelectorAll('[data-ed-mode]').forEach(function(btn){
+                btn.addEventListener('click', function(){
+                    var mode = btn.getAttribute('data-ed-mode');
+                    toolbar.querySelectorAll('[data-ed-mode]').forEach(function(b){ b.classList.toggle('is-active', b === btn); });
+                    if (mode === 'preview') {
+                        previewDiv.innerHTML = buildPreviewHTML();
+                        ta.style.display = 'none';
+                        previewDiv.style.display = 'block';
+                    } else {
+                        previewDiv.style.display = 'none';
+                        ta.style.display = '';
+                    }
+                });
+            });
         }
 
         function showMsg(text, ok){
@@ -1653,6 +2660,8 @@ function ppb_pm_render_admin_page() {
                     $notice = 'Pengajuan <strong>' . esc_html($row['tracking_code']) . '</strong> dikembalikan untuk revisi.';
                 }
             } elseif ($act === 'reject') {
+                $rej_pl = json_decode((string) ($row['payload_json'] ?? '{}'), true) ?: [];
+                ppb_pm_delete_staging_files_from_payload($rej_pl);
                 $wpdb->update($table, [
                     'status'        => 'rejected',
                     'catatan_admin' => $catatan,
@@ -1661,6 +2670,8 @@ function ppb_pm_render_admin_page() {
                 ], ['id' => $id]);
                 $notice = 'Pengajuan <strong>' . esc_html($row['tracking_code']) . '</strong> ditandai ditolak.';
             } elseif ($act === 'delete') {
+                $del_pl = json_decode((string) ($row['payload_json'] ?? '{}'), true) ?: [];
+                ppb_pm_delete_staging_files_from_payload($del_pl);
                 $wpdb->delete($table, ['id' => $id]);
                 $notice = 'Pengajuan <strong>' . esc_html($row['tracking_code']) . '</strong> dihapus.';
             }
@@ -1754,7 +2765,37 @@ function ppb_pm_render_admin_page() {
                         <details style="margin-top:6px;">
                             <summary style="cursor:pointer;color:#0D3B22;font-size:12px;">Lihat isian lengkap</summary>
                             <div style="font-size:12px;margin-top:6px;background:#F9FAFB;padding:8px;border-radius:6px;">
-                                <?php foreach ($payload as $pk => $pv) : if ($pv === '' || strpos((string) $pk, '_meta_') === 0) continue; ?>
+                                <?php foreach ($payload as $pk => $pv) :
+                                    if ($pv === '' || strpos((string) $pk, '_meta_') === 0) continue;
+                                    if ($pk === 'cover_image' && is_array($pv)) :
+                                        if (!empty($pv['url'])) : ?>
+                                            <div style="margin-bottom:6px;">
+                                                <strong>Foto Sampul:</strong><br>
+                                                <a href="<?php echo esc_url($pv['url']); ?>" target="_blank" rel="noopener"><img src="<?php echo esc_url($pv['url']); ?>" alt="" style="max-width:180px;max-height:110px;object-fit:cover;border-radius:6px;border:1px solid #D1D5DB;margin-top:4px;display:block;"></a>
+                                                <?php if (!empty($pv['caption'])) : ?><span style="color:#6B7280;font-style:italic;"><?php echo esc_html($pv['caption']); ?></span><?php endif; ?>
+                                            </div>
+                                        <?php endif;
+                                        continue;
+                                    endif;
+                                    if ($pk === 'inline_images' && is_array($pv)) :
+                                        if (!empty($pv)) : ?>
+                                            <div style="margin-bottom:6px;">
+                                                <strong>Foto Isi:</strong>
+                                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
+                                                    <?php foreach ($pv as $im) : if (empty($im['url'])) continue; ?>
+                                                        <div style="border:1px solid #D1D5DB;border-radius:6px;padding:4px;background:#fff;max-width:130px;">
+                                                            <code style="font-size:10px;">[<?php echo esc_html($im['key'] ?? 'foto'); ?>]</code><br>
+                                                            <a href="<?php echo esc_url($im['url']); ?>" target="_blank" rel="noopener"><img src="<?php echo esc_url($im['url']); ?>" alt="" style="width:116px;height:74px;object-fit:cover;border-radius:4px;display:block;margin-top:2px;"></a>
+                                                            <?php if (!empty($im['caption'])) : ?><span style="font-size:10px;color:#6B7280;"><?php echo esc_html($im['caption']); ?></span><?php endif; ?>
+                                                        </div>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            </div>
+                                        <?php endif;
+                                        continue;
+                                    endif;
+                                    if (is_array($pv)) continue;
+                                ?>
                                     <div style="margin-bottom:4px;"><strong><?php echo esc_html($pk); ?>:</strong> <?php echo preg_match('/^https?:\/\//i', (string) $pv) ? '<a href="' . esc_url($pv) . '" target="_blank" rel="noopener">' . esc_html($pv) . '</a>' : nl2br(esc_html((string) $pv)); ?></div>
                                 <?php endforeach; ?>
                             </div>
@@ -1763,7 +2804,8 @@ function ppb_pm_render_admin_page() {
                             <div style="font-size:12px;color:#92400E;margin-top:4px;"><strong>Catatan:</strong> <?php echo esc_html($r['catatan_admin']); ?></div>
                         <?php endif; ?>
                         <?php if ($r['published_ref']) : ?>
-                            <div style="font-size:12px;color:#166534;margin-top:4px;"><strong>Terbit:</strong> <?php echo esc_html($r['published_ref']); ?><?php if ($r['published_url']) echo ' — <a href="' . esc_url($r['published_url']) . '" target="_blank">Buka ↗</a>'; ?></div>
+                            <?php $is_draft_ref = strpos((string) $r['published_ref'], 'Draft Berita #') === 0; ?>
+                            <div style="font-size:12px;color:#166534;margin-top:4px;"><strong><?php echo $is_draft_ref ? 'Disimpan:' : 'Terbit:'; ?></strong> <?php echo esc_html($r['published_ref']); ?><?php if ($r['published_url']) echo ' — <a href="' . esc_url($r['published_url']) . '" target="_blank">' . ($is_draft_ref ? 'Edit &amp; Terbitkan ↗' : 'Buka ↗') . '</a>'; ?></div>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -1778,7 +2820,7 @@ function ppb_pm_render_admin_page() {
                             <textarea name="catatan_admin" rows="2" placeholder="Catatan untuk mahasiswa (wajib jika Minta Revisi)..." style="width:100%;font-size:12px;"><?php echo esc_textarea($r['catatan_admin'] ?? ''); ?></textarea>
                             <div style="display:flex;flex-wrap:wrap;gap:4px;">
                                 <?php if (in_array($r['status'], ['pending', 'revision'], true)) : ?>
-                                    <button type="submit" name="pm_action" value="approve" class="button button-primary button-small">✅ Setujui</button>
+                                    <button type="submit" name="pm_action" value="approve" class="button button-primary button-small"><?php echo $r['module_type'] === 'berita' ? '✅ Simpan ke Draft &amp; Edit' : '✅ Setujui'; ?></button>
                                     <button type="submit" name="pm_action" value="revision" class="button button-small">✏️ Revisi</button>
                                     <button type="submit" name="pm_action" value="reject" class="button button-small">❌ Tolak</button>
                                 <?php endif; ?>
