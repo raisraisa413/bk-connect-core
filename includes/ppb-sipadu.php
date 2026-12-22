@@ -1,0 +1,2795 @@
+<?php
+/**
+ * Module: PPB FIP UNM - SI-PADU-BK (Pendaftaran Ujian Proposal & Ujian Hasil)
+ * Description: Meniru alur, daftar field, jumlah audiensi (6 Proposal / 10 Hasil), berkas Drive
+ *              (struktur {angkatan}/{nim}_{nama}/ & nama {tahun}_{nim}_{jenis}_{judul40}.{ext}),
+ *              status (menunggu_review / revisi / diterima + is_locked), Export CSV, dan
+ *              Surat Keterangan Bukti SI-PADU-BK dari raisardhi/BK-Connect.
+ *
+ * Shortcode: [ppb_sipadu_portal]
+ * Admin    : wp-admin/admin.php?page=ppb-sipadu-manager
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+define('PPB_SIPADU_DB_VERSION', '1.0.0');
+
+/* ========================================================================== */
+/* 1. DATABASE, SETTINGS & HELPERS                                            */
+/* ========================================================================== */
+
+if (!function_exists('ppb_sipadu_table_name')) {
+function ppb_sipadu_table_name() {
+    global $wpdb;
+    return $wpdb->prefix . 'ppb_sipadu_ujian';
+}
+}
+
+if (!function_exists('ppb_sipadu_maybe_install_table')) {
+function ppb_sipadu_maybe_install_table() {
+    if (get_option('ppb_sipadu_db_version') === PPB_SIPADU_DB_VERSION) {
+        return;
+    }
+    global $wpdb;
+    $table   = ppb_sipadu_table_name();
+    $charset = $wpdb->get_charset_collate();
+
+    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+    $sql = "CREATE TABLE {$table} (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        tracking_code VARCHAR(32) NOT NULL,
+        jenis VARCHAR(20) NOT NULL DEFAULT 'proposal',
+        nim VARCHAR(32) NOT NULL,
+        nama VARCHAR(191) NOT NULL,
+        email VARCHAR(191) NOT NULL,
+        angkatan SMALLINT UNSIGNED NOT NULL,
+        prodi VARCHAR(120) NOT NULL DEFAULT 'S1 Bimbingan dan Konseling',
+        jenjang VARCHAR(16) NOT NULL DEFAULT 's1',
+        no_hp VARCHAR(40) NOT NULL DEFAULT '',
+        alamat TEXT NULL,
+        pas_foto_link VARCHAR(500) NOT NULL DEFAULT '',
+        pas_foto_file_id VARCHAR(120) NOT NULL DEFAULT '',
+        nama_wali VARCHAR(191) NOT NULL DEFAULT '',
+        hubungan_wali VARCHAR(100) NOT NULL DEFAULT '',
+        kontak_wali VARCHAR(60) NOT NULL DEFAULT '',
+        judul TEXT NOT NULL,
+        pembimbing_1 VARCHAR(191) NOT NULL DEFAULT '',
+        pembimbing_2 VARCHAR(191) NOT NULL DEFAULT '',
+        moderator VARCHAR(191) NOT NULL DEFAULT '',
+        notulen VARCHAR(191) NOT NULL DEFAULT '',
+        penanggap_1 VARCHAR(191) NOT NULL DEFAULT '',
+        penanggap_2 VARCHAR(191) NOT NULL DEFAULT '',
+        audiensi_json LONGTEXT NULL,
+        judul_artikel TEXT NULL,
+        link_artikel VARCHAR(500) NOT NULL DEFAULT '',
+        berkas_json LONGTEXT NULL,
+        status VARCHAR(30) NOT NULL DEFAULT 'menunggu_review',
+        catatan_admin TEXT NULL,
+        is_locked TINYINT(1) NOT NULL DEFAULT 0,
+        jadwal_post_id BIGINT UNSIGNED NULL,
+        tahun SMALLINT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uniq_tracking_code (tracking_code),
+        KEY idx_nim_jenis (nim, jenis),
+        KEY idx_status_jenis (jenis, status),
+        KEY idx_angkatan (angkatan)
+    ) {$charset};";
+
+    dbDelta($sql);
+    update_option('ppb_sipadu_db_version', PPB_SIPADU_DB_VERSION, false);
+}
+}
+add_action('init', 'ppb_sipadu_maybe_install_table', 22);
+
+if (!function_exists('ppb_sipadu_get_settings')) {
+function ppb_sipadu_get_settings() {
+    $defaults = [
+        'gdrive_webapp_url'      => '',
+        'gdrive_secret_token'    => '',
+        'gdrive_max_mb'          => 5,
+        'gdrive_fallback_link'   => 1,
+        'require_registered_nim' => 1,
+        'require_active_student' => 0,
+        'require_otp'            => 0,
+        'notify_email_admin'     => '',
+        'label_s3_promotor'      => 1,
+    ];
+    $saved = get_option('ppb_sipadu_settings', []);
+    if (!is_array($saved)) {
+        $saved = [];
+    }
+    $merged = array_merge($defaults, $saved);
+    $merged['gdrive_webapp_url']      = esc_url_raw(trim((string) $merged['gdrive_webapp_url']));
+    $merged['gdrive_secret_token']    = trim((string) $merged['gdrive_secret_token']);
+    $merged['gdrive_max_mb']          = max(1, min(15, (int) $merged['gdrive_max_mb']));
+    $merged['gdrive_fallback_link']   = !empty($merged['gdrive_fallback_link']) ? 1 : 0;
+    $merged['require_registered_nim'] = !empty($merged['require_registered_nim']) ? 1 : 0;
+    $merged['require_active_student'] = !empty($merged['require_active_student']) ? 1 : 0;
+    $merged['require_otp']            = !empty($merged['require_otp']) ? 1 : 0;
+    $merged['notify_email_admin']     = sanitize_email((string) $merged['notify_email_admin']);
+    $merged['label_s3_promotor']      = !empty($merged['label_s3_promotor']) ? 1 : 0;
+    return $merged;
+}
+}
+
+if (!function_exists('ppb_sipadu_has_bridge')) {
+function ppb_sipadu_has_bridge($settings = null) {
+    if ($settings === null) {
+        $settings = ppb_sipadu_get_settings();
+    }
+    return $settings['gdrive_webapp_url'] !== '' && $settings['gdrive_secret_token'] !== '';
+}
+}
+
+if (!function_exists('ppb_sipadu_admin_pending_count')) {
+function ppb_sipadu_admin_pending_count() {
+    global $wpdb;
+    $table = ppb_sipadu_table_name();
+    $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
+    if ($exists !== $table) {
+        return 0;
+    }
+    return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE is_locked = 0 AND status = 'menunggu_review'");
+}
+}
+
+if (!function_exists('ppb_sipadu_get_dosen_options')) {
+function ppb_sipadu_get_dosen_options() {
+    $raw = function_exists('ppb_get_dosen_directory_cached') ? ppb_get_dosen_directory_cached() : [];
+    $out = [];
+    $seen = [];
+    if (is_array($raw)) {
+        foreach ($raw as $d) {
+            if (!is_array($d)) continue;
+            $nama = trim((string) ($d['nama_lengkap'] ?? $d['nama'] ?? ''));
+            if ($nama === '') continue;
+            $key = mb_strtolower($nama);
+            if (isset($seen[$key])) continue;
+            $seen[$key] = true;
+            $out[] = [
+                'nama' => $nama,
+                'nip'  => trim((string) ($d['nip'] ?? '')),
+                'unit' => trim((string) ($d['unit'] ?? '')),
+            ];
+        }
+    }
+    usort($out, function ($a, $b) {
+        return strcasecmp($a['nama'], $b['nama']);
+    });
+    return $out;
+}
+}
+
+if (!function_exists('ppb_sipadu_get_prodi_options')) {
+function ppb_sipadu_get_prodi_options() {
+    $units = function_exists('ppb_get_jurusan_units') ? ppb_get_jurusan_units() : [];
+    $prodi = isset($units['prodi']) && is_array($units['prodi']) ? $units['prodi'] : [];
+    $out   = [];
+    foreach ($prodi as $slug => $p) {
+        if (!is_array($p)) continue;
+        $status = sanitize_key($p['status'] ?? 'aktif');
+        if ($status !== 'aktif' && $status !== '') continue;
+        $out[sanitize_key($slug)] = trim((string) ($p['nama'] ?? strtoupper($slug)));
+    }
+    if (empty($out)) {
+        $out = [
+            's1' => 'S1 Bimbingan dan Konseling',
+            's2' => 'S2 Bimbingan dan Konseling',
+            's3' => 'S3 Ilmu Pendidikan (Konsentrasi BK)',
+        ];
+    }
+    return $out;
+}
+}
+
+if (!function_exists('ppb_sipadu_normalize_text')) {
+function ppb_sipadu_normalize_text($str) {
+    $s = mb_strtolower(trim((string) $str));
+    $s = preg_replace('/[^a-z0-9\s]/u', ' ', $s);
+    $s = preg_replace('/\s+/', ' ', (string) $s);
+    return trim((string) $s);
+}
+}
+
+if (!function_exists('ppb_sipadu_names_match')) {
+function ppb_sipadu_names_match($input_name, $master_name) {
+    $a = ppb_sipadu_normalize_text($input_name);
+    $b = ppb_sipadu_normalize_text($master_name);
+    if ($a === '' || $b === '') return false;
+    if ($a === $b) return true;
+    $pct = 0.0;
+    similar_text($a, $b, $pct);
+    if ($pct >= 84.0) return true;
+    // Allow first+last name token overlap for titles/middle initials
+    $ta = array_filter(explode(' ', $a), function ($t) { return strlen($t) >= 2; });
+    $tb = array_filter(explode(' ', $b), function ($t) { return strlen($t) >= 2; });
+    if (count($ta) >= 2 && count($tb) >= 2) {
+        $common = array_intersect($ta, $tb);
+        if (count($common) >= min(2, count($tb)) && (count($common) / max(1, count($tb))) >= 0.7) {
+            return true;
+        }
+    }
+    return false;
+}
+}
+
+if (!function_exists('ppb_sipadu_clean_gdrive_url')) {
+function ppb_sipadu_clean_gdrive_url($url) {
+    $u = trim((string) $url);
+    if ($u === '') return '';
+    if (!preg_match('#^https?://#i', $u)) return '';
+    $host = strtolower((string) wp_parse_url($u, PHP_URL_HOST));
+    $allowed = ['drive.google.com', 'docs.google.com', 'lh3.googleusercontent.com'];
+    $ok = false;
+    foreach ($allowed as $ah) {
+        if ($host === $ah || substr($host, -strlen('.' . $ah)) === '.' . $ah) {
+            $ok = true;
+            break;
+        }
+    }
+    return $ok ? esc_url_raw($u) : '';
+}
+}
+
+if (!function_exists('ppb_sipadu_extract_gdrive_id')) {
+function ppb_sipadu_extract_gdrive_id($url) {
+    $u = trim((string) $url);
+    if ($u === '') return '';
+    if (preg_match('#/d/([a-zA-Z0-9_-]{12,})#', $u, $m)) {
+        return $m[1];
+    }
+    $query = (string) wp_parse_url($u, PHP_URL_QUERY);
+    if ($query !== '') {
+        parse_str($query, $q);
+        if (!empty($q['id']) && preg_match('/^[a-zA-Z0-9_-]{12,}$/', (string) $q['id'])) {
+            return (string) $q['id'];
+        }
+    }
+    return '';
+}
+}
+
+if (!function_exists('ppb_sipadu_generate_tracking_code')) {
+function ppb_sipadu_generate_tracking_code($jenis, $year) {
+    global $wpdb;
+    $table  = ppb_sipadu_table_name();
+    $prefix = ($jenis === 'hasil') ? 'SHS' : 'SPR';
+    $year   = (int) $year;
+    $chars  = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for ($i = 0; $i < 20; $i++) {
+        $rand = '';
+        for ($j = 0; $j < 6; $j++) {
+            $rand .= $chars[random_int(0, strlen($chars) - 1)];
+        }
+        $code   = sprintf('%s-%d-%s', $prefix, $year, $rand);
+        $exists = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE tracking_code = %s", $code));
+        if ($exists === 0) {
+            return $code;
+        }
+    }
+    return sprintf('%s-%d-%s', $prefix, $year, strtoupper(substr(wp_generate_password(6, false, false), 0, 6)));
+}
+}
+
+if (!function_exists('ppb_sipadu_bukti_signature')) {
+function ppb_sipadu_bukti_signature($id, $tracking_code) {
+    return hash_hmac('sha256', (int) $id . '|' . (string) $tracking_code, wp_salt('auth'));
+}
+}
+
+if (!function_exists('ppb_sipadu_bukti_url')) {
+function ppb_sipadu_bukti_url($id, $tracking_code) {
+    return add_query_arg([
+        'action' => 'ppb_sipadu_bukti',
+        'id'     => (int) $id,
+        'code'   => rawurlencode((string) $tracking_code),
+        'sig'    => ppb_sipadu_bukti_signature($id, $tracking_code),
+    ], admin_url('admin-post.php'));
+}
+}
+
+if (!function_exists('ppb_sipadu_check_rate_limit')) {
+function ppb_sipadu_check_rate_limit($bucket, $limit = 15, $window = 3600) {
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '0.0.0.0';
+    $key = 'ppb_spd_rl_' . md5($bucket . '|' . $ip);
+    $count = (int) get_transient($key);
+    if ($count >= $limit) {
+        return false;
+    }
+    set_transient($key, $count + 1, $window);
+    return true;
+}
+}
+
+if (!function_exists('ppb_sipadu_verify_student_identity')) {
+function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings = null) {
+    if ($settings === null) {
+        $settings = ppb_sipadu_get_settings();
+    }
+    $nim_clean = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim_input));
+    if (strlen($nim_clean) < 6) {
+        return new WP_Error('invalid_nim', 'Format NIM tidak valid.');
+    }
+    if (trim((string) $nama_input) === '') {
+        return new WP_Error('empty_name', 'Nama lengkap mahasiswa wajib diisi.');
+    }
+
+    if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => ''];
+    }
+
+    $mhs = ppb_surat_lookup_mahasiswa_by_nim($nim_clean);
+    if (empty($mhs['found'])) {
+        if (!empty($settings['require_registered_nim'])) {
+            return new WP_Error('nim_not_found', 'NIM belum terdaftar pada Master Data Mahasiswa Jurusan PPB. Silakan hubungi staf administrasi jika terdapat kendala.');
+        }
+        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => ''];
+    }
+
+    if (!empty($settings['require_active_student'])) {
+        $st = mb_strtolower(trim((string) ($mhs['status'] ?? '')));
+        if ($st !== '' && $st !== 'aktif' && $st !== 'a') {
+            return new WP_Error('student_inactive', 'Status kemahasiswaan Anda tercatat tidak aktif untuk pendaftaran ujian.');
+        }
+    }
+
+    // Anti-leak: jangan pernah mengembalikan nama master jika tidak cocok
+    if (!ppb_sipadu_names_match($nama_input, (string) ($mhs['nama'] ?? ''))) {
+        return new WP_Error('name_mismatch', 'Kombinasi NIM dan Nama Lengkap tidak cocok dengan data akademik. Pastikan ejaan nama sesuai SIAKAD.');
+    }
+
+    return [
+        'verified' => true,
+        'nim'      => (string) $mhs['nim'],
+        'nama'     => (string) $mhs['nama'],
+        'jenjang'  => sanitize_key((string) ($mhs['jenjang'] ?? 's1')) ?: 's1',
+    ];
+}
+}
+
+if (!function_exists('ppb_sipadu_send_otp_code')) {
+function ppb_sipadu_send_otp_code($nim, $email) {
+    $norm = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
+    $key  = 'ppb_spd_otp_' . md5($norm);
+    $code = (string) random_int(100000, 999999);
+    set_transient($key, wp_hash($code), 10 * MINUTE_IN_SECONDS);
+
+    $subject = '[SI-PADU-BK] Kode OTP Verifikasi Pendaftaran Ujian';
+    $body    = "Halo,\n\nKode OTP verifikasi SI-PADU-BK Anda adalah: {$code}\n\nKode ini berlaku selama 10 menit. Abaikan email ini jika Anda tidak merasa melakukan pengajuan.\n\nSalam,\nJurusan PPB FIP UNM";
+    return wp_mail($email, $subject, $body);
+}
+}
+
+if (!function_exists('ppb_sipadu_verify_otp_code')) {
+function ppb_sipadu_verify_otp_code($nim, $otp_input) {
+    $norm = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
+    $key  = 'ppb_spd_otp_' . md5($norm);
+    $saved_hash = (string) get_transient($key);
+    $clean_otp  = preg_replace('/\D+/', '', (string) $otp_input);
+    if ($saved_hash === '' || strlen($clean_otp) !== 6) {
+        return false;
+    }
+    if (hash_equals($saved_hash, wp_hash($clean_otp))) {
+        delete_transient($key);
+        return true;
+    }
+    return false;
+}
+}
+
+if (!function_exists('ppb_sipadu_notify_email')) {
+function ppb_sipadu_notify_email($row, $event = 'submitted') {
+    $email = sanitize_email((string) ($row['email'] ?? ''));
+    if ($email === '') return false;
+
+    $jenis_label = ($row['jenis'] === 'hasil') ? 'Ujian Hasil' : 'Ujian Proposal';
+    $code        = (string) ($row['tracking_code'] ?? '');
+    $nama        = (string) ($row['nama'] ?? 'Mahasiswa');
+    $portal_url  = function_exists('ppb_get_active_sipadu_url') ? ppb_get_active_sipadu_url() : home_url('/sipadu/');
+    $bukti_url   = ppb_sipadu_bukti_url((int) ($row['id'] ?? 0), $code);
+
+    if ($event === 'submitted') {
+        $subject = "[SI-PADU-BK] Bukti Pengajuan {$jenis_label} ({$code})";
+        $body    = "Halo {$nama},\n\nPendaftaran {$jenis_label} Anda pada SI-PADU-BK telah diterima.\n\n"
+                 . "Kode Tracking : {$code}\n"
+                 . "Judul         : {$row['judul']}\n"
+                 . "Status        : Menunggu Review Admin\n\n"
+                 . "Simpan Kode Tracking di atas untuk memantau status atau memperbaiki data jika ada revisi di:\n{$portal_url}\n\n"
+                 . "Cetak Bukti Pendaftaran Sementara:\n{$bukti_url}\n\n"
+                 . "Salam,\nJurusan PPB FIP UNM";
+    } elseif ($event === 'revisi') {
+        $catatan = (string) ($row['catatan_admin'] ?? '-');
+        $subject = "[SI-PADU-BK] Revisi Diperlukan — {$jenis_label} ({$code})";
+        $body    = "Halo {$nama},\n\nAdmin meminta revisi pada pendaftaran {$jenis_label} Anda ({$code}).\n\n"
+                 . "Catatan Revisi:\n{$catatan}\n\n"
+                 . "Silakan buka portal SI-PADU-BK dan gunakan tab Lacak & Edit Data dengan Kode Tracking {$code} dan NIM Anda:\n{$portal_url}\n\n"
+                 . "Salam,\nJurusan PPB FIP UNM";
+    } elseif ($event === 'diterima') {
+        $subject = "[SI-PADU-BK] Pendaftaran {$jenis_label} Diterima & Dikunci ({$code})";
+        $body    = "Halo {$nama},\n\nSelamat! Pendaftaran {$jenis_label} Anda ({$code}) telah DITERIMA dan DIKUNCI oleh Admin.\n\n"
+                 . "Unduh / Cetak Surat Keterangan Bukti Pendaftaran:\n{$bukti_url}\n\n"
+                 . "Salam,\nJurusan PPB FIP UNM";
+    } else {
+        return false;
+    }
+
+    wp_mail($email, $subject, $body);
+
+    if ($event === 'submitted') {
+        $settings = ppb_sipadu_get_settings();
+        if (!empty($settings['notify_email_admin'])) {
+            $admin_sub  = "[Admin SI-PADU-BK] Pengajuan {$jenis_label} Baru: {$nama} ({$row['nim']})";
+            $admin_body = "Ada pengajuan {$jenis_label} baru di SI-PADU-BK:\n\nNama: {$nama}\nNIM: {$row['nim']}\nKode: {$code}\nJudul: {$row['judul']}\n\nKelola di WP Admin:\n" . admin_url('admin.php?page=ppb-sipadu-manager&tab=' . $row['jenis']);
+            wp_mail($settings['notify_email_admin'], $admin_sub, $admin_body);
+        }
+    }
+    return true;
+}
+}
+
+if (!function_exists('ppb_sipadu_format_row_for_client')) {
+function ppb_sipadu_format_row_for_client($row) {
+    $audiensi = json_decode((string) ($row['audiensi_json'] ?? '[]'), true);
+    if (!is_array($audiensi)) $audiensi = [];
+    $berkas = json_decode((string) ($row['berkas_json'] ?? '{}'), true);
+    if (!is_array($berkas)) $berkas = [];
+
+    return [
+        'id'               => (int) $row['id'],
+        'tracking_code'    => (string) $row['tracking_code'],
+        'jenis'            => (string) $row['jenis'],
+        'nim'              => (string) $row['nim'],
+        'nama'             => (string) $row['nama'],
+        'email'            => (string) $row['email'],
+        'angkatan'         => (int) $row['angkatan'],
+        'prodi'            => (string) $row['prodi'],
+        'jenjang'          => (string) $row['jenjang'],
+        'no_hp'            => (string) $row['no_hp'],
+        'alamat'           => (string) $row['alamat'],
+        'pas_foto_link'    => (string) $row['pas_foto_link'],
+        'pas_foto_file_id' => (string) $row['pas_foto_file_id'],
+        'nama_wali'        => (string) $row['nama_wali'],
+        'hubungan_wali'    => (string) $row['hubungan_wali'],
+        'kontak_wali'      => (string) $row['kontak_wali'],
+        'judul'            => (string) $row['judul'],
+        'pembimbing_1'     => (string) $row['pembimbing_1'],
+        'pembimbing_2'     => (string) $row['pembimbing_2'],
+        'moderator'        => (string) $row['moderator'],
+        'notulen'          => (string) $row['notulen'],
+        'penanggap_1'      => (string) $row['penanggap_1'],
+        'penanggap_2'      => (string) $row['penanggap_2'],
+        'audiensi'         => array_values($audiensi),
+        'judul_artikel'    => (string) $row['judul_artikel'],
+        'link_artikel'     => (string) $row['link_artikel'],
+        'berkas'           => $berkas,
+        'status'           => (string) $row['status'],
+        'catatan_admin'    => (string) ($row['catatan_admin'] ?? ''),
+        'is_locked'        => (int) $row['is_locked'] === 1,
+        'jadwal_post_id'   => (int) ($row['jadwal_post_id'] ?? 0),
+        'created_at'       => (string) $row['created_at'],
+        'updated_at'       => (string) $row['updated_at'],
+        'bukti_url'        => ppb_sipadu_bukti_url((int) $row['id'], (string) $row['tracking_code']),
+    ];
+}
+}
+
+if (!function_exists('ppb_sipadu_collect_drive_file_ids')) {
+function ppb_sipadu_collect_drive_file_ids($row) {
+    $ids = [];
+    if (!empty($row['pas_foto_file_id'])) {
+        $ids[] = (string) $row['pas_foto_file_id'];
+    } elseif (!empty($row['pas_foto_link'])) {
+        $eid = ppb_sipadu_extract_gdrive_id($row['pas_foto_link']);
+        if ($eid !== '') $ids[] = $eid;
+    }
+    $berkas = json_decode((string) ($row['berkas_json'] ?? '{}'), true);
+    if (is_array($berkas)) {
+        foreach ($berkas as $val) {
+            if (is_array($val)) {
+                if (isset($val['file_id']) && $val['file_id'] !== '') {
+                    $ids[] = (string) $val['file_id'];
+                } elseif (isset($val['url']) && $val['url'] !== '') {
+                    $eid = ppb_sipadu_extract_gdrive_id($val['url']);
+                    if ($eid !== '') $ids[] = $eid;
+                } else {
+                    // Multi-file list (hki_links / sertifikat_links)
+                    foreach ($val as $sub) {
+                        if (is_array($sub)) {
+                            if (!empty($sub['file_id'])) {
+                                $ids[] = (string) $sub['file_id'];
+                            } elseif (!empty($sub['url'])) {
+                                $eid = ppb_sipadu_extract_gdrive_id($sub['url']);
+                                if ($eid !== '') $ids[] = $eid;
+                            }
+                        } elseif (is_string($sub)) {
+                            $eid = ppb_sipadu_extract_gdrive_id($sub);
+                            if ($eid !== '') $ids[] = $eid;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return array_values(array_unique(array_filter($ids)));
+}
+}
+
+if (!function_exists('ppb_sipadu_bridge_delete_files')) {
+function ppb_sipadu_bridge_delete_files(array $file_ids) {
+    $settings = ppb_sipadu_get_settings();
+    if (!ppb_sipadu_has_bridge($settings) || empty($file_ids)) {
+        return false;
+    }
+    $payload = [
+        'token'    => $settings['gdrive_secret_token'],
+        'action'   => 'delete',
+        'file_ids' => array_values($file_ids),
+    ];
+    $resp = wp_remote_post($settings['gdrive_webapp_url'], [
+        'timeout' => 25,
+        'headers' => ['Content-Type' => 'application/json'],
+        'body'    => wp_json_encode($payload),
+    ]);
+    if (is_wp_error($resp)) {
+        return false;
+    }
+    $data = json_decode((string) wp_remote_retrieve_body($resp), true);
+    return is_array($data) && !empty($data['ok']);
+}
+}
+
+/* ========================================================================== */
+/* 2. PUBLIC AJAX ENDPOINTS (UPLOAD PROXY, OTP, SUBMIT, TRACK)                */
+/* ========================================================================== */
+
+if (!function_exists('ppb_sipadu_ajax_send_otp')) {
+function ppb_sipadu_ajax_send_otp() {
+    check_ajax_referer('ppb_sipadu_public_nonce', 'nonce');
+    if (!ppb_sipadu_check_rate_limit('otp', 6, 3600)) {
+        wp_send_json_error(['message' => 'Terlalu banyak permintaan OTP. Silakan coba lagi nanti.'], 429);
+    }
+    $settings = ppb_sipadu_get_settings();
+    $nim   = sanitize_text_field(wp_unslash($_POST['nim'] ?? ''));
+    $nama  = sanitize_text_field(wp_unslash($_POST['nama'] ?? ''));
+    $email = sanitize_email(wp_unslash($_POST['email'] ?? ''));
+    if (!is_email($email)) {
+        wp_send_json_error(['message' => 'Alamat email tidak valid.'], 400);
+    }
+    $id_check = ppb_sipadu_verify_student_identity($nim, $nama, $settings);
+    if (is_wp_error($id_check)) {
+        wp_send_json_error(['message' => $id_check->get_error_message()], 400);
+    }
+    $sent = ppb_sipadu_send_otp_code($id_check['nim'], $email);
+    if (!$sent) {
+        wp_send_json_error(['message' => 'Gagal mengirim OTP ke email. Pastikan alamat email benar atau hubungi admin.'], 500);
+    }
+    wp_send_json_success(['message' => 'Kode OTP 6 digit telah dikirim ke email Anda.']);
+}
+}
+add_action('wp_ajax_ppb_sipadu_send_otp', 'ppb_sipadu_ajax_send_otp');
+add_action('wp_ajax_nopriv_ppb_sipadu_send_otp', 'ppb_sipadu_ajax_send_otp');
+
+if (!function_exists('ppb_sipadu_ajax_upload_file')) {
+function ppb_sipadu_ajax_upload_file() {
+    check_ajax_referer('ppb_sipadu_public_nonce', 'nonce');
+    if (!ppb_sipadu_check_rate_limit('upload', 40, 3600)) {
+        wp_send_json_error(['message' => 'Batas unggah sementara tercapai. Silakan coba lagi dalam beberapa menit.'], 429);
+    }
+
+    $settings = ppb_sipadu_get_settings();
+    if (!ppb_sipadu_has_bridge($settings)) {
+        wp_send_json_error([
+            'code'    => 'bridge_unconfigured',
+            'message' => 'Upload langsung ke Google Drive belum dikonfigurasi. Silakan tempelkan link Google Drive secara manual.',
+        ], 503);
+    }
+
+    if (empty($_FILES['file']) || !is_array($_FILES['file']) || (int) ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        wp_send_json_error(['message' => 'File tidak diterima atau terjadi kesalahan saat mengunggah.'], 400);
+    }
+
+    $tmp_path = (string) ($_FILES['file']['tmp_name'] ?? '');
+    if ($tmp_path === '' || !is_uploaded_file($tmp_path)) {
+        wp_send_json_error(['message' => 'Berkas unggahan tidak valid.'], 400);
+    }
+
+    $max_bytes = (int) $settings['gdrive_max_mb'] * 1024 * 1024;
+    $file_size = (int) ($_FILES['file']['size'] ?? 0);
+    if ($file_size <= 0 || $file_size > $max_bytes) {
+        wp_send_json_error(['message' => 'Ukuran file melebihi batas maksimal ' . (int) $settings['gdrive_max_mb'] . ' MB.'], 400);
+    }
+
+    $jenis = sanitize_text_field(wp_unslash($_POST['jenis'] ?? 'Dokumen'));
+    $allowed_jenis = [
+        'Pas_Foto', 'Draf_Proposal', 'Lembar_Pengesahan', 'SK_Turnitin',
+        'Draf_Skripsi', 'Artikel', 'Kartu_Bimbingan', 'Bukti_Turnitin', 'HKI', 'Sertifikat',
+    ];
+    if (!in_array($jenis, $allowed_jenis, true)) {
+        wp_send_json_error(['message' => 'Jenis berkas tidak dikenali.'], 400);
+    }
+
+    $raw_bytes = file_get_contents($tmp_path);
+    if ($raw_bytes === false || strlen($raw_bytes) === 0) {
+        wp_send_json_error(['message' => 'Gagal membaca isi berkas sementara.'], 500);
+    }
+    if (strlen($raw_bytes) > $max_bytes) {
+        wp_send_json_error(['message' => 'Ukuran file melebihi batas maksimal ' . (int) $settings['gdrive_max_mb'] . ' MB.'], 400);
+    }
+
+    // Validasi ketat konten (magic bytes PDF / getimagesize untuk Pas Foto)
+    $mime_type = 'application/pdf';
+    if ($jenis === 'Pas_Foto') {
+        $img_info = @getimagesize($tmp_path);
+        $allowed_img_mimes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!$img_info || empty($img_info['mime']) || !in_array($img_info['mime'], $allowed_img_mimes, true)) {
+            wp_send_json_error(['message' => 'Pas Foto harus berupa file gambar JPG, PNG, atau WebP yang valid.'], 400);
+        }
+        $mime_type = $img_info['mime'];
+    } else {
+        if (substr($raw_bytes, 0, 5) !== '%PDF-') {
+            wp_send_json_error(['message' => 'File dokumen wajib berformat PDF yang valid.'], 400);
+        }
+        $mime_type = 'application/pdf';
+    }
+
+    $nim      = preg_replace('/[^0-9A-Za-z_-]/', '', sanitize_text_field(wp_unslash($_POST['nim'] ?? '')));
+    $nama     = sanitize_text_field(wp_unslash($_POST['nama'] ?? 'Mahasiswa'));
+    $email    = sanitize_email(wp_unslash($_POST['email'] ?? ''));
+    $angkatan = preg_replace('/[^0-9]/', '', sanitize_text_field(wp_unslash($_POST['angkatan'] ?? date('Y'))));
+    $judul    = sanitize_text_field(wp_unslash($_POST['judul'] ?? 'Dokumen'));
+    $old_fid  = sanitize_text_field(wp_unslash($_POST['old_file_id'] ?? ''));
+    $old_link = esc_url_raw(wp_unslash($_POST['old_link'] ?? ''));
+
+    if (strlen($nim) < 6) {
+        wp_send_json_error(['message' => 'Lengkapi NIM yang valid sebelum mengunggah berkas.'], 400);
+    }
+    if (strlen($angkatan) !== 4) {
+        $angkatan = date('Y');
+    }
+
+    $payload = [
+        'token'       => $settings['gdrive_secret_token'],
+        'action'      => 'upload',
+        'mime_type'   => $mime_type,
+        'file_base64' => base64_encode($raw_bytes),
+        'metadata'    => [
+            'nim'         => $nim,
+            'nama'        => $nama,
+            'email'       => $email,
+            'angkatan'    => $angkatan,
+            'tahun'       => (int) date('Y'),
+            'jenis'       => $jenis,
+            'judul'       => $judul ?: $jenis,
+            'old_file_id' => $old_fid,
+            'old_link'    => $old_link,
+        ],
+    ];
+
+    // Langsung hapus buffer dari memory setelah encoded
+    unset($raw_bytes);
+
+    $resp = wp_remote_post($settings['gdrive_webapp_url'], [
+        'timeout' => 55,
+        'headers' => ['Content-Type' => 'application/json'],
+        'body'    => wp_json_encode($payload),
+    ]);
+
+    if (is_wp_error($resp)) {
+        wp_send_json_error([
+            'code'    => 'bridge_timeout',
+            'message' => 'Gagal menghubungi Google Drive Bridge: ' . $resp->get_error_message(),
+        ], 502);
+    }
+
+    $body = (string) wp_remote_retrieve_body($resp);
+    $json = json_decode($body, true);
+    if (!is_array($json) || empty($json['ok']) || empty($json['drive_view_link'])) {
+        $err_msg = (is_array($json) && !empty($json['error'])) ? (string) $json['error'] : 'Respons Google Drive Bridge tidak valid.';
+        wp_send_json_error(['message' => $err_msg], 502);
+    }
+
+    wp_send_json_success([
+        'drive_file_id'   => sanitize_text_field((string) ($json['drive_file_id'] ?? '')),
+        'drive_view_link' => esc_url_raw((string) $json['drive_view_link']),
+        'nama_file'       => sanitize_text_field((string) ($json['nama_file'] ?? '')),
+        'mode'            => 'gdrive_bridge',
+    ]);
+}
+}
+add_action('wp_ajax_ppb_sipadu_upload_file', 'ppb_sipadu_ajax_upload_file');
+add_action('wp_ajax_nopriv_ppb_sipadu_upload_file', 'ppb_sipadu_ajax_upload_file');
+
+if (!function_exists('ppb_sipadu_parse_file_entry')) {
+function ppb_sipadu_parse_file_entry($raw) {
+    if (!is_array($raw)) {
+        return null;
+    }
+    $url = ppb_sipadu_clean_gdrive_url($raw['url'] ?? '');
+    if ($url === '') {
+        return null;
+    }
+    $file_id = sanitize_text_field((string) ($raw['file_id'] ?? ''));
+    if ($file_id === '') {
+        $file_id = ppb_sipadu_extract_gdrive_id($url);
+    }
+    $mode = (($raw['mode'] ?? '') === 'gdrive_bridge') ? 'gdrive_bridge' : 'gdrive_link';
+    $name = sanitize_text_field((string) ($raw['name'] ?? 'Dokumen Drive'));
+    return [
+        'url'     => $url,
+        'file_id' => $file_id,
+        'name'    => $name ?: 'Dokumen Drive',
+        'mode'    => $mode,
+    ];
+}
+}
+
+if (!function_exists('ppb_sipadu_ajax_submit')) {
+function ppb_sipadu_ajax_submit() {
+    check_ajax_referer('ppb_sipadu_public_nonce', 'nonce');
+    if (!ppb_sipadu_check_rate_limit('submit', 12, 3600)) {
+        wp_send_json_error(['message' => 'Terlalu banyak percobaan submit. Silakan tunggu beberapa menit.'], 429);
+    }
+
+    global $wpdb;
+    $table    = ppb_sipadu_table_name();
+    $settings = ppb_sipadu_get_settings();
+
+    $jenis = sanitize_key(wp_unslash($_POST['jenis'] ?? 'proposal'));
+    if (!in_array($jenis, ['proposal', 'hasil'], true)) {
+        wp_send_json_error(['message' => 'Jenis ujian tidak valid.'], 400);
+    }
+
+    $tracking_code = strtoupper(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? '')));
+    $is_update     = ($tracking_code !== '');
+    $existing      = null;
+
+    if ($is_update) {
+        $existing = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE tracking_code = %s LIMIT 1", $tracking_code), ARRAY_A);
+        if (!$existing) {
+            wp_send_json_error(['message' => 'Data pendaftaran dengan kode tracking tersebut tidak ditemukan.'], 404);
+        }
+        if ((int) $existing['is_locked'] === 1) {
+            wp_send_json_error(['message' => 'Pendaftaran ini telah diterima dan dikunci oleh Admin sehingga tidak dapat diubah lagi.'], 403);
+        }
+        $jenis = (string) $existing['jenis'];
+    }
+
+    // Identitas & Biodata Wajib
+    $nim_in        = sanitize_text_field(wp_unslash($_POST['nim'] ?? ''));
+    $nama_in       = sanitize_text_field(wp_unslash($_POST['nama'] ?? ''));
+    $email         = sanitize_email(wp_unslash($_POST['email'] ?? ''));
+    $angkatan      = (int) ($_POST['angkatan'] ?? 0);
+    $jenjang       = sanitize_key(wp_unslash($_POST['jenjang'] ?? 's1'));
+    $no_hp         = sanitize_text_field(wp_unslash($_POST['no_hp'] ?? ''));
+    $alamat        = sanitize_textarea_field(wp_unslash($_POST['alamat'] ?? ''));
+    $nama_wali     = sanitize_text_field(wp_unslash($_POST['nama_wali'] ?? ''));
+    $hubungan_wali = sanitize_text_field(wp_unslash($_POST['hubungan_wali'] ?? ''));
+    $kontak_wali   = sanitize_text_field(wp_unslash($_POST['kontak_wali'] ?? ''));
+
+    $id_check = ppb_sipadu_verify_student_identity($nim_in, $nama_in, $settings);
+    if (is_wp_error($id_check)) {
+        wp_send_json_error(['message' => $id_check->get_error_message()], 400);
+    }
+
+    if ($is_update && preg_replace('/[^0-9A-Za-z]/', '', (string) $existing['nim']) !== preg_replace('/[^0-9A-Za-z]/', '', $id_check['nim'])) {
+        wp_send_json_error(['message' => 'NIM tidak sesuai dengan kode tracking pendaftaran.'], 403);
+    }
+
+    if (!is_email($email)) {
+        wp_send_json_error(['message' => 'Email mahasiswa wajib diisi dengan format valid.'], 400);
+    }
+    if ($angkatan < 2000 || $angkatan > ((int) date('Y') + 1)) {
+        wp_send_json_error(['message' => 'Tahun angkatan tidak valid.'], 400);
+    }
+    if ($no_hp === '' || $alamat === '' || $nama_wali === '' || $hubungan_wali === '' || $kontak_wali === '') {
+        wp_send_json_error(['message' => 'Lengkapi seluruh biodata mahasiswa (No. HP, Alamat) dan Data Wali (Nama, Hubungan, Kontak).'], 400);
+    }
+
+    // OTP hanya diwajibkan pada pendaftaran baru bila toggle aktif
+    if (!$is_update && !empty($settings['require_otp'])) {
+        $otp_code = sanitize_text_field(wp_unslash($_POST['otp_code'] ?? ''));
+        if (!ppb_sipadu_verify_otp_code($id_check['nim'], $otp_code)) {
+            wp_send_json_error(['message' => 'Kode OTP tidak valid atau sudah kedaluwarsa.'], 400);
+        }
+    }
+
+    $prodi_options = ppb_sipadu_get_prodi_options();
+    if (!isset($prodi_options[$jenjang])) {
+        $jenjang = isset($prodi_options[$id_check['jenjang']]) ? $id_check['jenjang'] : array_key_first($prodi_options);
+    }
+    $prodi = $prodi_options[$jenjang] ?? 'S1 Bimbingan dan Konseling';
+
+    // Pas Foto wajib
+    $pas_foto_raw = json_decode((string) wp_unslash($_POST['pas_foto_json'] ?? '{}'), true);
+    $pas_foto     = ppb_sipadu_parse_file_entry($pas_foto_raw);
+    if (!$pas_foto) {
+        wp_send_json_error(['message' => 'Pas Foto wajib diunggah (atau sertakan link Google Drive yang valid).'], 400);
+    }
+
+    // Data Ujian
+    $judul        = sanitize_textarea_field(wp_unslash($_POST['judul'] ?? ''));
+    $pembimbing_1 = sanitize_text_field(wp_unslash($_POST['pembimbing_1'] ?? ''));
+    $pembimbing_2 = sanitize_text_field(wp_unslash($_POST['pembimbing_2'] ?? ''));
+    $moderator    = sanitize_text_field(wp_unslash($_POST['moderator'] ?? ''));
+    $notulen      = sanitize_text_field(wp_unslash($_POST['notulen'] ?? ''));
+    $penanggap_1  = sanitize_text_field(wp_unslash($_POST['penanggap_1'] ?? ''));
+    $penanggap_2  = sanitize_text_field(wp_unslash($_POST['penanggap_2'] ?? ''));
+
+    $raw_audiensi = json_decode((string) wp_unslash($_POST['audiensi_json'] ?? '[]'), true);
+    $audiensi     = [];
+    if (is_array($raw_audiensi)) {
+        foreach ($raw_audiensi as $a) {
+            $clean_a = sanitize_text_field((string) $a);
+            if ($clean_a !== '') {
+                $audiensi[] = $clean_a;
+            }
+        }
+    }
+
+    $required_aud = ($jenis === 'hasil') ? 10 : 6;
+    if ($judul === '' || $pembimbing_1 === '' || $pembimbing_2 === '' || $notulen === '' || $penanggap_1 === '' || $penanggap_2 === '') {
+        wp_send_json_error(['message' => 'Lengkapi judul, pembimbing 1 & 2, notulen, serta penanggap utama 1 & 2.'], 400);
+    }
+    if ($jenis === 'proposal' && $moderator === '') {
+        wp_send_json_error(['message' => 'Nama Moderator wajib diisi untuk pendaftaran Ujian Proposal.'], 400);
+    }
+    if (count($audiensi) < $required_aud) {
+        wp_send_json_error(['message' => "Daftar audiensi wajib diisi lengkap sebanyak {$required_aud} orang."], 400);
+    }
+    $audiensi = array_slice($audiensi, 0, $required_aud);
+
+    $raw_berkas = json_decode((string) wp_unslash($_POST['berkas_json'] ?? '{}'), true);
+    if (!is_array($raw_berkas)) $raw_berkas = [];
+    $clean_berkas  = [];
+    $judul_artikel = '';
+    $link_artikel  = '';
+
+    if ($jenis === 'proposal') {
+        $req_keys = [
+            'draf_proposal'     => 'Draf Proposal (PDF)',
+            'lembar_pengesahan' => 'Lembar Pengesahan (PDF)',
+            'sk_turnitin'       => 'Surat Keterangan Turnitin (PDF)',
+        ];
+        foreach ($req_keys as $k => $lbl) {
+            $parsed = ppb_sipadu_parse_file_entry($raw_berkas[$k] ?? null);
+            if (!$parsed) {
+                wp_send_json_error(['message' => "Berkas wajib belum lengkap: {$lbl}."], 400);
+            }
+            $clean_berkas[$k] = $parsed;
+        }
+    } else {
+        $judul_artikel = sanitize_text_field(wp_unslash($_POST['judul_artikel'] ?? ''));
+        $link_artikel  = esc_url_raw(trim((string) wp_unslash($_POST['link_artikel'] ?? '')));
+        if ($judul_artikel === '' || $link_artikel === '' || !preg_match('#^https?://#i', $link_artikel)) {
+            wp_send_json_error(['message' => 'Judul Artikel dan Link Artikel (https://...) wajib diisi untuk Ujian Hasil.'], 400);
+        }
+        $req_keys = [
+            'draf_skripsi'    => 'Draf Skripsi (PDF)',
+            'file_artikel'    => 'File Artikel (PDF)',
+            'kartu_bimbingan' => 'Kartu Bimbingan (PDF)',
+            'bukti_turnitin'  => 'Bukti Turnitin (PDF)',
+        ];
+        foreach ($req_keys as $k => $lbl) {
+            $parsed = ppb_sipadu_parse_file_entry($raw_berkas[$k] ?? null);
+            if (!$parsed) {
+                wp_send_json_error(['message' => "Berkas wajib belum lengkap: {$lbl}."], 400);
+            }
+            $clean_berkas[$k] = $parsed;
+        }
+        foreach (['hki_links', 'sertifikat_links'] as $mk) {
+            $list = [];
+            if (!empty($raw_berkas[$mk]) && is_array($raw_berkas[$mk])) {
+                foreach ($raw_berkas[$mk] as $it) {
+                    $parsed = ppb_sipadu_parse_file_entry($it);
+                    if ($parsed) {
+                        $list[] = $parsed;
+                    }
+                }
+            }
+            $clean_berkas[$mk] = $list;
+        }
+    }
+
+    $now  = current_time('mysql');
+    $year = (int) date('Y');
+
+    $data = [
+        'jenis'            => $jenis,
+        'nim'              => $id_check['nim'],
+        'nama'             => $id_check['nama'],
+        'email'            => $email,
+        'angkatan'         => $angkatan,
+        'prodi'            => $prodi,
+        'jenjang'          => $jenjang,
+        'no_hp'            => $no_hp,
+        'alamat'           => $alamat,
+        'pas_foto_link'    => $pas_foto['url'],
+        'pas_foto_file_id' => $pas_foto['file_id'],
+        'nama_wali'        => $nama_wali,
+        'hubungan_wali'    => $hubungan_wali,
+        'kontak_wali'      => $kontak_wali,
+        'judul'            => $judul,
+        'pembimbing_1'     => $pembimbing_1,
+        'pembimbing_2'     => $pembimbing_2,
+        'moderator'        => ($jenis === 'proposal') ? $moderator : '',
+        'notulen'          => $notulen,
+        'penanggap_1'      => $penanggap_1,
+        'penanggap_2'      => $penanggap_2,
+        'audiensi_json'    => wp_json_encode($audiensi, JSON_UNESCAPED_UNICODE),
+        'judul_artikel'    => $judul_artikel,
+        'link_artikel'     => $link_artikel,
+        'berkas_json'      => wp_json_encode($clean_berkas, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        'status'           => 'menunggu_review',
+        'updated_at'       => $now,
+    ];
+
+    if ($is_update) {
+        $data['catatan_admin'] = $existing['status'] === 'revisi' ? '' : (string) ($existing['catatan_admin'] ?? '');
+        $ok = $wpdb->update($table, $data, ['id' => (int) $existing['id']]);
+        if ($ok === false) {
+            wp_send_json_error(['message' => 'Gagal menyimpan perubahan pendaftaran.'], 500);
+        }
+        $saved = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", (int) $existing['id']), ARRAY_A);
+        wp_send_json_success([
+            'message' => 'Perubahan pendaftaran berhasil disimpan dan dikembalikan ke status Menunggu Review Admin.',
+            'entry'   => ppb_sipadu_format_row_for_client($saved),
+        ]);
+    } else {
+        $data['tracking_code'] = ppb_sipadu_generate_tracking_code($jenis, $year);
+        $data['is_locked']     = 0;
+        $data['tahun']         = $year;
+        $data['created_at']    = $now;
+        $ok = $wpdb->insert($table, $data);
+        if ($ok === false) {
+            wp_send_json_error(['message' => 'Gagal menyimpan pendaftaran baru.'], 500);
+        }
+        $new_id = (int) $wpdb->insert_id;
+        $saved  = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $new_id), ARRAY_A);
+        ppb_sipadu_notify_email($saved, 'submitted');
+        wp_send_json_success([
+            'message' => 'Pendaftaran berhasil dikirim! Simpan Kode Tracking Anda untuk memantau status atau mencetak bukti.',
+            'entry'   => ppb_sipadu_format_row_for_client($saved),
+        ]);
+    }
+}
+}
+add_action('wp_ajax_ppb_sipadu_submit', 'ppb_sipadu_ajax_submit');
+add_action('wp_ajax_nopriv_ppb_sipadu_submit', 'ppb_sipadu_ajax_submit');
+
+if (!function_exists('ppb_sipadu_ajax_track')) {
+function ppb_sipadu_ajax_track() {
+    check_ajax_referer('ppb_sipadu_public_nonce', 'nonce');
+    if (!ppb_sipadu_check_rate_limit('track', 30, 3600)) {
+        wp_send_json_error(['message' => 'Terlalu banyak percobaan pelacakan. Silakan coba lagi nanti.'], 429);
+    }
+
+    global $wpdb;
+    $table = ppb_sipadu_table_name();
+    $code  = strtoupper(trim(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? ''))));
+    $nim   = preg_replace('/[^0-9A-Za-z]/', '', trim(sanitize_text_field(wp_unslash($_POST['nim'] ?? ''))));
+
+    if ($code === '' || strlen($nim) < 6) {
+        wp_send_json_error(['message' => 'Masukkan Kode Tracking dan NIM yang valid.'], 400);
+    }
+
+    $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE tracking_code = %s LIMIT 1", $code), ARRAY_A);
+    if (!$row || preg_replace('/[^0-9A-Za-z]/', '', (string) $row['nim']) !== $nim) {
+        wp_send_json_error(['message' => 'Kombinasi Kode Tracking dan NIM tidak ditemukan.'], 404);
+    }
+
+    wp_send_json_success(['entry' => ppb_sipadu_format_row_for_client($row)]);
+}
+}
+add_action('wp_ajax_ppb_sipadu_track', 'ppb_sipadu_ajax_track');
+add_action('wp_ajax_nopriv_ppb_sipadu_track', 'ppb_sipadu_ajax_track');
+
+/* ========================================================================== */
+/* 3. SURAT KETERANGAN BUKTI SI-PADU-BK (PRINT-READY HTML / SAVE AS PDF)      */
+/* ========================================================================== */
+
+if (!function_exists('ppb_sipadu_render_bukti_page')) {
+function ppb_sipadu_render_bukti_page() {
+    global $wpdb;
+    $table = ppb_sipadu_table_name();
+    $id    = (int) ($_GET['id'] ?? 0);
+    $code  = sanitize_text_field(wp_unslash($_GET['code'] ?? ''));
+    $sig   = sanitize_text_field(wp_unslash($_GET['sig'] ?? ''));
+
+    if ($id <= 0) {
+        wp_die('ID pendaftaran tidak valid.', 'SI-PADU-BK', ['response' => 400]);
+    }
+    $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d LIMIT 1", $id), ARRAY_A);
+    if (!$row) {
+        wp_die('Data pendaftaran tidak ditemukan.', 'SI-PADU-BK', ['response' => 404]);
+    }
+
+    $is_admin_ok = is_user_logged_in() && current_user_can('edit_posts');
+    $expected    = ppb_sipadu_bukti_signature((int) $row['id'], (string) $row['tracking_code']);
+    $is_sig_ok   = ($code === (string) $row['tracking_code']) && $sig !== '' && hash_equals($expected, $sig);
+
+    if (!$is_admin_ok && !$is_sig_ok) {
+        wp_die('Tautan bukti pendaftaran tidak valid atau akses ditolak.', 'SI-PADU-BK', ['response' => 403]);
+    }
+
+    $units = function_exists('ppb_get_jurusan_units') ? ppb_get_jurusan_units() : [];
+    $jur   = is_array($units['jurusan'] ?? null) ? $units['jurusan'] : [];
+    $kajur_nama = trim((string) ($jur['pimpinan_nama'] ?? 'Dr. Suciani Latif, S.Pd., M.Pd.'));
+    $kajur_nip  = trim((string) ($jur['pimpinan_nip'] ?? ''));
+
+    $is_proposal = ($row['jenis'] === 'proposal');
+    $jenis_label = $is_proposal ? 'Ujian Proposal' : 'Ujian Hasil';
+    $judul_label = $is_proposal ? 'Judul Proposal' : ($row['jenjang'] === 's2' ? 'Judul Tesis' : ($row['jenjang'] === 's3' ? 'Judul Disertasi' : 'Judul Skripsi'));
+    $p1_label    = ($row['jenjang'] === 's3') ? 'Promotor' : 'Pembimbing 1';
+    $p2_label    = ($row['jenjang'] === 's3') ? 'Ko-Promotor' : 'Pembimbing 2';
+    $status_text = !empty($row['is_locked'])
+        ? 'DITERIMA & DIKUNCI'
+        : ($row['status'] === 'revisi' ? 'PERLU REVISI' : 'MENUNGGU REVIEW ADMIN');
+
+    $tgl_str = date_i18n('d F Y', strtotime((string) $row['created_at']) ?: time());
+    $logo_url = '';
+    if (function_exists('get_template_directory_uri')) {
+        $logo_path = get_template_directory() . '/assets/logo-unm.png';
+        if (file_exists($logo_path)) {
+            $logo_url = get_template_directory_uri() . '/assets/logo-unm.png';
+        }
+    }
+    if ($logo_url === '' && function_exists('get_site_icon_url')) {
+        $logo_url = (string) get_site_icon_url(128);
+    }
+
+    nocache_headers();
+    ?><!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surat Keterangan SI-PADU-BK — <?php echo esc_html($row['nim']); ?></title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #f4f4f5; color: #111; font-family: "Times New Roman", Times, Georgia, serif; font-size: 12pt; line-height: 1.55; }
+  .toolbar { max-width: 210mm; margin: 0 auto 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .toolbar .badge { background: <?php echo !empty($row['is_locked']) ? '#dcfce7' : '#fef9c3'; ?>; color: <?php echo !empty($row['is_locked']) ? '#166534' : '#854d0e'; ?>; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .btn-print { background: #0D3B22; color: #fff; border: 0; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .sheet { max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 18mm 20mm; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+  .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 10px; position: relative; margin-bottom: 24px; }
+  .kop::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; border-bottom: 1px solid #000; }
+  .kop img { width: 76px; height: 76px; object-fit: contain; flex-shrink: 0; }
+  .kop-text { flex: 1; text-align: center; line-height: 1.25; }
+  .kop-text .l1 { font-size: 11.5pt; }
+  .kop-text .l2 { font-size: 13.5pt; }
+  .kop-text .l3 { font-size: 13pt; font-weight: bold; }
+  .kop-text .addr { font-size: 9.5pt; margin-top: 2px; }
+  .title { text-align: center; font-size: 14pt; font-weight: bold; text-decoration: underline; margin: 18px 0 4px; }
+  .subtitle { text-align: center; font-size: 10.5pt; color: #333; margin-bottom: 22px; }
+  table.meta { width: 100%; border-collapse: collapse; margin: 10px 0 14px; }
+  table.meta td { padding: 4px 2px; vertical-align: top; }
+  table.meta td.lbl { width: 170px; }
+  table.meta td.col { width: 14px; }
+  table.meta td.val { font-weight: bold; }
+  table.meta td.italic { font-style: italic; font-weight: normal; }
+  p.body { text-align: justify; margin: 12px 0; }
+  .sign-wrap { display: flex; justify-content: flex-end; margin-top: 48px; }
+  .sign-box { width: 250px; text-align: left; }
+  .sign-space { height: 64px; }
+  .sign-name { font-weight: bold; text-decoration: underline; }
+  .foot-code { margin-top: 36px; font-size: 9.5pt; color: #555; border-top: 1px dashed #ccc; padding-top: 8px; display: flex; justify-content: space-between; font-family: monospace; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none !important; }
+    .sheet { box-shadow: none; padding: 14mm 18mm; min-height: auto; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <span class="badge">Status: <?php echo esc_html($status_text); ?></span>
+      <span style="font-size:12px;color:#555;margin-left:8px;">Kode: <strong><?php echo esc_html($row['tracking_code']); ?></strong></span>
+    </div>
+    <button type="button" class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+
+  <div class="sheet">
+    <div class="kop">
+      <?php if ($logo_url !== '') : ?>
+        <img src="<?php echo esc_url($logo_url); ?>" alt="Logo UNM">
+      <?php endif; ?>
+      <div class="kop-text">
+        <div class="l1">KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI</div>
+        <div class="l2">UNIVERSITAS NEGERI MAKASSAR (UNM)</div>
+        <div class="l2">FAKULTAS ILMU PENDIDIKAN (FIP)</div>
+        <div class="l3">JURUSAN PSIKOLOGI PENDIDIKAN DAN BIMBINGAN</div>
+        <div class="addr">Jalan: Tamalate I Tidung, Makassar KP. 90222</div>
+        <div class="addr">Telepon: 884457, Fax. (0411) 884457 &bull; Laman: http://fip.unm.ac.id &bull; E-mail: fip@unm.ac.id</div>
+      </div>
+    </div>
+
+    <div class="title">SURAT KETERANGAN</div>
+    <div class="subtitle">Bukti Validasi Pendaftaran <?php echo esc_html($jenis_label); ?> &mdash; SI-PADU-BK</div>
+
+    <table class="meta">
+      <tr><td class="lbl">Nama Mahasiswa</td><td class="col">:</td><td class="val"><?php echo esc_html($row['nama']); ?></td></tr>
+      <tr><td class="lbl">NIM</td><td class="col">:</td><td class="val"><?php echo esc_html($row['nim']); ?></td></tr>
+      <tr><td class="lbl">Program Studi</td><td class="col">:</td><td class="val"><?php echo esc_html($row['prodi']); ?></td></tr>
+    </table>
+
+    <p class="body">
+      Telah <strong>BERHASIL</strong> mengunggah data portofolio mandiri serta diverifikasi kesesuaiannya dengan seluruh dokumen syarat ujian dan luaran akademik pada aplikasi SI-PADU-BK, dengan rincian data sebagai berikut:
+    </p>
+
+    <table class="meta">
+      <tr><td class="lbl"><?php echo esc_html($judul_label); ?></td><td class="col">:</td><td class="italic"><?php echo esc_html($row['judul']); ?></td></tr>
+      <tr><td class="lbl"><?php echo esc_html($p1_label); ?></td><td class="col">:</td><td class="val"><?php echo esc_html($row['pembimbing_1'] ?: '-'); ?></td></tr>
+      <tr><td class="lbl"><?php echo esc_html($p2_label); ?></td><td class="col">:</td><td class="val"><?php echo esc_html($row['pembimbing_2'] ?: '-'); ?></td></tr>
+    </table>
+
+    <p class="body">
+      Surat keterangan ini diberikan kepada yang bersangkutan sebagai bukti validasi pendataan luaran mahasiswa dan dapat digunakan sebagai salah satu syarat pengajuan <strong><?php echo esc_html($jenis_label); ?></strong> / Bebas Perlengkapan Jurusan.
+    </p>
+
+    <div class="sign-wrap">
+      <div class="sign-box">
+        <div>Makassar, <?php echo esc_html($tgl_str); ?></div>
+        <div>Ketua Jurusan PPB FIP UNM</div>
+        <div class="sign-space"></div>
+        <div class="sign-name"><?php echo esc_html($kajur_nama); ?></div>
+        <?php if ($kajur_nip !== '') : ?>
+          <div>NIP. <?php echo esc_html($kajur_nip); ?></div>
+        <?php endif; ?>
+      </div>
+    </div>
+
+    <div class="foot-code">
+      <span>Kode Tracking: <?php echo esc_html($row['tracking_code']); ?></span>
+      <span>Status Sistem: <?php echo esc_html($status_text); ?></span>
+    </div>
+  </div>
+</body>
+</html><?php
+    exit;
+}
+}
+add_action('admin_post_ppb_sipadu_bukti', 'ppb_sipadu_render_bukti_page');
+add_action('admin_post_nopriv_ppb_sipadu_bukti', 'ppb_sipadu_render_bukti_page');
+
+/* ========================================================================== */
+/* 4. ADMIN ACTIONS (EXPORT CSV, TEST BRIDGE, STATUS UPDATE, PUBLISH JADWAL)  */
+/* ========================================================================== */
+
+if (!function_exists('ppb_sipadu_handle_export_csv')) {
+function ppb_sipadu_handle_export_csv() {
+    if (!current_user_can('edit_posts')) {
+        wp_die('Akses ditolak.', 403);
+    }
+    check_admin_referer('ppb_sipadu_export_nonce', '_wpnonce');
+
+    global $wpdb;
+    $table    = ppb_sipadu_table_name();
+    $jenis    = sanitize_key(wp_unslash($_GET['jenis'] ?? 'hasil'));
+    if (!in_array($jenis, ['proposal', 'hasil'], true)) $jenis = 'hasil';
+    $angkatan = (int) ($_GET['angkatan'] ?? 0);
+    $status_f = sanitize_key(wp_unslash($_GET['status'] ?? ''));
+    $search   = trim(sanitize_text_field(wp_unslash($_GET['s'] ?? '')));
+
+    $where  = ['jenis = %s'];
+    $params = [$jenis];
+    if ($angkatan > 0) {
+        $where[]  = 'angkatan = %d';
+        $params[] = $angkatan;
+    }
+    if ($status_f === 'menunggu') {
+        $where[] = "is_locked = 0 AND status <> 'revisi'";
+    } elseif ($status_f === 'revisi') {
+        $where[] = "is_locked = 0 AND status = 'revisi'";
+    } elseif ($status_f === 'lulus') {
+        $where[] = 'is_locked = 1';
+    }
+    if ($search !== '') {
+        $like     = '%' . $wpdb->esc_like($search) . '%';
+        $where[]  = '(nim LIKE %s OR nama LIKE %s OR judul LIKE %s OR tracking_code LIKE %s)';
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+    }
+
+    $sql  = "SELECT * FROM {$table} WHERE " . implode(' AND ', $where) . ' ORDER BY created_at DESC';
+    $rows = $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+
+    $filename = 'rekap_ujian_' . $jenis . '_' . date('Y-m-d') . '.csv';
+    nocache_headers();
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+    $out = fopen('php://output', 'w');
+    if ($jenis === 'proposal') {
+        // Sama persis dengan AdminClient.tsx BK-Connect
+        fputcsv($out, ['No', 'NIM', 'Nama', 'Angkatan', 'Status', 'Judul Proposal', 'Moderator', 'Notulen', 'Tgl Submit']);
+        $i = 1;
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $i++,
+                $r['nim'],
+                $r['nama'],
+                $r['angkatan'],
+                !empty($r['is_locked']) ? 'Dikunci' : $r['status'],
+                $r['judul'],
+                $r['moderator'],
+                $r['notulen'],
+                $r['created_at'],
+            ]);
+        }
+    } else {
+        // Sama persis dengan AdminClient.tsx BK-Connect
+        fputcsv($out, ['No', 'NIM', 'Nama', 'Angkatan', 'Status', 'Judul Skripsi', 'Judul Artikel', 'Link Artikel', 'Total HKI', 'Total Sertifikat', 'Tgl Submit']);
+        $i = 1;
+        foreach ($rows as $r) {
+            $berkas = json_decode((string) ($r['berkas_json'] ?? '{}'), true);
+            $hki_cnt  = (is_array($berkas) && isset($berkas['hki_links']) && is_array($berkas['hki_links'])) ? count($berkas['hki_links']) : 0;
+            $sert_cnt = (is_array($berkas) && isset($berkas['sertifikat_links']) && is_array($berkas['sertifikat_links'])) ? count($berkas['sertifikat_links']) : 0;
+            fputcsv($out, [
+                $i++,
+                $r['nim'],
+                $r['nama'],
+                $r['angkatan'],
+                !empty($r['is_locked']) ? 'Dikunci' : $r['status'],
+                $r['judul'],
+                $r['judul_artikel'],
+                $r['link_artikel'],
+                $hki_cnt,
+                $sert_cnt,
+                $r['created_at'],
+            ]);
+        }
+    }
+    fclose($out);
+    exit;
+}
+}
+add_action('admin_post_ppb_sipadu_export_csv', 'ppb_sipadu_handle_export_csv');
+
+if (!function_exists('ppb_sipadu_ajax_test_bridge')) {
+function ppb_sipadu_ajax_test_bridge() {
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(['message' => 'Akses ditolak.'], 403);
+    }
+    check_ajax_referer('ppb_sipadu_admin_nonce', 'nonce');
+    $settings = ppb_sipadu_get_settings();
+    if (!ppb_sipadu_has_bridge($settings)) {
+        wp_send_json_error(['message' => 'Web App URL atau Secret Token belum diisi.'], 400);
+    }
+    $url  = add_query_arg('token', $settings['gdrive_secret_token'], $settings['gdrive_webapp_url']);
+    $resp = wp_remote_get($url, ['timeout' => 20]);
+    if (is_wp_error($resp)) {
+        wp_send_json_error(['message' => 'Koneksi gagal: ' . $resp->get_error_message()], 502);
+    }
+    $json = json_decode((string) wp_remote_retrieve_body($resp), true);
+    if (!is_array($json) || empty($json['ok'])) {
+        wp_send_json_error(['message' => (is_array($json) && !empty($json['error'])) ? (string) $json['error'] : 'Respons Apps Script tidak valid.'], 502);
+    }
+    wp_send_json_success([
+        'message' => 'Terhubung! Folder root: "' . sanitize_text_field((string) ($json['root_folder_name'] ?? '-')) . '" (Maks. ' . (int) ($json['max_mb'] ?? 5) . ' MB).',
+    ]);
+}
+}
+add_action('wp_ajax_ppb_sipadu_test_bridge', 'ppb_sipadu_ajax_test_bridge');
+
+if (!function_exists('ppb_sipadu_publish_to_jadwal')) {
+function ppb_sipadu_publish_to_jadwal($row) {
+    $jenis_ujian = ($row['jenis'] === 'proposal') ? 'seminar_proposal' : 'seminar_hasil';
+    $title       = ($row['jenis'] === 'proposal' ? 'Seminar Proposal: ' : 'Ujian Hasil: ') . $row['nama'] . ' (' . $row['nim'] . ')';
+
+    $post_id = !empty($row['jadwal_post_id']) ? (int) $row['jadwal_post_id'] : 0;
+    if ($post_id > 0 && get_post_type($post_id) === 'ppb_jadwal') {
+        wp_update_post(['ID' => $post_id, 'post_title' => $title]);
+    } else {
+        $post_id = wp_insert_post([
+            'post_type'   => 'ppb_jadwal',
+            'post_title'  => $title,
+            'post_status' => 'draft',
+        ], true);
+        if (is_wp_error($post_id)) {
+            return $post_id;
+        }
+    }
+
+    $meta = [
+        '_ppb_jenjang'          => sanitize_key($row['jenjang'] ?: 's1'),
+        '_ppb_jenis_ujian'      => $jenis_ujian,
+        '_ppb_status'           => 'terjadwal',
+        '_ppb_nama_mahasiswa'   => (string) $row['nama'],
+        '_ppb_nim'              => (string) $row['nim'],
+        '_ppb_angkatan'         => (string) $row['angkatan'],
+        '_ppb_judul_penelitian' => (string) $row['judul'],
+        '_ppb_pembimbing_1'     => (string) $row['pembimbing_1'],
+        '_ppb_pembimbing_2'     => (string) $row['pembimbing_2'],
+        '_ppb_penguji_1'        => (string) $row['penanggap_1'],
+        '_ppb_penguji_2'        => (string) $row['penanggap_2'],
+    ];
+    foreach ($meta as $mk => $mv) {
+        update_post_meta($post_id, $mk, $mv);
+    }
+
+    global $wpdb;
+    $wpdb->update(ppb_sipadu_table_name(), ['jadwal_post_id' => $post_id], ['id' => (int) $row['id']]);
+    return $post_id;
+}
+}
+
+/* ========================================================================== */
+/* 5. ADMIN PAGE (ppb-sipadu-manager) — STANDAR SHADCN/UI (.ppb-sc-*)         */
+/* ========================================================================== */
+
+if (!function_exists('ppb_render_sipadu_admin_page')) {
+function ppb_render_sipadu_admin_page() {
+    if (!current_user_can('edit_posts')) {
+        wp_die('Akses ditolak.');
+    }
+    ppb_sipadu_maybe_install_table();
+
+    global $wpdb;
+    $table  = ppb_sipadu_table_name();
+    $notice = '';
+    $active_tab = sanitize_key(wp_unslash($_GET['tab'] ?? 'hasil'));
+    if (!in_array($active_tab, ['hasil', 'proposal', 'settings'], true)) {
+        $active_tab = 'hasil';
+    }
+
+    // Handle POST actions
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $act = sanitize_key(wp_unslash($_POST['ppb_sipadu_action'] ?? ''));
+
+        if ($act === 'save_settings' && current_user_can('manage_options') && check_admin_referer('ppb_sipadu_settings_nonce')) {
+            $active_tab = 'settings';
+            $cur = ppb_sipadu_get_settings();
+            $new_token = trim((string) wp_unslash($_POST['gdrive_secret_token'] ?? ''));
+            $updated = [
+                'gdrive_webapp_url'      => esc_url_raw(trim((string) wp_unslash($_POST['gdrive_webapp_url'] ?? ''))),
+                'gdrive_secret_token'    => ($new_token !== '') ? $new_token : $cur['gdrive_secret_token'],
+                'gdrive_max_mb'          => max(1, min(15, (int) ($_POST['gdrive_max_mb'] ?? 5))),
+                'gdrive_fallback_link'   => !empty($_POST['gdrive_fallback_link']) ? 1 : 0,
+                'require_registered_nim' => !empty($_POST['require_registered_nim']) ? 1 : 0,
+                'require_active_student' => !empty($_POST['require_active_student']) ? 1 : 0,
+                'require_otp'            => !empty($_POST['require_otp']) ? 1 : 0,
+                'notify_email_admin'     => sanitize_email(wp_unslash($_POST['notify_email_admin'] ?? '')),
+                'label_s3_promotor'      => !empty($_POST['label_s3_promotor']) ? 1 : 0,
+            ];
+            update_option('ppb_sipadu_settings', $updated, false);
+            $notice = '<div class="ppb-sc-alert is-success"><strong>Pengaturan SI-PADU-BK disimpan.</strong></div>';
+        } elseif ($act === 'approve_lock' && check_admin_referer('ppb_sipadu_row_nonce')) {
+            $id  = (int) ($_POST['entry_id'] ?? 0);
+            $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
+            if ($row) {
+                $active_tab = $row['jenis'];
+                $wpdb->update($table, ['status' => 'diterima', 'is_locked' => 1, 'updated_at' => current_time('mysql')], ['id' => $id]);
+                $row['status']    = 'diterima';
+                $row['is_locked'] = 1;
+                ppb_sipadu_notify_email($row, 'diterima');
+                $notice = '<div class="ppb-sc-alert is-success"><strong>Diterima &amp; Dikunci:</strong> ' . esc_html($row['nama']) . ' (' . esc_html($row['nim']) . ').</div>';
+            }
+        } elseif ($act === 'unlock' && check_admin_referer('ppb_sipadu_row_nonce')) {
+            $id  = (int) ($_POST['entry_id'] ?? 0);
+            $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
+            if ($row) {
+                $active_tab = $row['jenis'];
+                $wpdb->update($table, ['status' => 'menunggu_review', 'is_locked' => 0, 'updated_at' => current_time('mysql')], ['id' => $id]);
+                $notice = '<div class="ppb-sc-alert"><strong>Kunci dibuka</strong> untuk ' . esc_html($row['nama']) . '. Status kembali ke Menunggu Review.</div>';
+            }
+        } elseif ($act === 'request_revision' && check_admin_referer('ppb_sipadu_row_nonce')) {
+            $id      = (int) ($_POST['entry_id'] ?? 0);
+            $catatan = sanitize_textarea_field(wp_unslash($_POST['catatan_admin'] ?? ''));
+            $row     = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
+            if ($row && $catatan !== '') {
+                $active_tab = $row['jenis'];
+                $wpdb->update($table, [
+                    'status'        => 'revisi',
+                    'catatan_admin' => $catatan,
+                    'is_locked'     => 0,
+                    'updated_at'    => current_time('mysql'),
+                ], ['id' => $id]);
+                $row['status']        = 'revisi';
+                $row['catatan_admin'] = $catatan;
+                ppb_sipadu_notify_email($row, 'revisi');
+                $notice = '<div class="ppb-sc-alert is-warning"><strong>Revisi dikirim</strong> kepada ' . esc_html($row['nama']) . '.</div>';
+            } else {
+                $notice = '<div class="ppb-sc-alert is-danger">Catatan revisi wajib diisi.</div>';
+            }
+        } elseif ($act === 'publish_jadwal' && check_admin_referer('ppb_sipadu_row_nonce')) {
+            $id  = (int) ($_POST['entry_id'] ?? 0);
+            $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
+            if ($row) {
+                $active_tab = $row['jenis'];
+                $pid = ppb_sipadu_publish_to_jadwal($row);
+                if (is_wp_error($pid)) {
+                    $notice = '<div class="ppb-sc-alert is-danger">Gagal membuat draft jadwal: ' . esc_html($pid->get_error_message()) . '</div>';
+                } else {
+                    $edit_url = get_edit_post_link($pid, 'raw') ?: admin_url('edit.php?post_type=ppb_jadwal');
+                    $notice   = '<div class="ppb-sc-alert is-success"><strong>Draft Jadwal dibuat (#'.(int)$pid.').</strong> <a href="'.esc_url($edit_url).'">Lengkapi tanggal &amp; terbitkan &rarr;</a></div>';
+                }
+            }
+        } elseif ($act === 'bulk_delete' && current_user_can('manage_options') && check_admin_referer('ppb_sipadu_bulk_nonce')) {
+            $ids = isset($_POST['selected_ids']) && is_array($_POST['selected_ids']) ? array_map('intval', $_POST['selected_ids']) : [];
+            $ids = array_values(array_filter($ids, function ($v) { return $v > 0; }));
+            $del_drive = !empty($_POST['delete_drive_files']);
+            $deleted_cnt = 0;
+            $drive_ids = [];
+            foreach ($ids as $did) {
+                $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $did), ARRAY_A);
+                if (!$row) continue;
+                if ($del_drive) {
+                    $drive_ids = array_merge($drive_ids, ppb_sipadu_collect_drive_file_ids($row));
+                }
+                $wpdb->delete($table, ['id' => $did]);
+                $deleted_cnt++;
+            }
+            if ($del_drive && !empty($drive_ids)) {
+                ppb_sipadu_bridge_delete_files(array_unique($drive_ids));
+            }
+            $notice = '<div class="ppb-sc-alert"><strong>' . $deleted_cnt . ' data pendaftaran dihapus.</strong>' . ($del_drive ? ' Permintaan hapus file Drive terkait juga telah dikirim.' : '') . '</div>';
+        }
+    }
+
+    $settings   = ppb_sipadu_get_settings();
+    $has_bridge = ppb_sipadu_has_bridge($settings);
+    $cnt_prop_wait = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE jenis='proposal' AND is_locked=0 AND status<>'revisi'");
+    $cnt_hsl_wait  = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE jenis='hasil' AND is_locked=0 AND status<>'revisi'");
+    $portal_url    = function_exists('ppb_get_active_sipadu_url') ? ppb_get_active_sipadu_url() : home_url('/sipadu/');
+    ?>
+    <div class="wrap ppb-sc-wrap">
+        <style>
+            .ppb-spd-kpis { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:18px; }
+            @media (max-width:960px) { .ppb-spd-kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+            .ppb-spd-kpi { background:var(--shadcn-card,#fff); border:1px solid var(--shadcn-border,#e4e4e7); border-radius:10px; padding:14px 16px; }
+            .ppb-spd-kpi-lbl { font-size:12px; color:var(--shadcn-muted-foreground,#71717a); font-weight:500; }
+            .ppb-spd-kpi-val { font-size:24px; font-weight:700; color:var(--shadcn-foreground,#09090b); margin-top:4px; line-height:1.1; }
+            .ppb-spd-modal-bg { position:fixed; inset:0; background:rgba(9,9,11,.55); z-index:99999; display:none; align-items:center; justify-content:center; padding:16px; }
+            .ppb-spd-modal-bg.is-open { display:flex; }
+            .ppb-spd-modal { background:#fff; border-radius:12px; width:100%; max-width:760px; max-height:90vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,.22); border:1px solid var(--shadcn-border,#e4e4e7); }
+            .ppb-spd-modal-head { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--shadcn-border,#e4e4e7); position:sticky; top:0; background:#fff; z-index:2; }
+            .ppb-spd-modal-body { padding:20px; }
+            .ppb-spd-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+            @media (max-width:640px) { .ppb-spd-detail-grid { grid-template-columns:1fr; } }
+            .ppb-spd-table-wrap { overflow-x:auto; }
+            .ppb-spd-table { width:100%; border-collapse:collapse; font-size:13px; }
+            .ppb-spd-table th, .ppb-spd-table td { padding:10px 12px; border-bottom:1px solid var(--shadcn-border,#e4e4e7); text-align:left; vertical-align:top; }
+            .ppb-spd-table th { font-weight:600; color:var(--shadcn-muted-foreground,#71717a); background:#fafafa; white-space:nowrap; }
+            .ppb-spd-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:600; white-space:nowrap; }
+            .ppb-spd-chip.wait { background:#dbeafe; color:#1d4ed8; }
+            .ppb-spd-chip.rev  { background:#fee2e2; color:#b91c1c; }
+            .ppb-spd-chip.ok   { background:#dcfce7; color:#15803d; }
+            .ppb-spd-aud-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 14px; font-size:12px; margin:6px 0 0; padding-left:18px; }
+            .ppb-spd-file-chip { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border:1px solid var(--shadcn-border,#e4e4e7); border-radius:8px; font-size:12px; text-decoration:none; color:#09090b; background:#fafafa; margin:0 6px 6px 0; }
+            .ppb-spd-file-chip:hover { background:#f4f4f5; }
+            .ppb-spd-filter-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:14px; }
+            .ppb-spd-filter-group { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+        </style>
+
+        <div class="ppb-sc-page-header">
+            <div>
+                <span class="ppb-sc-page-kicker">Sistem Pendataan Terpadu &bull; Pengajuan Ujian</span>
+                <h1 class="ppb-sc-page-title">🎓 SI-PADU-BK — Pendaftaran Ujian</h1>
+                <p class="ppb-sc-page-desc">Verifikasi berkas Ujian Proposal (6 audiensi) &amp; Ujian Hasil (10 audiensi, artikel, HKI &amp; sertifikat) dengan penyimpanan Google Drive.</p>
+            </div>
+            <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url($portal_url); ?>" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-outline">↗ Buka Portal SI-PADU-BK</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-layanan-settings&tab=umum')); ?>" class="ppb-sc-btn ppb-sc-btn-ghost">Mode URL Layanan</a>
+            </div>
+        </div>
+
+        <nav class="ppb-sc-tabs-list" role="tablist" style="margin-bottom:18px;">
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=hasil')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'hasil' ? ' is-active' : ''; ?>">
+                🎓 Ujian Hasil <?php echo $cnt_hsl_wait > 0 ? '<span class="ppb-sc-badge" style="margin-left:6px;">' . $cnt_hsl_wait . '</span>' : ''; ?>
+            </a>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=proposal')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'proposal' ? ' is-active' : ''; ?>">
+                📄 Ujian Proposal <?php echo $cnt_prop_wait > 0 ? '<span class="ppb-sc-badge" style="margin-left:6px;">' . $cnt_prop_wait . '</span>' : ''; ?>
+            </a>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=settings')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'settings' ? ' is-active' : ''; ?>">
+                ☁️ Pengaturan Drive Bridge <?php echo $has_bridge ? '✅' : '⚠️'; ?>
+            </a>
+        </nav>
+
+        <?php echo $notice; ?>
+
+        <?php if ($active_tab === 'settings') : ?>
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">Konfigurasi Google Drive Bridge &amp; Keamanan</h2>
+                        <p class="ppb-sc-card-desc">File upload mahasiswa diteruskan langsung ke Google Drive Prodi (<code>{angkatan}/{nim}_{nama}/</code>) tanpa disimpan di server WordPress.</p>
+                    </div>
+                    <span class="ppb-sc-badge <?php echo $has_bridge ? 'is-success' : 'is-warning'; ?>">
+                        <?php echo $has_bridge ? 'Bridge Aktif' : 'Mode Fallback Link Manual'; ?>
+                    </span>
+                </div>
+                <form method="post" action="" class="ppb-sc-card-body ppb-sc-stack">
+                    <?php wp_nonce_field('ppb_sipadu_settings_nonce'); ?>
+                    <input type="hidden" name="ppb_sipadu_action" value="save_settings">
+
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label" for="gdrive_webapp_url">Web App URL Google Apps Script</label>
+                        <input type="url" class="ppb-sc-input ppb-sc-mono" id="gdrive_webapp_url" name="gdrive_webapp_url" value="<?php echo esc_attr($settings['gdrive_webapp_url']); ?>" placeholder="https://script.google.com/macros/s/AKfycb.../exec" <?php disabled(!current_user_can('manage_options')); ?>>
+                        <p class="ppb-sc-field-desc">Hasil deploy file <code>includes/sipadu-gdrive-bridge.gs</code> pada akun Google Jurusan/Prodi.</p>
+                    </div>
+
+                    <div class="ppb-sc-grid-2">
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label" for="gdrive_secret_token">Secret Token Bridge</label>
+                            <input type="password" class="ppb-sc-input ppb-sc-mono" id="gdrive_secret_token" name="gdrive_secret_token" value="" autocomplete="new-password" placeholder="<?php echo $settings['gdrive_secret_token'] !== '' ? '•••••••• (tersimpan — kosongkan jika tidak diubah)' : 'Masukkan token acak sama dengan Script Properties'; ?>" <?php disabled(!current_user_can('manage_options')); ?>>
+                            <p class="ppb-sc-field-desc">Tidak pernah dikirim ke browser publik. Harus identik dengan <code>SIPADU_SECRET_TOKEN</code> di Apps Script.</p>
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label" for="gdrive_max_mb">Batas Ukuran Upload per File (MB)</label>
+                            <input type="number" min="1" max="15" class="ppb-sc-input" id="gdrive_max_mb" name="gdrive_max_mb" value="<?php echo (int) $settings['gdrive_max_mb']; ?>" <?php disabled(!current_user_can('manage_options')); ?>>
+                            <p class="ppb-sc-field-desc">Default <strong>5 MB</strong> (sama persis dengan BK-Connect &amp; aman untuk payload JSON Apps Script).</p>
+                        </div>
+                    </div>
+
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label" for="notify_email_admin">Email Notifikasi Admin (Opsional)</label>
+                        <input type="email" class="ppb-sc-input" id="notify_email_admin" name="notify_email_admin" value="<?php echo esc_attr($settings['notify_email_admin']); ?>" placeholder="admin-bk@unm.ac.id" <?php disabled(!current_user_can('manage_options')); ?>>
+                    </div>
+
+                    <div class="ppb-sc-divider"></div>
+
+                    <div class="ppb-sc-stack" style="gap:10px;">
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="gdrive_fallback_link" value="1" <?php checked(1, $settings['gdrive_fallback_link']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-label">Izinkan fallback input <strong>tautan Google Drive manual</strong> bila bridge belum aktif / timeout</span>
+                        </label>
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_registered_nim" value="1" <?php checked(1, $settings['require_registered_nim']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-label">Wajibkan NIM &amp; Nama cocok dengan Master Data Mahasiswa (<code>wp_ppb_mahasiswa</code>)</span>
+                        </label>
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_active_student" value="1" <?php checked(1, $settings['require_active_student']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-label">Wajibkan status mahasiswa <strong>Aktif</strong> di master data</span>
+                        </label>
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="require_otp" value="1" <?php checked(1, $settings['require_otp']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-label">Aktifkan verifikasi <strong>OTP Email</strong> pada pengajuan baru</span>
+                        </label>
+                        <label class="ppb-sc-switch">
+                            <input type="checkbox" name="label_s3_promotor" value="1" <?php checked(1, $settings['label_s3_promotor']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-label">Gunakan label <strong>Promotor / Ko-Promotor</strong> otomatis saat jenjang S3 dipilih</span>
+                        </label>
+                    </div>
+
+                    <?php if (current_user_can('manage_options')) : ?>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; padding-top:8px;">
+                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">💾 Simpan Pengaturan</button>
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-outline" id="ppb-spd-test-bridge">🔌 Uji Koneksi Bridge</button>
+                        <span id="ppb-spd-test-result" style="font-size:13px; align-self:center;"></span>
+                    </div>
+                    <?php endif; ?>
+                </form>
+            </div>
+
+            <div class="ppb-sc-card" style="margin-top:18px;">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h3 class="ppb-sc-card-title">Panduan Deploy Google Apps Script Bridge</h3>
+                        <p class="ppb-sc-card-desc">File sumber siap salin tersedia di <code>bk-connect-core/includes/sipadu-gdrive-bridge.gs</code>.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body" style="font-size:13px; line-height:1.7;">
+                    <ol style="margin:0; padding-left:20px;">
+                        <li>Buka <strong>script.google.com</strong> dengan akun Google Prodi/Jurusan &rarr; buat Project baru &rarr; salin isi <code>sipadu-gdrive-bridge.gs</code> ke <code>Code.gs</code>.</li>
+                        <li>Tambahkan <strong>Script Properties</strong>: <code>SIPADU_SECRET_TOKEN</code>, <code>SIPADU_ROOT_FOLDER_ID</code>, dan opsional <code>SIPADU_MAX_MB</code> (default <code>5</code>).</li>
+                        <li>Klik <strong>Deploy &rarr; New deployment &rarr; Web app</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>).</li>
+                        <li>Salin URL <code>/exec</code> dan <code>SIPADU_SECRET_TOKEN</code> ke form di atas, simpan, lalu klik <strong>Uji Koneksi Bridge</strong>.</li>
+                    </ol>
+                </div>
+            </div>
+            <script>
+            (function(){
+                var btn = document.getElementById('ppb-spd-test-bridge');
+                var out = document.getElementById('ppb-spd-test-result');
+                if (!btn) return;
+                btn.addEventListener('click', function(){
+                    btn.disabled = true;
+                    out.style.color = '#52525b';
+                    out.textContent = 'Menguji koneksi...';
+                    var fd = new FormData();
+                    fd.append('action', 'ppb_sipadu_test_bridge');
+                    fd.append('nonce', <?php echo wp_json_encode(wp_create_nonce('ppb_sipadu_admin_nonce')); ?>);
+                    fetch(ajaxurl, { method: 'POST', body: fd })
+                        .then(function(r){ return r.json(); })
+                        .then(function(res){
+                            btn.disabled = false;
+                            if (res && res.success) {
+                                out.style.color = '#15803d';
+                                out.textContent = '✅ ' + (res.data.message || 'Terhubung!');
+                            } else {
+                                out.style.color = '#b91c1c';
+                                out.textContent = '❌ ' + ((res && res.data && res.data.message) || 'Gagal terhubung.');
+                            }
+                        })
+                        .catch(function(){
+                            btn.disabled = false;
+                            out.style.color = '#b91c1c';
+                            out.textContent = '❌ Terjadi kesalahan jaringan.';
+                        });
+                });
+            })();
+            </script>
+        <?php else :
+            $jenis = $active_tab;
+            $s = trim(sanitize_text_field(wp_unslash($_GET['s'] ?? '')));
+            $f_ang = (int) ($_GET['angkatan'] ?? 0);
+            $f_st  = sanitize_key(wp_unslash($_GET['status'] ?? ''));
+
+            $where  = ['jenis = %s'];
+            $params = [$jenis];
+            if ($f_ang > 0) {
+                $where[]  = 'angkatan = %d';
+                $params[] = $f_ang;
+            }
+            if ($f_st === 'menunggu') {
+                $where[] = "is_locked = 0 AND status <> 'revisi'";
+            } elseif ($f_st === 'revisi') {
+                $where[] = "is_locked = 0 AND status = 'revisi'";
+            } elseif ($f_st === 'lulus') {
+                $where[] = 'is_locked = 1';
+            }
+            if ($s !== '') {
+                $like = '%' . $wpdb->esc_like($s) . '%';
+                $where[] = '(nim LIKE %s OR nama LIKE %s OR judul LIKE %s OR tracking_code LIKE %s)';
+                $params[] = $like; $params[] = $like; $params[] = $like; $params[] = $like;
+            }
+
+            $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE " . implode(' AND ', $where) . ' ORDER BY created_at DESC LIMIT 500', $params), ARRAY_A);
+            $angk_list = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT angkatan FROM {$table} WHERE jenis = %s ORDER BY angkatan DESC", $jenis));
+
+            $total_all  = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE jenis = %s", $jenis));
+            $total_wait = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE jenis = %s AND is_locked = 0 AND status <> 'revisi'", $jenis));
+            $total_rev  = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE jenis = %s AND is_locked = 0 AND status = 'revisi'", $jenis));
+            $total_ok   = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE jenis = %s AND is_locked = 1", $jenis));
+
+            $csv_url = wp_nonce_url(add_query_arg([
+                'action'   => 'ppb_sipadu_export_csv',
+                'jenis'    => $jenis,
+                'angkatan' => $f_ang ?: '',
+                'status'   => $f_st,
+                's'        => $s,
+            ], admin_url('admin-post.php')), 'ppb_sipadu_export_nonce');
+            $row_nonce_field = wp_nonce_field('ppb_sipadu_row_nonce', '_wpnonce', true, false);
+        ?>
+            <div class="ppb-spd-kpis">
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Pendaftar</div><div class="ppb-spd-kpi-val"><?php echo $total_all; ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Menunggu Review</div><div class="ppb-spd-kpi-val" style="color:#1d4ed8;"><?php echo $total_wait; ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Perlu Revisi</div><div class="ppb-spd-kpi-val" style="color:#b91c1c;"><?php echo $total_rev; ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Diterima &amp; Dikunci</div><div class="ppb-spd-kpi-val" style="color:#15803d;"><?php echo $total_ok; ?></div></div>
+            </div>
+
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-body">
+                    <form method="get" action="" class="ppb-spd-filter-bar">
+                        <input type="hidden" name="page" value="ppb-sipadu-manager">
+                        <input type="hidden" name="tab" value="<?php echo esc_attr($jenis); ?>">
+                        <div class="ppb-spd-filter-group">
+                            <input type="search" name="s" value="<?php echo esc_attr($s); ?>" placeholder="Cari NIM, nama, judul, kode..." class="ppb-sc-input" style="min-width:240px;">
+                            <select name="angkatan" class="ppb-sc-select">
+                                <option value="">Semua Angkatan</option>
+                                <?php foreach ($angk_list as $ag) : ?>
+                                    <option value="<?php echo (int) $ag; ?>" <?php selected($f_ang, (int) $ag); ?>>Angkatan <?php echo (int) $ag; ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <select name="status" class="ppb-sc-select">
+                                <option value="">Semua Status</option>
+                                <option value="menunggu" <?php selected($f_st, 'menunggu'); ?>>Menunggu Review</option>
+                                <option value="revisi" <?php selected($f_st, 'revisi'); ?>>Revisi</option>
+                                <option value="lulus" <?php selected($f_st, 'lulus'); ?>>Dikunci / Diterima</option>
+                            </select>
+                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline">Filter</button>
+                        </div>
+                        <a href="<?php echo esc_url($csv_url); ?>" class="ppb-sc-btn ppb-sc-btn-gold">📥 Export CSV (<?php echo $jenis === 'proposal' ? 'Proposal' : 'Hasil'; ?>)</a>
+                    </form>
+
+                    <form method="post" action="" id="ppb-spd-bulk-form">
+                        <?php wp_nonce_field('ppb_sipadu_bulk_nonce'); ?>
+                        <input type="hidden" name="ppb_sipadu_action" value="bulk_delete">
+                        <?php if (current_user_can('manage_options') && !empty($rows)) : ?>
+                        <div id="ppb-spd-bulk-bar" style="display:none; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 14px; margin-bottom:12px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                            <span style="font-size:13px; color:#991b1b;"><strong id="ppb-spd-bulk-count">0</strong> data dipilih</span>
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                <label style="font-size:12px; color:#7f1d1d;"><input type="checkbox" name="delete_drive_files" value="1" checked> Hapus file Google Drive terkait</label>
+                                <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline" style="color:#b91c1c; border-color:#fca5a5;" onclick="return confirm('Hapus semua data terpilih?');">Hapus Terpilih</button>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
+                        <div class="ppb-spd-table-wrap">
+                            <table class="ppb-spd-table">
+                                <thead>
+                                    <tr>
+                                        <?php if (current_user_can('manage_options')) : ?>
+                                        <th style="width:32px;"><input type="checkbox" id="ppb-spd-check-all"></th>
+                                        <?php endif; ?>
+                                        <th>Mahasiswa</th>
+                                        <th><?php echo $jenis === 'proposal' ? 'Judul Proposal &amp; Tim' : 'Judul Skripsi &amp; Artikel'; ?></th>
+                                        <th>Status</th>
+                                        <th>Berkas</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                <?php if (empty($rows)) : ?>
+                                    <tr><td colspan="6" style="text-align:center; padding:32px; color:#71717a;">Belum ada data pendaftaran <?php echo $jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil'; ?>.</td></tr>
+                                <?php else : foreach ($rows as $r) :
+                                    $client_r = ppb_sipadu_format_row_for_client($r);
+                                    $is_locked = !empty($r['is_locked']);
+                                    $is_rev    = (!$is_locked && $r['status'] === 'revisi');
+                                    $chip_cls  = $is_locked ? 'ok' : ($is_rev ? 'rev' : 'wait');
+                                    $chip_lbl  = $is_locked ? '🔒 Dikunci' : ($is_rev ? '⚠️ Revisi' : '⏳ Menunggu');
+                                    $berkas    = $client_r['berkas'];
+                                    $berkas_cnt = 0;
+                                    foreach ($berkas as $bk => $bv) {
+                                        if ($bk === 'hki_links' || $bk === 'sertifikat_links') {
+                                            $berkas_cnt += is_array($bv) ? count($bv) : 0;
+                                        } elseif (!empty($bv['url'])) {
+                                            $berkas_cnt++;
+                                        }
+                                    }
+                                ?>
+                                    <tr>
+                                        <?php if (current_user_can('manage_options')) : ?>
+                                        <td><input type="checkbox" name="selected_ids[]" value="<?php echo (int) $r['id']; ?>" class="ppb-spd-row-check"></td>
+                                        <?php endif; ?>
+                                        <td>
+                                            <strong><?php echo esc_html($r['nama']); ?></strong><br>
+                                            <span style="font-size:12px;color:#52525b;font-family:monospace;"><?php echo esc_html($r['nim']); ?> &bull; <?php echo (int) $r['angkatan']; ?></span><br>
+                                            <span style="font-size:11px;color:#71717a;font-family:monospace;"><?php echo esc_html($r['tracking_code']); ?></span>
+                                        </td>
+                                        <td style="max-width:340px;">
+                                            <div style="font-weight:500;margin-bottom:4px;"><?php echo esc_html($r['judul']); ?></div>
+                                            <div style="font-size:11.5px;color:#52525b;">
+                                                P1: <?php echo esc_html($r['pembimbing_1'] ?: '-'); ?> &bull; P2: <?php echo esc_html($r['pembimbing_2'] ?: '-'); ?>
+                                            </div>
+                                            <?php if ($jenis === 'hasil' && $r['judul_artikel'] !== '') : ?>
+                                            <div style="font-size:11.5px;color:#0D3B22;margin-top:3px;">Artikel: <a href="<?php echo esc_url($r['link_artikel']); ?>" target="_blank" rel="noopener"><?php echo esc_html(wp_trim_words($r['judul_artikel'], 8)); ?> ↗</a></div>
+                                            <?php elseif ($jenis === 'proposal') : ?>
+                                            <div style="font-size:11.5px;color:#71717a;margin-top:3px;">Mod: <?php echo esc_html($r['moderator'] ?: '-'); ?> &bull; Not: <?php echo esc_html($r['notulen'] ?: '-'); ?></div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <span class="ppb-spd-chip <?php echo esc_attr($chip_cls); ?>"><?php echo esc_html($chip_lbl); ?></span>
+                                            <div style="font-size:11px;color:#71717a;margin-top:4px;"><?php echo esc_html(date_i18n('d M Y', strtotime($r['created_at']) ?: time())); ?></div>
+                                            <?php if ($is_rev && $r['catatan_admin'] !== '') : ?>
+                                            <div style="font-size:11px;color:#b91c1c;margin-top:3px;max-width:160px;"><?php echo esc_html(wp_trim_words($r['catatan_admin'], 10)); ?></div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td style="white-space:nowrap;">
+                                            <span style="font-size:12px;font-weight:600;"><?php echo $berkas_cnt; ?> file PDF</span>
+                                            <?php if (!empty($r['pas_foto_link'])) : ?><div style="font-size:11px;"><a href="<?php echo esc_url($r['pas_foto_link']); ?>" target="_blank" rel="noopener">Pas Foto ↗</a></div><?php endif; ?>
+                                        </td>
+                                        <td style="white-space:nowrap;">
+                                            <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
+                                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-spd-open-detail" data-entry="<?php echo esc_attr(wp_json_encode($client_r)); ?>">Detail &amp; Berkas</button>
+                                                <a href="<?php echo esc_url($client_r['bukti_url']); ?>" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm">Cetak Bukti ↗</a>
+                                                <?php if (!$is_locked) : ?>
+                                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-spd-open-revisi" data-id="<?php echo (int) $r['id']; ?>" data-name="<?php echo esc_attr($r['nama']); ?>" style="color:#b91c1c;border-color:#fca5a5;">Minta Revisi</button>
+                                                <?php endif; ?>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Modal Detail Portofolio & Aksi -->
+            <div class="ppb-spd-modal-bg" id="ppb-spd-detail-modal">
+                <div class="ppb-spd-modal">
+                    <div class="ppb-spd-modal-head">
+                        <div>
+                            <strong id="ppb-spd-m-title" style="font-size:16px;">Detail Pendaftaran</strong>
+                            <div id="ppb-spd-m-sub" style="font-size:12px;color:#71717a;"></div>
+                        </div>
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" id="ppb-spd-detail-close">&times; Tutup</button>
+                    </div>
+                    <div class="ppb-spd-modal-body" id="ppb-spd-detail-body"></div>
+                </div>
+            </div>
+
+            <!-- Modal Revisi -->
+            <div class="ppb-spd-modal-bg" id="ppb-spd-revisi-modal">
+                <div class="ppb-spd-modal" style="max-width:480px;">
+                    <div class="ppb-spd-modal-head">
+                        <strong>Minta Revisi Berkas</strong>
+                        <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" id="ppb-spd-revisi-close">&times;</button>
+                    </div>
+                    <form method="post" action="" class="ppb-spd-modal-body ppb-sc-stack">
+                        <?php echo $row_nonce_field; ?>
+                        <input type="hidden" name="ppb_sipadu_action" value="request_revision">
+                        <input type="hidden" name="entry_id" id="ppb-spd-rev-id" value="">
+                        <p style="margin:0;font-size:13px;">Catatan ini akan dikirim ke <strong id="ppb-spd-rev-name"></strong> dan status berubah menjadi <strong>Revisi</strong>.</p>
+                        <textarea name="catatan_admin" rows="4" class="ppb-sc-textarea" required placeholder="Jelaskan berkas atau isian yang perlu diperbaiki..."></textarea>
+                        <div style="display:flex; justify-content:flex-end; gap:8px;">
+                            <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost" id="ppb-spd-revisi-cancel">Batal</button>
+                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary" style="background:#b91c1c;">Kirim Permintaan Revisi</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Hidden single-row action form template -->
+            <form method="post" action="" id="ppb-spd-single-action-form" style="display:none;">
+                <?php echo $row_nonce_field; ?>
+                <input type="hidden" name="ppb_sipadu_action" id="ppb-spd-sa-action" value="">
+                <input type="hidden" name="entry_id" id="ppb-spd-sa-id" value="">
+            </form>
+
+            <script>
+            (function(){
+                function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+                function safeUrl(u){ return /^https?:\/\//i.test(String(u||'')) ? String(u) : '#'; }
+
+                // Bulk checkbox
+                var checkAll = document.getElementById('ppb-spd-check-all');
+                var bulkBar  = document.getElementById('ppb-spd-bulk-bar');
+                var bulkCnt  = document.getElementById('ppb-spd-bulk-count');
+                function updateBulk(){
+                    var checks = document.querySelectorAll('.ppb-spd-row-check:checked');
+                    if (bulkBar) bulkBar.style.display = checks.length > 0 ? 'flex' : 'none';
+                    if (bulkCnt) bulkCnt.textContent = checks.length;
+                }
+                if (checkAll) {
+                    checkAll.addEventListener('change', function(){
+                        document.querySelectorAll('.ppb-spd-row-check').forEach(function(cb){ cb.checked = checkAll.checked; });
+                        updateBulk();
+                    });
+                }
+                document.querySelectorAll('.ppb-spd-row-check').forEach(function(cb){ cb.addEventListener('change', updateBulk); });
+
+                // Detail modal
+                var dModal = document.getElementById('ppb-spd-detail-modal');
+                var dBody  = document.getElementById('ppb-spd-detail-body');
+                var dTitle = document.getElementById('ppb-spd-m-title');
+                var dSub   = document.getElementById('ppb-spd-m-sub');
+                var saForm = document.getElementById('ppb-spd-single-action-form');
+                var saAct  = document.getElementById('ppb-spd-sa-action');
+                var saId   = document.getElementById('ppb-spd-sa-id');
+
+                var fileLabels = {
+                    draf_proposal: 'Draf Proposal',
+                    lembar_pengesahan: 'Lembar Pengesahan',
+                    sk_turnitin: 'SK Turnitin',
+                    draf_skripsi: 'Draf Skripsi',
+                    file_artikel: 'File Artikel',
+                    kartu_bimbingan: 'Kartu Bimbingan',
+                    bukti_turnitin: 'Bukti Turnitin'
+                };
+
+                function submitRowAction(action, id){
+                    saAct.value = action;
+                    saId.value = id;
+                    saForm.submit();
+                }
+
+                document.querySelectorAll('.ppb-spd-open-detail').forEach(function(btn){
+                    btn.addEventListener('click', function(){
+                        var e = JSON.parse(btn.getAttribute('data-entry') || '{}');
+                        dTitle.textContent = e.nama + ' (' + e.nim + ')';
+                        dSub.textContent = (e.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + ' • ' + e.tracking_code + ' • Angkatan ' + e.angkatan;
+
+                        var audHtml = '';
+                        if (Array.isArray(e.audiensi) && e.audiensi.length) {
+                            audHtml = '<ol class="ppb-spd-aud-list">' + e.audiensi.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') + '</ol>';
+                        } else {
+                            audHtml = '<span style="color:#71717a;font-size:12px;">-</span>';
+                        }
+
+                        var filesHtml = '';
+                        var b = e.berkas || {};
+                        Object.keys(fileLabels).forEach(function(k){
+                            if (b[k] && b[k].url) {
+                                filesHtml += '<a class="ppb-spd-file-chip" href="' + esc(safeUrl(b[k].url)) + '" target="_blank" rel="noopener">📄 ' + esc(fileLabels[k]) + ' ↗</a>';
+                            }
+                        });
+                        if (Array.isArray(b.hki_links) && b.hki_links.length) {
+                            b.hki_links.forEach(function(it, idx){
+                                filesHtml += '<a class="ppb-spd-file-chip" href="' + esc(safeUrl(it.url)) + '" target="_blank" rel="noopener">🏅 HKI #' + (idx+1) + ' ↗</a>';
+                            });
+                        }
+                        if (Array.isArray(b.sertifikat_links) && b.sertifikat_links.length) {
+                            b.sertifikat_links.forEach(function(it, idx){
+                                filesHtml += '<a class="ppb-spd-file-chip" href="' + esc(safeUrl(it.url)) + '" target="_blank" rel="noopener">📜 Sertifikat #' + (idx+1) + ' ↗</a>';
+                            });
+                        }
+
+                        var fotoHtml = e.pas_foto_link ? '<a href="' + esc(safeUrl(e.pas_foto_link)) + '" target="_blank" rel="noopener"><img src="' + esc(safeUrl(e.pas_foto_link)) + '" alt="Pas Foto" style="width:72px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e4e4e7;"></a>' : '';
+
+                        var html = '<div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:16px;">' + fotoHtml +
+                            '<div style="flex:1;font-size:13px;">' +
+                            '<div><strong>Prodi:</strong> ' + esc(e.prodi) + '</div>' +
+                            '<div><strong>Email:</strong> ' + esc(e.email) + ' &bull; <strong>No. HP:</strong> ' + esc(e.no_hp) + '</div>' +
+                            '<div><strong>Alamat:</strong> ' + esc(e.alamat) + '</div>' +
+                            '<div><strong>Wali:</strong> ' + esc(e.nama_wali) + ' (' + esc(e.hubungan_wali) + ') &bull; ' + esc(e.kontak_wali) + '</div>' +
+                            '</div></div>' +
+                            '<div class="ppb-spd-detail-grid" style="background:#fafafa;padding:12px;border-radius:8px;border:1px solid #e4e4e7;margin-bottom:14px;font-size:13px;">' +
+                            '<div style="grid-column:1/-1;"><strong>Judul:</strong> ' + esc(e.judul) + '</div>' +
+                            '<div><strong>Pembimbing 1:</strong> ' + esc(e.pembimbing_1) + '</div>' +
+                            '<div><strong>Pembimbing 2:</strong> ' + esc(e.pembimbing_2) + '</div>' +
+                            (e.jenis === 'proposal' ? '<div><strong>Moderator:</strong> ' + esc(e.moderator) + '</div>' : '') +
+                            '<div><strong>Notulen:</strong> ' + esc(e.notulen) + '</div>' +
+                            '<div><strong>Penanggap Utama 1:</strong> ' + esc(e.penanggap_1) + '</div>' +
+                            '<div><strong>Penanggap Utama 2:</strong> ' + esc(e.penanggap_2) + '</div>' +
+                            (e.jenis === 'hasil' ? '<div style="grid-column:1/-1;"><strong>Artikel:</strong> ' + esc(e.judul_artikel) + ' &mdash; <a href="' + esc(safeUrl(e.link_artikel)) + '" target="_blank" rel="noopener">Buka Link ↗</a></div>' : '') +
+                            '<div style="grid-column:1/-1;"><strong>Daftar Audiensi (' + (Array.isArray(e.audiensi)?e.audiensi.length:0) + ' Orang):</strong>' + audHtml + '</div>' +
+                            '</div>' +
+                            '<div style="margin-bottom:16px;"><div style="font-weight:600;font-size:13px;margin-bottom:6px;">Berkas Google Drive</div>' + (filesHtml || '<span style="color:#71717a;font-size:12px;">-</span>') + '</div>';
+
+                        if (e.catatan_admin) {
+                            html += '<div class="ppb-sc-alert is-warning" style="margin-bottom:14px;"><strong>Catatan Admin:</strong> ' + esc(e.catatan_admin) + '</div>';
+                        }
+
+                        html += '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;border-top:1px solid #e4e4e7;padding-top:14px;">' +
+                            '<a href="' + esc(safeUrl(e.bukti_url)) + '" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-outline">Cetak Surat Bukti ↗</a>' +
+                            '<button type="button" class="ppb-sc-btn ppb-sc-btn-outline" id="ppb-spd-btn-jadwal">' + (e.jadwal_post_id ? 'Perbarui Draft Jadwal' : 'Publikasikan ke Jadwal') + '</button>' +
+                            (e.is_locked
+                                ? '<button type="button" class="ppb-sc-btn ppb-sc-btn-outline" id="ppb-spd-btn-unlock">Buka Kunci</button>'
+                                : '<button type="button" class="ppb-sc-btn ppb-sc-btn-primary" id="ppb-spd-btn-approve">✅ Terima &amp; Kunci</button>') +
+                            '</div>';
+
+                        dBody.innerHTML = html;
+                        var bApprove = document.getElementById('ppb-spd-btn-approve');
+                        if (bApprove) bApprove.addEventListener('click', function(){ submitRowAction('approve_lock', e.id); });
+                        var bUnlock = document.getElementById('ppb-spd-btn-unlock');
+                        if (bUnlock) bUnlock.addEventListener('click', function(){ if (confirm('Buka kunci agar mahasiswa dapat mengedit lagi?')) submitRowAction('unlock', e.id); });
+                        var bJadwal = document.getElementById('ppb-spd-btn-jadwal');
+                        if (bJadwal) bJadwal.addEventListener('click', function(){ submitRowAction('publish_jadwal', e.id); });
+
+                        dModal.classList.add('is-open');
+                    });
+                });
+                document.getElementById('ppb-spd-detail-close').addEventListener('click', function(){ dModal.classList.remove('is-open'); });
+                dModal.addEventListener('click', function(ev){ if (ev.target === dModal) dModal.classList.remove('is-open'); });
+
+                // Revisi modal
+                var rModal = document.getElementById('ppb-spd-revisi-modal');
+                document.querySelectorAll('.ppb-spd-open-revisi').forEach(function(btn){
+                    btn.addEventListener('click', function(){
+                        document.getElementById('ppb-spd-rev-id').value = btn.getAttribute('data-id');
+                        document.getElementById('ppb-spd-rev-name').textContent = btn.getAttribute('data-name');
+                        rModal.classList.add('is-open');
+                    });
+                });
+                ['ppb-spd-revisi-close','ppb-spd-revisi-cancel'].forEach(function(id){
+                    document.getElementById(id).addEventListener('click', function(){ rModal.classList.remove('is-open'); });
+                });
+                rModal.addEventListener('click', function(ev){ if (ev.target === rModal) rModal.classList.remove('is-open'); });
+            })();
+            </script>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+}
+
+/* ========================================================================== */
+/* 6. FRONTEND SHORTCODE: [ppb_sipadu_portal]                                 */
+/* ========================================================================== */
+
+if (!function_exists('ppb_render_sipadu_portal_shortcode')) {
+function ppb_render_sipadu_portal_shortcode($atts = []) {
+    ppb_sipadu_maybe_install_table();
+
+    $settings      = ppb_sipadu_get_settings();
+    $has_bridge    = ppb_sipadu_has_bridge($settings);
+    $dosen_list    = ppb_sipadu_get_dosen_options();
+    $prodi_options = ppb_sipadu_get_prodi_options();
+    $ajax_url      = admin_url('admin-ajax.php');
+    $nonce         = wp_create_nonce('ppb_sipadu_public_nonce');
+    $max_mb        = (int) $settings['gdrive_max_mb'];
+    $allow_fb      = !empty($settings['gdrive_fallback_link']);
+    $require_otp   = !empty($settings['require_otp']);
+    $label_s3      = !empty($settings['label_s3_promotor']);
+
+    ob_start();
+    ?>
+    <div id="ppb-sipadu-app" class="ppb-spd-root">
+        <style>
+            .ppb-spd-root { --spd-green:#0D3B22; --spd-green-h:#14532d; --spd-gold:#F5B82E; --spd-bg:#FAF8F5; --spd-border:#D4E3D8; font-family:'Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color:#1F2937; max-width:1080px; margin:0 auto; }
+            .ppb-spd-root * { box-sizing:border-box; }
+            .ppb-spd-hero { background:var(--spd-green); color:#fff; border-radius:20px; padding:28px 30px; margin-bottom:22px; position:relative; overflow:hidden; }
+            .ppb-spd-kicker { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--spd-gold); margin-bottom:6px; }
+            .ppb-spd-hero h2 { margin:0 0 6px; font-family:'Fraunces',Georgia,serif; font-size:clamp(24px,3.2vw,34px); color:#fff; line-height:1.2; }
+            .ppb-spd-hero p { margin:0; font-size:14px; color:rgba(255,255,255,.86); max-width:680px; }
+            .ppb-spd-nav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+            .ppb-spd-tab { padding:10px 18px; border-radius:12px; border:1px solid var(--spd-border); background:#fff; color:#374151; font-weight:600; font-size:13px; cursor:pointer; transition:.15s; }
+            .ppb-spd-tab.is-active { background:var(--spd-green); color:var(--spd-gold); border-color:var(--spd-green); }
+            .ppb-spd-cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; }
+            @media (max-width:860px) { .ppb-spd-cards { grid-template-columns:1fr; } }
+            .ppb-spd-card { background:#fff; border:1px solid var(--spd-border); border-radius:20px; padding:24px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 6px 20px rgba(0,0,0,.04); }
+            .ppb-spd-card.is-locked { background:#f3f4f6; opacity:.78; }
+            .ppb-spd-card-ico { width:48px; height:48px; border-radius:14px; background:#ecfdf5; display:flex; align-items:center; justify-content:center; font-size:22px; margin-bottom:14px; }
+            .ppb-spd-card.is-locked .ppb-spd-card-ico { background:#e5e7eb; }
+            .ppb-spd-card h3 { margin:0 0 8px; font-size:18px; font-weight:700; color:#111827; }
+            .ppb-spd-card p { margin:0 0 18px; font-size:13px; color:#6b7280; line-height:1.6; }
+            .ppb-spd-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:11px 16px; border-radius:12px; border:0; background:var(--spd-green); color:#fff; font-weight:700; font-size:13px; cursor:pointer; text-decoration:none; transition:.15s; }
+            .ppb-spd-btn:hover { background:var(--spd-green-h); color:#fff; }
+            .ppb-spd-btn:disabled { opacity:.55; cursor:not-allowed; }
+            .ppb-spd-btn-outline { background:#fff; color:var(--spd-green); border:1px solid var(--spd-border); }
+            .ppb-spd-btn-outline:hover { background:#f0fdf4; color:var(--spd-green); }
+            .ppb-spd-btn-gold { background:var(--spd-gold); color:#111827; }
+            .ppb-spd-btn-gold:hover { background:#eab308; color:#111827; }
+            .ppb-spd-panel { background:#fff; border:1px solid var(--spd-border); border-radius:20px; padding:26px; box-shadow:0 6px 24px rgba(0,0,0,.04); }
+            .ppb-spd-sec { border-top:1px solid #e5e7eb; padding-top:20px; margin-top:20px; }
+            .ppb-spd-sec h3 { margin:0 0 12px; font-size:15px; font-weight:700; color:var(--spd-green); }
+            .ppb-spd-grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+            .ppb-spd-grid4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+            @media (max-width:780px) { .ppb-spd-grid2, .ppb-spd-grid4 { grid-template-columns:1fr; } }
+            .ppb-spd-field { display:flex; flex-direction:column; gap:5px; }
+            .ppb-spd-field label { font-size:12px; font-weight:600; color:#4b5563; }
+            .ppb-spd-req { color:#dc2626; }
+            .ppb-spd-input, .ppb-spd-select, .ppb-spd-textarea { width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; background:#f9fafb; font-size:13px; color:#111827; font-family:inherit; }
+            .ppb-spd-input:focus, .ppb-spd-select:focus, .ppb-spd-textarea:focus { outline:none; border-color:var(--spd-green); background:#fff; box-shadow:0 0 0 3px rgba(13,59,34,.12); }
+            .ppb-spd-input:disabled, .ppb-spd-select:disabled, .ppb-spd-textarea:disabled { opacity:.65; cursor:not-allowed; }
+            .ppb-spd-upload { border:2px dashed #cbd5e1; border-radius:14px; padding:14px; background:#f8fafc; }
+            .ppb-spd-upload-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+            .ppb-spd-upload-status { font-size:12px; color:#166534; margin-top:6px; word-break:break-word; }
+            .ppb-spd-alert { padding:12px 15px; border-radius:12px; font-size:13px; margin-bottom:16px; border:1px solid transparent; }
+            .ppb-spd-alert.err { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
+            .ppb-spd-alert.ok  { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+            .ppb-spd-alert.info{ background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+            .ppb-spd-badge-lock { display:inline-block; background:#e5e7eb; color:#4b5563; font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; float:right; }
+            .ppb-spd-multi-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; font-size:12px; margin-top:6px; }
+            .ppb-spd-hide { display:none !important; }
+        </style>
+
+        <div class="ppb-spd-hero">
+            <span class="ppb-spd-kicker">Sistem Pendataan Terpadu &bull; Prodi BK FIP UNM</span>
+            <h2>SI-PADU-BK</h2>
+            <p>Lengkapi persyaratan akademik pendaftaran <strong>Ujian Proposal</strong> dan <strong>Ujian Hasil</strong>. Berkas diunggah ke Google Drive jurusan secara otomatis tanpa membebani server website.</p>
+        </div>
+
+        <div class="ppb-spd-nav">
+            <button type="button" class="ppb-spd-tab is-active" data-view="home">🏠 Menu Utama</button>
+            <button type="button" class="ppb-spd-tab" data-view="track">🔎 Lacak, Edit &amp; Revisi</button>
+        </div>
+
+        <div id="ppb-spd-msg"></div>
+
+        <!-- VIEW 1: HOME (3 KARTU PERSIS SipaduClient.tsx) -->
+        <div id="ppb-spd-view-home">
+            <div class="ppb-spd-cards">
+                <div class="ppb-spd-card">
+                    <div>
+                        <div class="ppb-spd-card-ico">📄</div>
+                        <h3>Daftar Ujian Proposal</h3>
+                        <p>Upload berkas persyaratan Ujian Proposal: Draf Proposal, Lembar Pengesahan, SK Turnitin, Moderator, Notulen, 2 Penanggap &amp; 6 Audiensi.</p>
+                    </div>
+                    <button type="button" class="ppb-spd-btn" data-start-jenis="proposal">Mulai Pendaftaran &rarr;</button>
+                </div>
+
+                <div class="ppb-spd-card is-locked">
+                    <div>
+                        <span class="ppb-spd-badge-lock">🔒 Terkunci</span>
+                        <div class="ppb-spd-card-ico">👥</div>
+                        <h3>Daftar Seminar</h3>
+                        <p>Pendaftaran seminar hasil penelitian. (Belum tersedia)</p>
+                    </div>
+                    <button type="button" class="ppb-spd-btn ppb-spd-btn-outline" disabled>Belum Tersedia</button>
+                </div>
+
+                <div class="ppb-spd-card">
+                    <div>
+                        <div class="ppb-spd-card-ico">🎓</div>
+                        <h3>Daftar Ujian Hasil</h3>
+                        <p>Upload berkas persyaratan Ujian Hasil: Draf Skripsi, Artikel Publikasi, Kartu Bimbingan, Bukti Turnitin, 10 Audiensi, HKI &amp; Sertifikat (opsional).</p>
+                    </div>
+                    <button type="button" class="ppb-spd-btn" data-start-jenis="hasil">Mulai Pendaftaran &rarr;</button>
+                </div>
+            </div>
+            <?php if (!$has_bridge && $allow_fb) : ?>
+                <div class="ppb-spd-alert info" style="margin-top:16px;">
+                    <strong>Info Unggah Berkas:</strong> Upload langsung ke Google Drive belum diaktifkan admin. Anda tetap dapat mendaftar dengan menempelkan <strong>tautan Google Drive</strong> (akses <em>Anyone with the link can view</em>) pada setiap kolom berkas.
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- VIEW 2: LACAK / REVISI / EDIT -->
+        <div id="ppb-spd-view-track" class="ppb-spd-hide">
+            <div class="ppb-spd-panel">
+                <h3 style="margin:0 0 6px;color:var(--spd-green);">Lacak Status, Perbaiki Revisi, atau Cetak Bukti</h3>
+                <p style="margin:0 0 16px;font-size:13px;color:#6b7280;">Masukkan <strong>Kode Tracking</strong> (mis. <code>SPR-2026-XXXXXX</code> / <code>SHS-2026-XXXXXX</code>) dan <strong>NIM</strong> Anda.</p>
+                <div class="ppb-spd-grid2">
+                    <div class="ppb-spd-field">
+                        <label>Kode Tracking <span class="ppb-spd-req">*</span></label>
+                        <input type="text" id="ppb-spd-track-code" class="ppb-spd-input" placeholder="SPR-2026-XXXXXX atau SHS-2026-XXXXXX">
+                    </div>
+                    <div class="ppb-spd-field">
+                        <label>NIM <span class="ppb-spd-req">*</span></label>
+                        <input type="text" id="ppb-spd-track-nim" class="ppb-spd-input" placeholder="Masukkan NIM Anda">
+                    </div>
+                </div>
+                <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="button" class="ppb-spd-btn" id="ppb-spd-track-btn" style="width:auto;padding:11px 22px;">🔎 Cari Data Pendaftaran</button>
+                </div>
+                <div id="ppb-spd-track-result" style="margin-top:18px;"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: FORMULIR PENDAFTARAN (PROPOSAL / HASIL) -->
+        <div id="ppb-spd-view-form" class="ppb-spd-hide">
+            <div style="margin-bottom:12px;">
+                <button type="button" class="ppb-spd-btn ppb-spd-btn-outline" id="ppb-spd-back-home" style="width:auto;padding:8px 14px;">&larr; Kembali</button>
+            </div>
+            <div class="ppb-spd-panel">
+                <div id="ppb-spd-form-banner"></div>
+                <h2 id="ppb-spd-form-title" style="margin:0 0 4px;font-size:22px;color:#111827;">Pendaftaran Ujian</h2>
+                <p id="ppb-spd-form-sub" style="margin:0 0 18px;font-size:13px;color:#6b7280;">Lengkapi biodata, data wali, peserta ujian, serta berkas PDF (maks. <?php echo $max_mb; ?> MB per file).</p>
+
+                <form id="ppb-spd-form">
+                    <input type="hidden" id="spd-jenis" value="proposal">
+                    <input type="hidden" id="spd-tracking-code" value="">
+
+                    <!-- 1. BIODATA & DATA WALI -->
+                    <div class="ppb-spd-sec" style="border-top:0;padding-top:0;margin-top:0;">
+                        <h3>1. Biodata Mahasiswa &amp; Data Wali (Wajib)</h3>
+                        <div class="ppb-spd-grid2">
+                            <div class="ppb-spd-field">
+                                <label>NIM <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-nim" class="ppb-spd-input" required placeholder="Contoh: 210404501001">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Nama Lengkap (sesuai SIAKAD) <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-nama" class="ppb-spd-input" required placeholder="Nama lengkap mahasiswa">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Email Aktif <span class="ppb-spd-req">*</span></label>
+                                <input type="email" id="spd-email" class="ppb-spd-input" required placeholder="nama@student.unm.ac.id atau gmail">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Angkatan <span class="ppb-spd-req">*</span></label>
+                                <input type="number" id="spd-angkatan" class="ppb-spd-input" required min="2000" max="<?php echo (int) date('Y') + 1; ?>" value="<?php echo (int) date('Y') - 4; ?>">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Program Studi / Jenjang <span class="ppb-spd-req">*</span></label>
+                                <select id="spd-jenjang" class="ppb-spd-select" required>
+                                    <?php foreach ($prodi_options as $slug => $lbl) : ?>
+                                        <option value="<?php echo esc_attr($slug); ?>"><?php echo esc_html($lbl); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>No. HP / WhatsApp <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-no-hp" class="ppb-spd-input" required placeholder="08xxxxxxxxxx">
+                            </div>
+                        </div>
+                        <div class="ppb-spd-field" style="margin-top:12px;">
+                            <label>Alamat Lengkap <span class="ppb-spd-req">*</span></label>
+                            <textarea id="spd-alamat" class="ppb-spd-textarea" rows="2" required placeholder="Alamat domisili saat ini"></textarea>
+                        </div>
+                        <div class="ppb-spd-grid2" style="margin-top:12px;">
+                            <div class="ppb-spd-field">
+                                <label>Nama Wali <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-nama-wali" class="ppb-spd-input" required placeholder="Nama orang tua / wali">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Hubungan Wali <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-hubungan-wali" class="ppb-spd-input" required placeholder="Ayah / Ibu / Wali">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Kontak Wali (No. HP) <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-kontak-wali" class="ppb-spd-input" required placeholder="08xxxxxxxxxx">
+                            </div>
+                            <div class="ppb-spd-field" id="spd-slot-pas-foto"></div>
+                        </div>
+
+                        <?php if ($require_otp) : ?>
+                        <div id="spd-otp-wrap" style="margin-top:14px;padding:12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;">
+                            <div style="font-size:12px;font-weight:600;color:#1e40af;margin-bottom:8px;">Verifikasi OTP Email (Wajib untuk pengajuan baru)</div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                                <button type="button" class="ppb-spd-btn ppb-spd-btn-outline" id="spd-send-otp-btn" style="width:auto;padding:8px 14px;">Kirim Kode OTP</button>
+                                <input type="text" id="spd-otp-code" class="ppb-spd-input" maxlength="6" placeholder="6 digit OTP" style="max-width:160px;">
+                                <span id="spd-otp-status" style="font-size:12px;color:#1e3a8a;"></span>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- 2. JUDUL, PEMBIMBING & PESERTA UJIAN -->
+                    <div class="ppb-spd-sec">
+                        <h3 id="spd-sec-ujian-title">2. Data Ujian &amp; Peserta</h3>
+                        <div class="ppb-spd-field" style="margin-bottom:12px;">
+                            <label><span id="spd-lbl-judul">Judul Proposal</span> <span class="ppb-spd-req">*</span></label>
+                            <textarea id="spd-judul" class="ppb-spd-textarea" rows="2" required placeholder="Masukkan judul lengkap"></textarea>
+                        </div>
+                        <div class="ppb-spd-grid2" style="margin-bottom:12px;">
+                            <div class="ppb-spd-field">
+                                <label><span id="spd-lbl-p1">Pembimbing 1</span> <span class="ppb-spd-req">*</span></label>
+                                <select id="spd-p1" class="ppb-spd-select" required>
+                                    <option value="">— Pilih Dosen —</option>
+                                    <?php foreach ($dosen_list as $ds) : ?>
+                                        <option value="<?php echo esc_attr($ds['nama']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label><span id="spd-lbl-p2">Pembimbing 2</span> <span class="ppb-spd-req">*</span></label>
+                                <select id="spd-p2" class="ppb-spd-select" required>
+                                    <option value="">— Pilih Dosen —</option>
+                                    <?php foreach ($dosen_list as $ds) : ?>
+                                        <option value="<?php echo esc_attr($ds['nama']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="spd-peserta-grid" class="ppb-spd-grid4" style="margin-bottom:14px;">
+                            <div class="ppb-spd-field" id="spd-moderator-wrap">
+                                <label>Moderator <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-moderator" class="ppb-spd-input" placeholder="Nama Moderator">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Notulen <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-notulen" class="ppb-spd-input" required placeholder="Nama Notulen">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Penanggap Utama 1 <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-penanggap1" class="ppb-spd-input" required placeholder="Nama Penanggap 1">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Penanggap Utama 2 <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-penanggap2" class="ppb-spd-input" required placeholder="Nama Penanggap 2">
+                            </div>
+                        </div>
+                        <div class="ppb-spd-field">
+                            <label><span id="spd-lbl-audiensi">Daftar Audiensi (Wajib 6 Orang)</span> <span class="ppb-spd-req">*</span></label>
+                            <div id="spd-audiensi-grid" class="ppb-spd-grid2"></div>
+                        </div>
+                        <div id="spd-slot-draf" style="margin-top:14px;"></div>
+                    </div>
+
+                    <!-- 3A. KHUSUS PROPOSAL -->
+                    <div class="ppb-spd-sec" id="spd-sec-proposal-docs">
+                        <h3>3. Dokumen Wajib Tambahan</h3>
+                        <div class="ppb-spd-grid2">
+                            <div id="spd-slot-pengesahan"></div>
+                            <div id="spd-slot-sk-turnitin"></div>
+                        </div>
+                    </div>
+
+                    <!-- 3B. KHUSUS HASIL -->
+                    <div class="ppb-spd-sec ppb-spd-hide" id="spd-sec-hasil-artikel">
+                        <h3>3. Informasi Artikel Publikasi (Wajib)</h3>
+                        <div class="ppb-spd-grid2" style="margin-bottom:12px;">
+                            <div class="ppb-spd-field">
+                                <label>Judul Artikel <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-judul-artikel" class="ppb-spd-input" placeholder="Masukkan judul artikel publikasi">
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Link Artikel (URL) <span class="ppb-spd-req">*</span></label>
+                                <input type="url" id="spd-link-artikel" class="ppb-spd-input" placeholder="https://...">
+                            </div>
+                        </div>
+                        <div id="spd-slot-file-artikel"></div>
+                    </div>
+
+                    <div class="ppb-spd-sec ppb-spd-hide" id="spd-sec-hasil-docs">
+                        <h3>4. Dokumen Wajib Tambahan</h3>
+                        <div class="ppb-spd-grid2">
+                            <div id="spd-slot-kartu-bimbingan"></div>
+                            <div id="spd-slot-bukti-turnitin"></div>
+                        </div>
+                    </div>
+
+                    <div class="ppb-spd-sec ppb-spd-hide" id="spd-sec-hasil-opt">
+                        <h3>5. Dokumen Pendukung Tambahan (Opsional)</h3>
+                        <div class="ppb-spd-grid2">
+                            <div id="spd-slot-hki"></div>
+                            <div id="spd-slot-sertifikat"></div>
+                        </div>
+                    </div>
+
+                    <div class="ppb-spd-sec" id="spd-submit-wrap">
+                        <button type="submit" class="ppb-spd-btn" id="spd-submit-btn" style="padding:14px 20px;font-size:14px;">
+                            ☁️ Submit Pendaftaran
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function(){
+        var CFG = {
+            ajaxUrl: <?php echo wp_json_encode($ajax_url); ?>,
+            nonce: <?php echo wp_json_encode($nonce); ?>,
+            hasBridge: <?php echo $has_bridge ? 'true' : 'false'; ?>,
+            allowFallback: <?php echo $allow_fb ? 'true' : 'false'; ?>,
+            maxMb: <?php echo (int) $max_mb; ?>,
+            labelS3: <?php echo $label_s3 ? 'true' : 'false'; ?>
+        };
+
+        var state = {
+            jenis: 'proposal',
+            locked: false,
+            trackingCode: '',
+            files: {},      // key -> {url, file_id, name, mode}
+            multi: { hki_links: [], sertifikat_links: [] }
+        };
+
+        var msgEl = document.getElementById('ppb-spd-msg');
+        function showMsg(html, type){
+            msgEl.innerHTML = html ? '<div class="ppb-spd-alert ' + (type||'info') + '">' + html + '</div>' : '';
+            if (html) msgEl.scrollIntoView({ behavior:'smooth', block:'nearest' });
+        }
+        function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+        function safeUrl(u){ return /^https?:\/\//i.test(String(u||'')) ? String(u) : '#'; }
+
+        function switchView(v){
+            ['home','track','form'].forEach(function(k){
+                document.getElementById('ppb-spd-view-' + k).classList.toggle('ppb-spd-hide', k !== v);
+            });
+            document.querySelectorAll('.ppb-spd-tab').forEach(function(t){
+                t.classList.toggle('is-active', t.getAttribute('data-view') === v);
+            });
+            showMsg('');
+        }
+
+        document.querySelectorAll('.ppb-spd-tab').forEach(function(t){
+            t.addEventListener('click', function(){ switchView(t.getAttribute('data-view')); });
+        });
+        document.getElementById('ppb-spd-back-home').addEventListener('click', function(){ switchView('home'); });
+
+        function updateRoleLabels(){
+            var isS3 = CFG.labelS3 && document.getElementById('spd-jenjang').value === 's3';
+            document.getElementById('spd-lbl-p1').textContent = isS3 ? 'Promotor' : 'Pembimbing 1';
+            document.getElementById('spd-lbl-p2').textContent = isS3 ? 'Ko-Promotor' : 'Pembimbing 2';
+            if (state.jenis === 'hasil') {
+                var jj = document.getElementById('spd-jenjang').value;
+                document.getElementById('spd-lbl-judul').textContent = jj === 's2' ? 'Judul Tesis' : (jj === 's3' ? 'Judul Disertasi' : 'Judul Skripsi');
+            } else {
+                document.getElementById('spd-lbl-judul').textContent = 'Judul Proposal';
+            }
+        }
+        document.getElementById('spd-jenjang').addEventListener('change', updateRoleLabels);
+
+        function uploadToBridge(file, driveJenis, fileKey, onDone, onErr){
+            if (file.size > CFG.maxMb * 1024 * 1024) {
+                onErr('Ukuran file melebihi batas ' + CFG.maxMb + ' MB.');
+                return;
+            }
+            var nim = document.getElementById('spd-nim').value.trim();
+            if (nim.length < 6) {
+                onErr('Isi NIM terlebih dahulu sebelum mengunggah berkas.');
+                return;
+            }
+            var fd = new FormData();
+            fd.append('action', 'ppb_sipadu_upload_file');
+            fd.append('nonce', CFG.nonce);
+            fd.append('file', file);
+            fd.append('jenis', driveJenis);
+            fd.append('nim', nim);
+            fd.append('nama', document.getElementById('spd-nama').value.trim() || 'Mahasiswa');
+            fd.append('email', document.getElementById('spd-email').value.trim());
+            fd.append('angkatan', document.getElementById('spd-angkatan').value.trim());
+            fd.append('judul', document.getElementById('spd-judul').value.trim() || driveJenis);
+            var existing = fileKey ? state.files[fileKey] : null;
+            if (existing && existing.file_id) fd.append('old_file_id', existing.file_id);
+            if (existing && existing.url) fd.append('old_link', existing.url);
+
+            fetch(CFG.ajaxUrl, { method:'POST', body:fd })
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    if (res && res.success && res.data && res.data.drive_view_link) {
+                        onDone({
+                            url: res.data.drive_view_link,
+                            file_id: res.data.drive_file_id || '',
+                            name: res.data.nama_file || file.name,
+                            mode: 'gdrive_bridge'
+                        });
+                    } else {
+                        onErr((res && res.data && res.data.message) || 'Gagal mengunggah berkas ke Google Drive.');
+                    }
+                })
+                .catch(function(){ onErr('Koneksi gagal saat mengunggah berkas.'); });
+        }
+
+        function renderSingleUpload(containerId, key, label, driveJenis, isImage, required){
+            var el = document.getElementById(containerId);
+            if (!el) return;
+            var accept = isImage ? 'image/jpeg,image/png,image/webp' : 'application/pdf';
+            var cur = state.files[key] || null;
+            var fbShow = (!CFG.hasBridge && CFG.allowFallback) ? '' : ' ppb-spd-hide';
+            var html = '<div class="ppb-spd-upload" data-up-key="' + key + '">' +
+                '<div class="ppb-spd-upload-head"><label style="font-size:12px;font-weight:700;color:#374151;margin:0;">' + esc(label) + (required ? ' <span class="ppb-spd-req">*</span>' : '') + '</label>' +
+                (CFG.allowFallback ? '<button type="button" class="ppb-spd-toggle-fb" style="background:none;border:0;color:#0D3B22;font-size:11px;font-weight:600;cursor:pointer;text-decoration:underline;">' + (CFG.hasBridge ? 'Atau tempel link Drive' : 'Input link Google Drive') + '</button>' : '') +
+                '</div>';
+            if (CFG.hasBridge && !state.locked) {
+                html += '<input type="file" accept="' + accept + '" class="ppb-spd-file-in" style="font-size:12px;width:100%;">';
+            }
+            if (CFG.allowFallback && !state.locked) {
+                html += '<div class="ppb-spd-fb-box' + fbShow + '" style="margin-top:6px;"><input type="url" class="ppb-spd-input ppb-spd-fb-url" placeholder="https://drive.google.com/file/d/..." value="' + esc(cur && cur.mode === 'gdrive_link' ? cur.url : '') + '"></div>';
+            }
+            html += '<div class="ppb-spd-upload-status">';
+            if (cur && cur.url) {
+                html += '✅ Terlampir: <a href="' + esc(safeUrl(cur.url)) + '" target="_blank" rel="noopener">' + esc(cur.name || 'Buka File Drive') + ' ↗</a>';
+            } else {
+                html += '<span style="color:#6b7280;">Belum ada berkas (' + (isImage ? 'JPG/PNG/WebP' : 'PDF') + ', maks. ' + CFG.maxMb + ' MB).</span>';
+            }
+            html += '</div></div>';
+            el.innerHTML = html;
+
+            var tFb = el.querySelector('.ppb-spd-toggle-fb');
+            var fbBox = el.querySelector('.ppb-spd-fb-box');
+            if (tFb && fbBox) {
+                tFb.addEventListener('click', function(){ fbBox.classList.toggle('ppb-spd-hide'); });
+            }
+            var fbIn = el.querySelector('.ppb-spd-fb-url');
+            var stEl = el.querySelector('.ppb-spd-upload-status');
+            if (fbIn) {
+                fbIn.addEventListener('change', function(){
+                    var v = fbIn.value.trim();
+                    if (!v) return;
+                    if (!/^https?:\/\/(drive|docs)\.google\.com\//i.test(v)) {
+                        stEl.innerHTML = '<span style="color:#b91c1c;">❌ Link harus berasal dari drive.google.com atau docs.google.com.</span>';
+                        return;
+                    }
+                    state.files[key] = { url:v, file_id:'', name:'Link Google Drive', mode:'gdrive_link' };
+                    stEl.innerHTML = '✅ Link tersimpan: <a href="' + esc(safeUrl(v)) + '" target="_blank" rel="noopener">Buka ↗</a>';
+                });
+            }
+            var fIn = el.querySelector('.ppb-spd-file-in');
+            if (fIn) {
+                fIn.addEventListener('change', function(){
+                    if (!fIn.files || !fIn.files[0]) return;
+                    var f = fIn.files[0];
+                    stEl.innerHTML = '<span style="color:#1d4ed8;">⏳ Mengunggah ke Google Drive...</span>';
+                    uploadToBridge(f, driveJenis, key, function(data){
+                        state.files[key] = data;
+                        stEl.innerHTML = '✅ Terunggah ke Drive: <a href="' + esc(safeUrl(data.url)) + '" target="_blank" rel="noopener">' + esc(data.name) + ' ↗</a>';
+                    }, function(err){
+                        stEl.innerHTML = '<span style="color:#b91c1c;">❌ ' + esc(err) + '</span>';
+                        if (fbBox) fbBox.classList.remove('ppb-spd-hide');
+                    });
+                });
+            }
+        }
+
+        function renderMultiUpload(containerId, arrKey, label, driveJenis){
+            var el = document.getElementById(containerId);
+            if (!el) return;
+            var list = state.multi[arrKey] || [];
+            var fbShow = (!CFG.hasBridge && CFG.allowFallback) ? '' : ' ppb-spd-hide';
+            var html = '<div class="ppb-spd-upload"><div class="ppb-spd-upload-head"><label style="font-size:12px;font-weight:700;color:#374151;margin:0;">' + esc(label) + '</label>' +
+                (CFG.allowFallback && !state.locked ? '<button type="button" class="ppb-spd-toggle-fb" style="background:none;border:0;color:#0D3B22;font-size:11px;font-weight:600;cursor:pointer;text-decoration:underline;">+ Tambah link Drive</button>' : '') + '</div>';
+            if (CFG.hasBridge && !state.locked) {
+                html += '<input type="file" accept="application/pdf" multiple class="ppb-spd-multi-in" style="font-size:12px;width:100%;">';
+            }
+            if (CFG.allowFallback && !state.locked) {
+                html += '<div class="ppb-spd-fb-box' + fbShow + '" style="margin-top:6px;display:flex;gap:6px;"><input type="url" class="ppb-spd-input ppb-spd-fb-url" placeholder="https://drive.google.com/file/d/..."><button type="button" class="ppb-spd-btn ppb-spd-btn-outline ppb-spd-fb-add" style="width:auto;padding:8px 12px;">Tambah</button></div>';
+            }
+            html += '<div class="ppb-spd-upload-status"></div><div class="ppb-spd-multi-list">';
+            list.forEach(function(it, idx){
+                html += '<div class="ppb-spd-multi-item"><a href="' + esc(safeUrl(it.url)) + '" target="_blank" rel="noopener">📄 ' + esc(it.name || ('File #' + (idx+1))) + ' ↗</a>' +
+                    (!state.locked ? '<button type="button" data-rm="' + idx + '" style="background:none;border:0;color:#b91c1c;font-weight:700;cursor:pointer;">&times;</button>' : '') + '</div>';
+            });
+            html += '</div></div>';
+            el.innerHTML = html;
+
+            var tFb = el.querySelector('.ppb-spd-toggle-fb');
+            var fbBox = el.querySelector('.ppb-spd-fb-box');
+            if (tFb && fbBox) tFb.addEventListener('click', function(){ fbBox.classList.toggle('ppb-spd-hide'); });
+            var fbAdd = el.querySelector('.ppb-spd-fb-add');
+            var fbIn  = el.querySelector('.ppb-spd-fb-url');
+            var stEl  = el.querySelector('.ppb-spd-upload-status');
+            if (fbAdd && fbIn) {
+                fbAdd.addEventListener('click', function(){
+                    var v = fbIn.value.trim();
+                    if (!/^https?:\/\/(drive|docs)\.google\.com\//i.test(v)) {
+                        stEl.innerHTML = '<span style="color:#b91c1c;">❌ Link harus dari drive.google.com / docs.google.com.</span>';
+                        return;
+                    }
+                    state.multi[arrKey].push({ url:v, file_id:'', name:'Link Drive #' + (state.multi[arrKey].length+1), mode:'gdrive_link' });
+                    renderMultiUpload(containerId, arrKey, label, driveJenis);
+                });
+            }
+            var mIn = el.querySelector('.ppb-spd-multi-in');
+            if (mIn) {
+                mIn.addEventListener('change', function(){
+                    var files = Array.prototype.slice.call(mIn.files || []);
+                    if (!files.length) return;
+                    var done = 0;
+                    stEl.innerHTML = '<span style="color:#1d4ed8;">⏳ Mengunggah ' + files.length + ' file...</span>';
+                    files.forEach(function(f){
+                        uploadToBridge(f, driveJenis, '', function(data){
+                            state.multi[arrKey].push(data);
+                            done++;
+                            if (done === files.length) renderMultiUpload(containerId, arrKey, label, driveJenis);
+                        }, function(err){
+                            stEl.innerHTML = '<span style="color:#b91c1c;">❌ ' + esc(err) + '</span>';
+                        });
+                    });
+                });
+            }
+            el.querySelectorAll('[data-rm]').forEach(function(rb){
+                rb.addEventListener('click', function(){
+                    state.multi[arrKey].splice(parseInt(rb.getAttribute('data-rm'), 10), 1);
+                    renderMultiUpload(containerId, arrKey, label, driveJenis);
+                });
+            });
+        }
+
+        function renderAudiensi(count, values){
+            var grid = document.getElementById('spd-audiensi-grid');
+            grid.innerHTML = '';
+            for (var i = 0; i < count; i++) {
+                var val = (values && values[i]) ? values[i] : '';
+                var wrap = document.createElement('div');
+                wrap.style.cssText = 'display:flex;align-items:center;gap:6px;';
+                wrap.innerHTML = '<span style="font-size:12px;font-weight:700;color:#6b7280;width:20px;">' + (i+1) + '.</span>' +
+                    '<input type="text" class="ppb-spd-input spd-aud-input" required placeholder="Nama Audiensi ' + (i+1) + '" value="' + esc(val) + '"' + (state.locked ? ' disabled' : '') + '>';
+                grid.appendChild(wrap);
+            }
+        }
+
+        function openForm(jenis, existing){
+            state.jenis = jenis;
+            state.locked = !!(existing && existing.is_locked);
+            state.trackingCode = existing ? existing.tracking_code : '';
+            state.files = {};
+            state.multi = { hki_links: [], sertifikat_links: [] };
+
+            if (existing) {
+                if (existing.pas_foto_link) {
+                    state.files.pas_foto = { url: existing.pas_foto_link, file_id: existing.pas_foto_file_id || '', name: 'Pas Foto', mode: existing.pas_foto_file_id ? 'gdrive_bridge' : 'gdrive_link' };
+                }
+                var b = existing.berkas || {};
+                Object.keys(b).forEach(function(k){
+                    if (k === 'hki_links' || k === 'sertifikat_links') {
+                        state.multi[k] = Array.isArray(b[k]) ? b[k].slice() : [];
+                    } else if (b[k] && b[k].url) {
+                        state.files[k] = b[k];
+                    }
+                });
+            }
+
+            document.getElementById('spd-jenis').value = jenis;
+            document.getElementById('spd-tracking-code').value = state.trackingCode;
+            var isProp = jenis === 'proposal';
+            document.getElementById('ppb-spd-form-title').textContent = isProp ? 'Pendaftaran Ujian Proposal' : 'Pendaftaran Ujian Hasil';
+            document.getElementById('spd-lbl-audiensi').textContent = isProp ? 'Daftar Audiensi (Wajib 6 Orang)' : 'Daftar Audiensi (Wajib 10 Orang)';
+            document.getElementById('spd-moderator-wrap').classList.toggle('ppb-spd-hide', !isProp);
+            document.getElementById('spd-moderator').required = isProp;
+            document.getElementById('spd-peserta-grid').className = isProp ? 'ppb-spd-grid4' : 'ppb-spd-grid2';
+
+            document.getElementById('spd-sec-proposal-docs').classList.toggle('ppb-spd-hide', !isProp);
+            document.getElementById('spd-sec-hasil-artikel').classList.toggle('ppb-spd-hide', isProp);
+            document.getElementById('spd-sec-hasil-docs').classList.toggle('ppb-spd-hide', isProp);
+            document.getElementById('spd-sec-hasil-opt').classList.toggle('ppb-spd-hide', isProp);
+            document.getElementById('spd-judul-artikel').required = !isProp;
+            document.getElementById('spd-link-artikel').required = !isProp;
+
+            var otpWrap = document.getElementById('spd-otp-wrap');
+            if (otpWrap) otpWrap.classList.toggle('ppb-spd-hide', !!existing);
+
+            // Populate values
+            document.getElementById('spd-nim').value = existing ? existing.nim : '';
+            document.getElementById('spd-nama').value = existing ? existing.nama : '';
+            document.getElementById('spd-email').value = existing ? existing.email : '';
+            document.getElementById('spd-angkatan').value = existing ? existing.angkatan : (new Date().getFullYear() - 4);
+            if (existing && existing.jenjang) document.getElementById('spd-jenjang').value = existing.jenjang;
+            document.getElementById('spd-no-hp').value = existing ? existing.no_hp : '';
+            document.getElementById('spd-alamat').value = existing ? existing.alamat : '';
+            document.getElementById('spd-nama-wali').value = existing ? existing.nama_wali : '';
+            document.getElementById('spd-hubungan-wali').value = existing ? existing.hubungan_wali : '';
+            document.getElementById('spd-kontak-wali').value = existing ? existing.kontak_wali : '';
+            document.getElementById('spd-judul').value = existing ? existing.judul : '';
+            document.getElementById('spd-p1').value = existing ? existing.pembimbing_1 : '';
+            document.getElementById('spd-p2').value = existing ? existing.pembimbing_2 : '';
+            document.getElementById('spd-moderator').value = existing ? existing.moderator : '';
+            document.getElementById('spd-notulen').value = existing ? existing.notulen : '';
+            document.getElementById('spd-penanggap1').value = existing ? existing.penanggap_1 : '';
+            document.getElementById('spd-penanggap2').value = existing ? existing.penanggap_2 : '';
+            document.getElementById('spd-judul-artikel').value = existing ? existing.judul_artikel : '';
+            document.getElementById('spd-link-artikel').value = existing ? existing.link_artikel : '';
+
+            // Toggle disabled for locked records
+            document.querySelectorAll('#ppb-spd-form input, #ppb-spd-form select, #ppb-spd-form textarea').forEach(function(inp){
+                if (inp.type === 'hidden') return;
+                inp.disabled = state.locked || (existing && inp.id === 'spd-nim');
+            });
+            document.getElementById('spd-submit-wrap').classList.toggle('ppb-spd-hide', state.locked);
+            document.getElementById('spd-submit-btn').textContent = existing
+                ? (existing.status === 'revisi' ? 'Submit Ulang Revisi' : 'Simpan Perubahan')
+                : ('Submit Pendaftaran ' + (isProp ? 'Ujian Proposal' : 'Ujian Hasil'));
+
+            var banner = '';
+            if (existing) {
+                if (existing.is_locked) {
+                    banner = '<div class="ppb-spd-alert ok">🔒 <strong>Pendaftaran Diterima &amp; Dikunci</strong> (' + esc(existing.tracking_code) + '). Data bersifat baca-saja. <a href="' + esc(safeUrl(existing.bukti_url)) + '" target="_blank" rel="noopener"><strong>Cetak Surat Keterangan Bukti ↗</strong></a></div>';
+                } else if (existing.status === 'revisi') {
+                    banner = '<div class="ppb-spd-alert err">⚠️ <strong>Admin Meminta Revisi</strong> (' + esc(existing.tracking_code) + '): ' + esc(existing.catatan_admin) + '</div>';
+                } else {
+                    banner = '<div class="ppb-spd-alert info">⏳ <strong>Menunggu Review Admin</strong> (' + esc(existing.tracking_code) + '). Anda masih dapat memperbarui data sebelum dikunci.</div>';
+                }
+            }
+            document.getElementById('ppb-spd-form-banner').innerHTML = banner;
+
+            updateRoleLabels();
+            renderAudiensi(isProp ? 6 : 10, existing ? existing.audiensi : []);
+            renderSingleUpload('spd-slot-pas-foto', 'pas_foto', 'Pas Foto (JPG/PNG/WebP)', 'Pas_Foto', true, true);
+            if (isProp) {
+                renderSingleUpload('spd-slot-draf', 'draf_proposal', 'Draf Proposal (PDF)', 'Draf_Proposal', false, true);
+                renderSingleUpload('spd-slot-pengesahan', 'lembar_pengesahan', 'Lembar Pengesahan (PDF)', 'Lembar_Pengesahan', false, true);
+                renderSingleUpload('spd-slot-sk-turnitin', 'sk_turnitin', 'Surat Keterangan Turnitin (PDF)', 'SK_Turnitin', false, true);
+            } else {
+                renderSingleUpload('spd-slot-draf', 'draf_skripsi', 'Draf Skripsi (PDF)', 'Draf_Skripsi', false, true);
+                renderSingleUpload('spd-slot-file-artikel', 'file_artikel', 'File Artikel (PDF)', 'Artikel', false, true);
+                renderSingleUpload('spd-slot-kartu-bimbingan', 'kartu_bimbingan', 'Kartu Bimbingan (PDF)', 'Kartu_Bimbingan', false, true);
+                renderSingleUpload('spd-slot-bukti-turnitin', 'bukti_turnitin', 'Bukti Turnitin (PDF)', 'Bukti_Turnitin', false, true);
+                renderMultiUpload('spd-slot-hki', 'hki_links', 'Sertifikat HKI (PDF, Opsional)', 'HKI');
+                renderMultiUpload('spd-slot-sertifikat', 'sertifikat_links', 'Sertifikat Lainnya (PDF, Opsional)', 'Sertifikat');
+            }
+
+            switchView('form');
+        }
+
+        document.querySelectorAll('[data-start-jenis]').forEach(function(btn){
+            btn.addEventListener('click', function(){ openForm(btn.getAttribute('data-start-jenis'), null); });
+        });
+
+        // OTP sender
+        var otpBtn = document.getElementById('spd-send-otp-btn');
+        if (otpBtn) {
+            otpBtn.addEventListener('click', function(){
+                var st = document.getElementById('spd-otp-status');
+                otpBtn.disabled = true;
+                st.textContent = 'Mengirim OTP...';
+                var fd = new FormData();
+                fd.append('action', 'ppb_sipadu_send_otp');
+                fd.append('nonce', CFG.nonce);
+                fd.append('nim', document.getElementById('spd-nim').value.trim());
+                fd.append('nama', document.getElementById('spd-nama').value.trim());
+                fd.append('email', document.getElementById('spd-email').value.trim());
+                fetch(CFG.ajaxUrl, { method:'POST', body:fd })
+                    .then(function(r){ return r.json(); })
+                    .then(function(res){
+                        otpBtn.disabled = false;
+                        st.textContent = (res && res.success) ? '✅ ' + res.data.message : '❌ ' + ((res && res.data && res.data.message) || 'Gagal kirim OTP');
+                    })
+                    .catch(function(){ otpBtn.disabled = false; st.textContent = '❌ Gagal terhubung.'; });
+            });
+        }
+
+        // Submit handler
+        document.getElementById('ppb-spd-form').addEventListener('submit', function(ev){
+            ev.preventDefault();
+            if (state.locked) return;
+            var btn = document.getElementById('spd-submit-btn');
+            var auds = [];
+            document.querySelectorAll('.spd-aud-input').forEach(function(i){ auds.push(i.value.trim()); });
+            var reqAud = state.jenis === 'hasil' ? 10 : 6;
+            if (auds.filter(Boolean).length < reqAud) {
+                showMsg('Lengkapi seluruh daftar audiensi sebanyak <strong>' + reqAud + ' orang</strong>.', 'err');
+                return;
+            }
+            if (!state.files.pas_foto || !state.files.pas_foto.url) {
+                showMsg('Pas Foto wajib diunggah (atau sertakan link Google Drive).', 'err');
+                return;
+            }
+
+            var berkas = {};
+            if (state.jenis === 'proposal') {
+                berkas.draf_proposal = state.files.draf_proposal || null;
+                berkas.lembar_pengesahan = state.files.lembar_pengesahan || null;
+                berkas.sk_turnitin = state.files.sk_turnitin || null;
+            } else {
+                berkas.draf_skripsi = state.files.draf_skripsi || null;
+                berkas.file_artikel = state.files.file_artikel || null;
+                berkas.kartu_bimbingan = state.files.kartu_bimbingan || null;
+                berkas.bukti_turnitin = state.files.bukti_turnitin || null;
+                berkas.hki_links = state.multi.hki_links || [];
+                berkas.sertifikat_links = state.multi.sertifikat_links || [];
+            }
+
+            var fd = new FormData();
+            fd.append('action', 'ppb_sipadu_submit');
+            fd.append('nonce', CFG.nonce);
+            fd.append('jenis', state.jenis);
+            fd.append('tracking_code', state.trackingCode);
+            fd.append('nim', document.getElementById('spd-nim').value.trim());
+            fd.append('nama', document.getElementById('spd-nama').value.trim());
+            fd.append('email', document.getElementById('spd-email').value.trim());
+            fd.append('angkatan', document.getElementById('spd-angkatan').value.trim());
+            fd.append('jenjang', document.getElementById('spd-jenjang').value);
+            fd.append('no_hp', document.getElementById('spd-no-hp').value.trim());
+            fd.append('alamat', document.getElementById('spd-alamat').value.trim());
+            fd.append('nama_wali', document.getElementById('spd-nama-wali').value.trim());
+            fd.append('hubungan_wali', document.getElementById('spd-hubungan-wali').value.trim());
+            fd.append('kontak_wali', document.getElementById('spd-kontak-wali').value.trim());
+            fd.append('pas_foto_json', JSON.stringify(state.files.pas_foto));
+            fd.append('judul', document.getElementById('spd-judul').value.trim());
+            fd.append('pembimbing_1', document.getElementById('spd-p1').value);
+            fd.append('pembimbing_2', document.getElementById('spd-p2').value);
+            fd.append('moderator', document.getElementById('spd-moderator').value.trim());
+            fd.append('notulen', document.getElementById('spd-notulen').value.trim());
+            fd.append('penanggap_1', document.getElementById('spd-penanggap1').value.trim());
+            fd.append('penanggap_2', document.getElementById('spd-penanggap2').value.trim());
+            fd.append('audiensi_json', JSON.stringify(auds));
+            fd.append('judul_artikel', document.getElementById('spd-judul-artikel').value.trim());
+            fd.append('link_artikel', document.getElementById('spd-link-artikel').value.trim());
+            fd.append('berkas_json', JSON.stringify(berkas));
+            var otpIn = document.getElementById('spd-otp-code');
+            if (otpIn) fd.append('otp_code', otpIn.value.trim());
+
+            btn.disabled = true;
+            var oldTxt = btn.textContent;
+            btn.textContent = 'Menyimpan pendaftaran...';
+
+            fetch(CFG.ajaxUrl, { method:'POST', body:fd })
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    btn.disabled = false;
+                    btn.textContent = oldTxt;
+                    if (res && res.success && res.data && res.data.entry) {
+                        var en = res.data.entry;
+                        state.trackingCode = en.tracking_code;
+                        document.getElementById('spd-tracking-code').value = en.tracking_code;
+                        showMsg('<strong>✅ ' + esc(res.data.message) + '</strong><br>Kode Tracking Anda: <code style="font-size:15px;font-weight:700;">' + esc(en.tracking_code) + '</code> &bull; <a href="' + esc(safeUrl(en.bukti_url)) + '" target="_blank" rel="noopener"><strong>Download / Cetak Bukti ↗</strong></a>', 'ok');
+                        openForm(en.jenis, en);
+                    } else {
+                        showMsg('❌ ' + esc((res && res.data && res.data.message) || 'Gagal menyimpan pendaftaran.'), 'err');
+                    }
+                })
+                .catch(function(){
+                    btn.disabled = false;
+                    btn.textContent = oldTxt;
+                    showMsg('❌ Terjadi kesalahan jaringan saat mengirim pendaftaran.', 'err');
+                });
+        });
+
+        // Track handler
+        document.getElementById('ppb-spd-track-btn').addEventListener('click', function(){
+            var code = document.getElementById('ppb-spd-track-code').value.trim();
+            var nim  = document.getElementById('ppb-spd-track-nim').value.trim();
+            var out  = document.getElementById('ppb-spd-track-result');
+            out.innerHTML = '<div class="ppb-spd-alert info">Mencari data...</div>';
+            var fd = new FormData();
+            fd.append('action', 'ppb_sipadu_track');
+            fd.append('nonce', CFG.nonce);
+            fd.append('tracking_code', code);
+            fd.append('nim', nim);
+            fetch(CFG.ajaxUrl, { method:'POST', body:fd })
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    if (res && res.success && res.data && res.data.entry) {
+                        var en = res.data.entry;
+                        var stBadge = en.is_locked
+                            ? '<div class="ppb-spd-alert ok">🔒 <strong>Pendaftaran Diterima &amp; Dikunci</strong></div>'
+                            : (en.status === 'revisi'
+                                ? '<div class="ppb-spd-alert err">⚠️ <strong>Admin meminta revisi:</strong> ' + esc(en.catatan_admin) + '</div>'
+                                : '<div class="ppb-spd-alert info">⏳ <strong>Menunggu Review Admin</strong></div>');
+                        out.innerHTML = stBadge +
+                            '<div style="border:1px solid #e5e7eb;border-radius:14px;padding:16px;font-size:13px;">' +
+                            '<div><strong>' + esc(en.nama) + '</strong> (' + esc(en.nim) + ') &bull; ' + (en.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + '</div>' +
+                            '<div style="margin:6px 0 14px;color:#4b5563;">' + esc(en.judul) + '</div>' +
+                            '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+                            '<button type="button" class="ppb-spd-btn" id="ppb-spd-open-tracked" style="width:auto;padding:10px 18px;">' + (en.is_locked ? 'Lihat Data Pendaftaran' : (en.status === 'revisi' ? 'Perbaiki Data' : 'Lihat & Edit Data')) + '</button>' +
+                            '<a href="' + esc(safeUrl(en.bukti_url)) + '" target="_blank" rel="noopener" class="ppb-spd-btn ppb-spd-btn-gold" style="width:auto;padding:10px 18px;">Download / Cetak Bukti ↗</a>' +
+                            '</div></div>';
+                        document.getElementById('ppb-spd-open-tracked').addEventListener('click', function(){ openForm(en.jenis, en); });
+                    } else {
+                        out.innerHTML = '<div class="ppb-spd-alert err">❌ ' + esc((res && res.data && res.data.message) || 'Data tidak ditemukan.') + '</div>';
+                    }
+                })
+                .catch(function(){ out.innerHTML = '<div class="ppb-spd-alert err">❌ Gagal terhubung ke server.</div>'; });
+        });
+    })();
+    </script>
+    <?php
+    return ob_get_clean();
+}
+}
+add_shortcode('ppb_sipadu_portal', 'ppb_render_sipadu_portal_shortcode');

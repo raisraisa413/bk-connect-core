@@ -2307,7 +2307,9 @@ function ppb_render_elibrary_workspace_html($include_tabs = true) {
     $ajax_url       = admin_url('admin-ajax.php');
     $submit_nonce   = function_exists('wp_create_nonce') ? wp_create_nonce('ppb_elibrary_submit_nonce') : '';
     $public_nonce   = function_exists('wp_create_nonce') ? wp_create_nonce('ppb_elibrary_public_nonce') : '';
-    $sipadu_raw     = (string) get_option('ppb_layanan_sipadu_url', 'https://bk-connect-fipunm.vercel.app/sipadu');
+    $sipadu_raw     = function_exists('ppb_get_active_sipadu_url')
+        ? ppb_get_active_sipadu_url()
+        : (string) get_option('ppb_layanan_sipadu_url', 'https://bk-connect-fipunm.vercel.app/sipadu');
     $sipadu_url     = function_exists('ppb_clean_document_url') ? (ppb_clean_document_url($sipadu_raw) ?: 'https://bk-connect-fipunm.vercel.app/sipadu') : $sipadu_raw;
 
     $cat_counts = array_fill_keys(array_keys($cats), 0);

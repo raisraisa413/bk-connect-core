@@ -166,7 +166,7 @@ function ppb_get_portal_menu_hierarchy() {
             'icon'        => '🏢',
             'slug'        => 'ppb-kemahasiswaan-settings',
             'url'         => admin_url('admin.php?page=ppb-kemahasiswaan-settings'),
-            'match_pages' => array('ppb-kemahasiswaan-settings', 'ppb-master-mahasiswa', 'ppb-layanan-settings', 'ppb-nomor-surat', 'ppb-lab-admin'),
+            'match_pages' => array('ppb-kemahasiswaan-settings', 'ppb-master-mahasiswa', 'ppb-layanan-settings', 'ppb-nomor-surat', 'ppb-lab-admin', 'ppb-sipadu-manager'),
             'match_cpts'  => array('ppb_prestasi', 'ppb_karya', 'ppb_inventaris_lab', 'ppb_template_dok', 'ppb_alur_sop', 'post'),
             'children'    => array(
                 array(
@@ -188,6 +188,12 @@ function ppb_get_portal_menu_hierarchy() {
                     'slug'     => 'ppb-layanan-settings',
                     'tab'      => 'umum',
                     'keywords' => 'layanan mahasiswa hotline whatsapp sipadu akademik administrasi sarpras kegiatan lab',
+                ),
+                array(
+                    'label'    => '🎓 SI-PADU-BK (Ujian Proposal & Hasil)',
+                    'url'      => admin_url('admin.php?page=ppb-sipadu-manager'),
+                    'slug'     => 'ppb-sipadu-manager',
+                    'keywords' => 'sipadu ujian proposal ujian hasil skripsi tesis disertasi audiensi drive hki sertifikat',
                 ),
                 array(
                     'label'    => '📨 Nomor Surat, Template & SOP',
@@ -461,6 +467,17 @@ function ppb_register_portal_hub_menu() {
         'edit_posts',
         'ppb-nomor-surat',
         'ppb_render_nomor_surat_admin_page'
+    );
+
+    $spd_pending = function_exists('ppb_sipadu_admin_pending_count') ? ppb_sipadu_admin_pending_count() : 0;
+    $spd_badge   = $spd_pending > 0 ? ' <span class="awaiting-mod count-' . $spd_pending . '"><span class="pending-count">' . $spd_pending . '</span></span>' : '';
+    add_submenu_page(
+        'ppb-portal-hub',
+        'SI-PADU-BK — Pendaftaran Ujian Proposal & Hasil',
+        '🎓 SI-PADU-BK' . $spd_badge,
+        'edit_posts',
+        'ppb-sipadu-manager',
+        'ppb_render_sipadu_admin_page'
     );
 
     add_submenu_page(
@@ -2954,6 +2971,7 @@ function ppb_render_portal_hub_dashboard() {
                 </div>
                 <div class="ppb-card-btns">
                     <a href="<?php echo admin_url('admin.php?page=ppb-layanan-settings&tab=umum'); ?>" class="ppb-btn ppb-btn-primary">⚙️ Layanan</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-sipadu-manager'); ?>" class="ppb-btn ppb-btn-secondary">🎓 SI-PADU-BK</a>
                     <a href="<?php echo admin_url('admin.php?page=ppb-layanan-settings&tab=lab_kegiatan'); ?>" class="ppb-btn ppb-btn-secondary">🧪 Kegiatan Lab</a>
                     <a href="<?php echo admin_url('admin.php?page=ppb-layanan-settings&tab=sarpras'); ?>" class="ppb-btn ppb-btn-secondary">🏛️ Sarpras</a>
                     <a href="<?php echo admin_url('edit.php?post_type=ppb_inventaris_lab'); ?>" class="ppb-btn ppb-btn-secondary">🔬 Alat Lab</a>
@@ -3077,6 +3095,7 @@ function ppb_get_admin_managed_shortcode_map() {
         'ppb_mbkm_kemanusiaan'   => array('label' => 'Pameran MBKM & Kemanusiaan',    'url' => admin_url('admin.php?page=ppb-kemahasiswaan-settings&tab=mbkm')),
         'ppb_inventaris_lab'     => array('label' => 'Inventaris Alat & Tes Lab BK',  'url' => admin_url('edit.php?post_type=ppb_inventaris_lab')),
         'ppb_layanan_persuratan' => array('label' => 'Template Surat & Alur SOP',     'url' => admin_url('edit.php?post_type=ppb_template_dok')),
+        'ppb_sipadu_portal'      => array('label' => 'SI-PADU-BK (Pendaftaran Ujian)', 'url' => admin_url('admin.php?page=ppb-sipadu-manager')),
         'ppb_lab_portals'        => array('label' => 'Layanan & Portal Lab BK',       'url' => admin_url('admin.php?page=ppb-layanan-settings&tab=umum')),
         'ppb_lab_bidang'         => array('label' => '5 Bidang Lab BK',               'url' => admin_url('admin.php?page=ppb-layanan-settings&tab=lab_bidang')),
         'ppb_lab_kegiatan'       => array('label' => 'Kegiatan Lab BK',               'url' => admin_url('admin.php?page=ppb-layanan-settings&tab=lab_kegiatan')),

@@ -1462,13 +1462,18 @@ function ppb_render_layanan_settings_page() {
             $wa = preg_replace('/\D+/', '', (string) wp_unslash($_POST['ppb_layanan_wa_hotline']));
             update_option('ppb_layanan_wa_hotline', $wa, false);
         }
-        foreach (['ppb_layanan_sop_perlindungan_link', 'ppb_layanan_sipadu_url', 'ppb_layanan_survei_url'] as $opt) {
+        foreach (['ppb_layanan_sop_perlindungan_link', 'ppb_layanan_sipadu_url', 'ppb_layanan_sipadu_local_url', 'ppb_layanan_survei_url'] as $opt) {
             if (isset($_POST[$opt])) {
                 $raw = wp_unslash($_POST[$opt]);
                 $val = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($raw) : esc_url_raw($raw);
                 update_option($opt, $val, false);
             }
         }
+        if (isset($_POST['ppb_layanan_sipadu_mode'])) {
+            $mode = sanitize_key(wp_unslash($_POST['ppb_layanan_sipadu_mode']));
+            update_option('ppb_layanan_sipadu_mode', ($mode === 'local' ? 'local' : 'external'), false);
+        }
+        delete_transient('bk_search_index_v3');
         $notice = '<div class="notice notice-success is-dismissible"><p><strong>✅ Pengaturan Layanan &amp; Hotline Lab BK berhasil disimpan!</strong></p></div>';
     }
 
@@ -1764,8 +1769,26 @@ function ppb_render_layanan_settings_page() {
 
                         <div class="ppb-sc-divider"></div>
 
+                        <?php
+                        $sipadu_mode      = get_option('ppb_layanan_sipadu_mode', 'external');
+                        $sipadu_local_url = get_option('ppb_layanan_sipadu_local_url', home_url('/sipadu/'));
+                        ?>
+                        <div class="ppb-sc-grid-2">
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_layanan_sipadu_mode">Mode Portal SI-PADU-BK</label>
+                                <select name="ppb_layanan_sipadu_mode" id="ppb_layanan_sipadu_mode" class="ppb-sc-select">
+                                    <option value="external" <?php selected($sipadu_mode, 'external'); ?>>Eksternal (BK-Connect Vercel)</option>
+                                    <option value="local" <?php selected($sipadu_mode, 'local'); ?>>Internal WordPress (<code>[ppb_sipadu_portal]</code>)</option>
+                                </select>
+                                <p class="ppb-sc-field-desc">Kelola berkas ujian &amp; Google Drive Bridge di <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager')); ?>"><strong>Portal SI-PADU-BK &rarr;</strong></a></p>
+                            </div>
+                            <div class="ppb-sc-field">
+                                <label class="ppb-sc-field-label" for="ppb_layanan_sipadu_local_url">URL Internal SI-PADU-BK</label>
+                                <input type="url" name="ppb_layanan_sipadu_local_url" id="ppb_layanan_sipadu_local_url" value="<?php echo esc_attr($sipadu_local_url); ?>" class="ppb-sc-input" placeholder="<?php echo esc_attr(home_url('/sipadu/')); ?>">
+                            </div>
+                        </div>
                         <div class="ppb-sc-field">
-                            <label class="ppb-sc-field-label" for="ppb_layanan_sipadu_url">URL Portal SI-PADU BK</label>
+                            <label class="ppb-sc-field-label" for="ppb_layanan_sipadu_url">URL Portal SI-PADU BK (Eksternal / Fallback)</label>
                             <input type="url" name="ppb_layanan_sipadu_url" id="ppb_layanan_sipadu_url" value="<?php echo esc_attr($sipadu_url); ?>" class="ppb-sc-input">
                         </div>
 
@@ -2392,16 +2415,30 @@ function ppb_render_layanan_settings_page() {
 }
 }
 
+if (!function_exists('ppb_get_active_sipadu_url')) {
+function ppb_get_active_sipadu_url() {
+    $fallback = 'https://bk-connect-fipunm.vercel.app/sipadu';
+    $mode     = get_option('ppb_layanan_sipadu_mode', 'external');
+    if ($mode === 'local') {
+        $local_raw = (string) get_option('ppb_layanan_sipadu_local_url', home_url('/sipadu/'));
+        $local_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($local_raw) : esc_url_raw($local_raw);
+        if ($local_url !== '') {
+            return $local_url;
+        }
+        return home_url('/sipadu/');
+    }
+    $ext_raw = (string) get_option('ppb_layanan_sipadu_url', $fallback);
+    $ext_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($ext_raw) : esc_url_raw($ext_raw);
+    return $ext_url !== '' ? $ext_url : $fallback;
+}
+}
+
 /* ========================================================================== */
 /* 5. SHORTCODE: LAYANAN PERSURATAN MAHASISWA & FORMAT NOMOR SURAT RESMI      */
 /* ========================================================================== */
 if (!function_exists('ppb_shortcode_layanan_persuratan')) {
 function ppb_shortcode_layanan_persuratan($atts = []) {
-    $sipadu_raw = get_option('ppb_layanan_sipadu_url', 'https://bk-connect-fipunm.vercel.app/sipadu');
-    $sipadu_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($sipadu_raw) : esc_url_raw((string) $sipadu_raw);
-    if ($sipadu_url === '') {
-        $sipadu_url = 'https://bk-connect-fipunm.vercel.app/sipadu';
-    }
+    $sipadu_url = ppb_get_active_sipadu_url();
 
     $tpl_items = [];
     $tpl_q = new WP_Query([

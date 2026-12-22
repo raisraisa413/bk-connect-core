@@ -62,5 +62,6 @@ require_once __DIR__ . '/ppb-admin-excel.php';
 require_once __DIR__ . '/includes/ppb-7jurus-canvas.php';
 require_once __DIR__ . '/includes/ppb-nomor-surat.php';
 require_once __DIR__ . '/includes/ppb-pengajuan-mandiri.php';
+require_once __DIR__ . '/includes/ppb-sipadu.php';
 
 
