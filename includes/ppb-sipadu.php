@@ -656,28 +656,76 @@ function ppb_sipadu_collect_drive_file_ids($row, $bridge_only = true) {
 }
 }
 
+if (!function_exists('ppb_sipadu_bridge_post')) {
+function ppb_sipadu_bridge_post($url, array $payload, $timeout = 25) {
+    $clean_url = ppb_sipadu_clean_webapp_url($url);
+    if ($clean_url === '') {
+        return new WP_Error('invalid_bridge_url', 'URL Bridge tidak valid. Harus https://script.google.com/macros/s/.../exec');
+    }
+
+    $resp = wp_safe_remote_post($clean_url, [
+        'timeout'     => (int) $timeout,
+        'redirection' => 0,
+        'headers'     => ['Content-Type' => 'application/json'],
+        'body'        => wp_json_encode($payload),
+    ]);
+    if (is_wp_error($resp)) {
+        return $resp;
+    }
+
+    $status = (int) wp_remote_retrieve_response_code($resp);
+    $body   = (string) wp_remote_retrieve_body($resp);
+
+    // Google Apps Script Web App membalas POST dengan 302 ke script.googleusercontent.com
+    if (in_array($status, [301, 302, 303, 307, 308], true)) {
+        $loc = trim((string) wp_remote_retrieve_header($resp, 'location'));
+        $lp  = $loc !== '' ? wp_parse_url($loc) : [];
+        $lscheme = strtolower((string) ($lp['scheme'] ?? ''));
+        $lhost   = strtolower((string) ($lp['host'] ?? ''));
+
+        if ($lhost === 'accounts.google.com') {
+            return new WP_Error('google_auth_required', 'Google mengarahkan ke halaman login. Pastikan di Apps Script "Who has access" diset ke "Anyone" lalu Deploy New version (atau izinkan akses publik di kebijakan Workspace).');
+        }
+        if ($lscheme !== 'https' || !in_array($lhost, ['script.googleusercontent.com', 'script.google.com'], true)) {
+            return new WP_Error('unexpected_redirect', 'Redirect tidak terduga dari Google Apps Script (host: ' . ($lhost ?: '-') . ').');
+        }
+
+        $resp = wp_safe_remote_get($loc, [
+            'timeout'     => (int) $timeout,
+            'redirection' => 2,
+        ]);
+        if (is_wp_error($resp)) {
+            return $resp;
+        }
+        $status = (int) wp_remote_retrieve_response_code($resp);
+        $body   = (string) wp_remote_retrieve_body($resp);
+    }
+
+    $json = json_decode($body, true);
+    return [
+        'status' => $status,
+        'body'   => $body,
+        'json'   => is_array($json) ? $json : null,
+    ];
+}
+}
+
 if (!function_exists('ppb_sipadu_bridge_delete_files')) {
 function ppb_sipadu_bridge_delete_files(array $file_ids) {
     $settings = ppb_sipadu_get_settings();
     if (!ppb_sipadu_has_bridge($settings) || empty($file_ids)) {
         return false;
     }
-    $payload = [
+    $res = ppb_sipadu_bridge_post($settings['gdrive_webapp_url'], [
         'token'    => $settings['gdrive_secret_token'],
         'action'   => 'delete',
         'file_ids' => array_values($file_ids),
-    ];
-    $resp = wp_safe_remote_post($settings['gdrive_webapp_url'], [
-        'timeout' => 25,
-        'headers' => ['Content-Type' => 'application/json'],
-        'body'    => wp_json_encode($payload),
-    ]);
-    if (is_wp_error($resp)) {
-        error_log('SI-PADU-BK delete bridge error: ' . $resp->get_error_message());
+    ], 25);
+    if (is_wp_error($res)) {
+        error_log('SI-PADU-BK delete bridge error: ' . $res->get_error_message());
         return false;
     }
-    $data = json_decode((string) wp_remote_retrieve_body($resp), true);
-    return is_array($data) && !empty($data['ok']);
+    return is_array($res['json']) && !empty($res['json']['ok']);
 }
 }
 
@@ -891,24 +939,20 @@ function ppb_sipadu_ajax_upload_file() {
     // Langsung hapus buffer dari memory setelah encoded
     unset($raw_bytes);
 
-    $resp = wp_safe_remote_post($settings['gdrive_webapp_url'], [
-        'timeout' => 55,
-        'headers' => ['Content-Type' => 'application/json'],
-        'body'    => wp_json_encode($payload),
-    ]);
+    $res = ppb_sipadu_bridge_post($settings['gdrive_webapp_url'], $payload, 55);
 
-    if (is_wp_error($resp)) {
-        error_log('SI-PADU-BK upload bridge error: ' . $resp->get_error_message());
+    if (is_wp_error($res)) {
+        error_log('SI-PADU-BK upload bridge error: ' . $res->get_error_message());
         wp_send_json_error([
             'code'    => 'bridge_timeout',
             'message' => 'Gagal menghubungi Google Drive Bridge. Silakan coba lagi atau gunakan tautan Google Drive manual.',
         ], 502);
     }
 
-    $body = (string) wp_remote_retrieve_body($resp);
-    $json = json_decode($body, true);
+    $body = (string) $res['body'];
+    $json = $res['json'];
     if (!is_array($json) || empty($json['ok']) || empty($json['drive_view_link'])) {
-        error_log('SI-PADU-BK upload bridge invalid response: ' . substr($body, 0, 300));
+        error_log('SI-PADU-BK upload bridge invalid response (HTTP ' . (int) $res['status'] . '): ' . substr($body, 0, 300));
         $err_msg = (is_array($json) && !empty($json['error'])) ? sanitize_text_field((string) $json['error']) : 'Gagal memproses berkas pada Google Drive Bridge.';
         wp_send_json_error(['message' => $err_msg], 502);
     }
@@ -1599,22 +1643,28 @@ function ppb_sipadu_ajax_test_bridge() {
     if (!ppb_sipadu_has_bridge($settings)) {
         wp_send_json_error(['message' => 'Web App URL (https://script.google.com/macros/s/...) atau Secret Token belum diisi dengan valid.'], 400);
     }
-    // Kirim token di body JSON via POST (bukan query string GET)
-    $resp = wp_safe_remote_post($settings['gdrive_webapp_url'], [
-        'timeout' => 20,
-        'headers' => ['Content-Type' => 'application/json'],
-        'body'    => wp_json_encode([
-            'action' => 'ping',
-            'token'  => $settings['gdrive_secret_token'],
-        ]),
-    ]);
-    if (is_wp_error($resp)) {
-        error_log('SI-PADU-BK ping bridge error: ' . $resp->get_error_message());
-        wp_send_json_error(['message' => 'Koneksi ke Google Drive Bridge gagal. Pastikan Web App URL benar dan akses diset ke Anyone.'], 502);
+    // Kirim token di body JSON via POST (bukan query string GET) & tangani 302 Google secara eksplisit
+    $res = ppb_sipadu_bridge_post($settings['gdrive_webapp_url'], [
+        'action' => 'ping',
+        'token'  => $settings['gdrive_secret_token'],
+    ], 25);
+    if (is_wp_error($res)) {
+        error_log('SI-PADU-BK ping bridge error: ' . $res->get_error_message());
+        wp_send_json_error(['message' => $res->get_error_message()], 502);
     }
-    $json = json_decode((string) wp_remote_retrieve_body($resp), true);
+    $status = (int) $res['status'];
+    $json   = $res['json'];
     if (!is_array($json) || empty($json['ok'])) {
-        wp_send_json_error(['message' => (is_array($json) && !empty($json['error'])) ? sanitize_text_field((string) $json['error']) : 'Respons Apps Script tidak valid. Pastikan versi terbaru bridge sudah di-deploy.'], 502);
+        if (is_array($json) && !empty($json['error'])) {
+            $msg = sanitize_text_field((string) $json['error']);
+        } elseif ($status === 401 || $status === 403) {
+            $msg = 'Akses ditolak Google (HTTP ' . $status . '). Pastikan "Who has access" diset ke "Anyone" dan Deploy New version.';
+        } elseif (stripos((string) $res['body'], '<html') !== false || stripos((string) $res['body'], '<!DOCTYPE') !== false) {
+            $msg = 'Google membalas halaman HTML (HTTP ' . $status . '), bukan JSON. Biasanya karena akses Web App belum "Anyone", URL salah, atau kebijakan Workspace memblokir Web App publik.';
+        } else {
+            $msg = 'Respons Apps Script tidak valid (HTTP ' . $status . '). Pastikan versi terbaru bridge sudah di-deploy sebagai New version.';
+        }
+        wp_send_json_error(['message' => $msg], 502);
     }
     wp_send_json_success([
         'message' => 'Terhubung! Folder root: "' . sanitize_text_field((string) ($json['root_folder_name'] ?? '-')) . '" (Maks. ' . (int) ($json['max_mb'] ?? 5) . ' MB).',
@@ -2284,22 +2334,33 @@ function ppb_render_sipadu_admin_page() {
                     var fd = new FormData();
                     fd.append('action', 'ppb_sipadu_test_bridge');
                     fd.append('nonce', <?php echo wp_json_encode(wp_create_nonce('ppb_sipadu_admin_nonce')); ?>);
-                    fetch(ajaxurl, { method: 'POST', body: fd })
-                        .then(function(r){ return r.json(); })
-                        .then(function(res){
+                    var ep = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+                    fetch(ep, { method: 'POST', body: fd, credentials: 'same-origin' })
+                        .then(function(r){
+                            return r.text().then(function(txt){
+                                var res = null;
+                                try { res = JSON.parse(txt); } catch (e) {}
+                                return { status: r.status, txt: txt, res: res };
+                            });
+                        })
+                        .then(function(pack){
                             btn.disabled = false;
-                            if (res && res.success) {
+                            if (pack.res && pack.res.success) {
                                 out.style.color = '#15803d';
-                                out.textContent = '✅ ' + (res.data.message || 'Terhubung!');
-                            } else {
+                                out.textContent = '✅ ' + (pack.res.data.message || 'Terhubung!');
+                            } else if (pack.res && pack.res.data && pack.res.data.message) {
                                 out.style.color = '#b91c1c';
-                                out.textContent = '❌ ' + ((res && res.data && res.data.message) || 'Gagal terhubung.');
+                                out.textContent = '❌ ' + pack.res.data.message;
+                            } else {
+                                var snip = String(pack.txt || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+                                out.style.color = '#b91c1c';
+                                out.textContent = '❌ HTTP ' + pack.status + (snip ? ': ' + snip : ' (respons bukan JSON — coba refresh halaman & login ulang).');
                             }
                         })
-                        .catch(function(){
+                        .catch(function(err){
                             btn.disabled = false;
                             out.style.color = '#b91c1c';
-                            out.textContent = '❌ Terjadi kesalahan jaringan.';
+                            out.textContent = '❌ Gagal memanggil admin-ajax.php: ' + (err && err.message ? err.message : 'cek koneksi internet / firewall.');
                         });
                 });
             })();
