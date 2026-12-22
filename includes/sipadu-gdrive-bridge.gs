@@ -22,7 +22,7 @@
 function sipaduConfig_() {
   var props = PropertiesService.getScriptProperties();
   var maxMb = Number(props.getProperty('SIPADU_MAX_MB') || 5);
-  if (!isFinite(maxMb) || maxMb < 1 || maxMb > 25) maxMb = 5;
+  if (!isFinite(maxMb) || maxMb < 1 || maxMb > 8) maxMb = 5;
   var linkView = String(props.getProperty('SIPADU_LINK_VIEW') || 'true').toLowerCase() !== 'false';
   return {
     token: String(props.getProperty('SIPADU_SECRET_TOKEN') || ''),
@@ -99,30 +99,13 @@ function sipaduIsInsideFolder_(file, targetFolderId, maxDepth) {
   return false;
 }
 
-function doGet(e) {
-  try {
-    var cfg = sipaduConfig_();
-    if (!cfg.token || !cfg.rootFolderId) {
-      return sipaduJson_({
-        ok: false,
-        error: 'Script Properties SIPADU_SECRET_TOKEN atau SIPADU_ROOT_FOLDER_ID belum diisi.',
-      });
-    }
-    var reqToken = (e && e.parameter && e.parameter.token) ? String(e.parameter.token) : '';
-    if (!sipaduSafeEquals_(reqToken, cfg.token)) {
-      return sipaduJson_({ ok: false, error: 'Token tidak valid.' });
-    }
-    var root = DriveApp.getFolderById(cfg.rootFolderId);
-    return sipaduJson_({
-      ok: true,
-      message: 'Koneksi SI-PADU-BK Google Drive Bridge aktif.',
-      root_folder_name: root.getName(),
-      max_mb: cfg.maxMb,
-      link_view: cfg.linkView,
-    });
-  } catch (err) {
-    return sipaduJson_({ ok: false, error: 'Gagal mengakses folder root: ' + String(err.message || err) });
-  }
+function doGet() {
+  // Tidak menerima token lewat query string demi mencegah kebocoran token di log HTTP.
+  return sipaduJson_({
+    ok: true,
+    service: 'sipadu-gdrive-bridge',
+    message: 'Gunakan metode POST dengan token di body JSON.',
+  });
 }
 
 function doPost(e) {
@@ -142,6 +125,16 @@ function doPost(e) {
 
     var action = String(body.action || 'upload');
     var root = DriveApp.getFolderById(cfg.rootFolderId);
+
+    if (action === 'ping') {
+      return sipaduJson_({
+        ok: true,
+        message: 'Koneksi SI-PADU-BK Google Drive Bridge aktif.',
+        root_folder_name: root.getName(),
+        max_mb: cfg.maxMb,
+        link_view: cfg.linkView,
+      });
+    }
 
     if (action === 'delete') {
       var rawIds = Array.isArray(body.file_ids) ? body.file_ids : [];
@@ -165,7 +158,10 @@ function doPost(e) {
       return sipaduJson_({ ok: true, deleted: deleted, skipped: skipped });
     }
 
-    // Default action: upload
+    if (action !== 'upload') {
+      return sipaduJson_({ ok: false, error: 'Aksi tidak dikenali.' });
+    }
+
     var meta = body.metadata || {};
     var jenis = sipaduSanitizeSegment_(meta.jenis || 'Dokumen', 'Dokumen').replace(/\s+/g, '_');
     var isImage = (jenis === 'Pas_Foto') || String(body.mime_type || '').indexOf('image/') === 0;
@@ -216,16 +212,18 @@ function doPost(e) {
     var folderAngkatan = sipaduGetOrCreateFolder_(root, angkatan);
     var folderMahasiswa = sipaduGetOrCreateFolder_(folderAngkatan, nim + '_' + nama);
 
-    // Hapus file lama di dalam folder mahasiswa yang sama agar tidak menjadi orphan
-    var oldId = sipaduExtractFileId_(meta.old_file_id || meta.old_link || '');
-    if (oldId) {
-      try {
-        var oldFile = DriveApp.getFileById(oldId);
-        if (sipaduIsInsideFolder_(oldFile, folderMahasiswa.getId(), 1)) {
-          oldFile.setTrashed(true);
+    // Hapus file lama hanya jika WP server sudah memverifikasi kepemilikan record (allow_replace === true)
+    if (body.allow_replace === true) {
+      var oldId = sipaduExtractFileId_(meta.old_file_id || meta.old_link || '');
+      if (oldId) {
+        try {
+          var oldFile = DriveApp.getFileById(oldId);
+          if (sipaduIsInsideFolder_(oldFile, folderMahasiswa.getId(), 1)) {
+            oldFile.setTrashed(true);
+          }
+        } catch (oldErr) {
+          // Abaikan jika file lama sudah terhapus atau tidak bisa diakses
         }
-      } catch (oldErr) {
-        // Abaikan jika file lama sudah terhapus atau tidak bisa diakses
       }
     }
 
@@ -242,12 +240,15 @@ function doPost(e) {
       }
     }
 
-    var email = String(meta.email || '').trim();
-    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      try {
-        created.addViewer(email);
-      } catch (permErr) {
-        // Abaikan bila alamat bukan akun Google atau ditolak kebijakan domain
+    // Hanya kirim undangan viewer ke email yang sudah diverifikasi server WP
+    if (body.allow_share_email === true) {
+      var email = String(meta.email || '').trim();
+      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        try {
+          created.addViewer(email);
+        } catch (permErr) {
+          // Abaikan bila alamat bukan akun Google atau ditolak kebijakan domain
+        }
       }
     }
 
@@ -264,6 +265,7 @@ function doPost(e) {
       size_bytes: bytes.length,
     });
   } catch (err) {
-    return sipaduJson_({ ok: false, error: 'Gagal mengupload file ke Google Drive: ' + String(err.message || err) });
+    console.error('SI-PADU-BK bridge error:', err);
+    return sipaduJson_({ ok: false, error: 'Gagal memproses permintaan Google Drive.' });
   }
 }

@@ -469,13 +469,14 @@ function ppb_register_portal_hub_menu() {
         'ppb_render_nomor_surat_admin_page'
     );
 
+    $spd_cap     = function_exists('ppb_sipadu_admin_cap') ? ppb_sipadu_admin_cap() : 'manage_options';
     $spd_pending = function_exists('ppb_sipadu_admin_pending_count') ? ppb_sipadu_admin_pending_count() : 0;
     $spd_badge   = $spd_pending > 0 ? ' <span class="awaiting-mod count-' . $spd_pending . '"><span class="pending-count">' . $spd_pending . '</span></span>' : '';
     add_submenu_page(
         'ppb-portal-hub',
         'SI-PADU-BK — Pendaftaran Ujian Proposal & Hasil',
         '🎓 SI-PADU-BK' . $spd_badge,
-        'edit_posts',
+        $spd_cap,
         'ppb-sipadu-manager',
         'ppb_render_sipadu_admin_page'
     );

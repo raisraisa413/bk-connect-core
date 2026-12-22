@@ -14,11 +14,68 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PPB_SIPADU_DB_VERSION', '1.0.0');
+define('PPB_SIPADU_DB_VERSION', '1.0.1');
 
 /* ========================================================================== */
 /* 1. DATABASE, SETTINGS & HELPERS                                            */
 /* ========================================================================== */
+
+if (!function_exists('ppb_sipadu_admin_cap')) {
+function ppb_sipadu_admin_cap() {
+    // Least privilege: default hanya Administrator (manage_options) agar Author/Contributor
+    // tidak dapat membaca PII mahasiswa atau mengekspor CSV. Bisa disesuaikan via filter.
+    return apply_filters('ppb_sipadu_admin_cap', 'manage_options');
+}
+}
+
+if (!function_exists('ppb_sipadu_clean_webapp_url')) {
+function ppb_sipadu_clean_webapp_url($url) {
+    $u = trim((string) $url);
+    if ($u === '') return '';
+    $parts = wp_parse_url($u);
+    if (!is_array($parts)) return '';
+    $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+    $host   = strtolower((string) ($parts['host'] ?? ''));
+    $path   = (string) ($parts['path'] ?? '');
+    if ($scheme !== 'https' || $host !== 'script.google.com' || strpos($path, '/macros/s/') !== 0) {
+        return '';
+    }
+    return esc_url_raw($u);
+}
+}
+
+if (!function_exists('ppb_sipadu_csv_cell')) {
+function ppb_sipadu_csv_cell($value) {
+    $s = (string) ($value ?? '');
+    if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
+        return "'" . $s;
+    }
+    return $s;
+}
+}
+
+if (!function_exists('ppb_sipadu_mask_email')) {
+function ppb_sipadu_mask_email($email) {
+    $email = sanitize_email((string) $email);
+    if ($email === '' || strpos($email, '@') === false) return '';
+    list($local, $domain) = explode('@', $email, 2);
+    $keep = strlen($local) <= 2 ? 1 : 2;
+    return substr($local, 0, $keep) . str_repeat('*', max(3, strlen($local) - $keep)) . '@' . $domain;
+}
+}
+
+if (!function_exists('ppb_sipadu_mask_name')) {
+function ppb_sipadu_mask_name($name) {
+    $words = preg_split('/\s+/', trim((string) $name));
+    if (!is_array($words)) return '';
+    $out = [];
+    foreach ($words as $w) {
+        $len = mb_strlen($w);
+        $out[] = $len <= 1 ? $w : (mb_substr($w, 0, 1) . str_repeat('*', max(2, $len - 1)));
+    }
+    return implode(' ', $out);
+}
+}
 
 if (!function_exists('ppb_sipadu_table_name')) {
 function ppb_sipadu_table_name() {
@@ -41,6 +98,7 @@ function ppb_sipadu_maybe_install_table() {
     $sql = "CREATE TABLE {$table} (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         tracking_code VARCHAR(32) NOT NULL,
+        edit_token_hash VARCHAR(128) NOT NULL DEFAULT '',
         jenis VARCHAR(20) NOT NULL DEFAULT 'proposal',
         nim VARCHAR(32) NOT NULL,
         nama VARCHAR(191) NOT NULL,
@@ -94,7 +152,7 @@ function ppb_sipadu_get_settings() {
         'gdrive_max_mb'          => 5,
         'gdrive_fallback_link'   => 1,
         'require_registered_nim' => 1,
-        'require_active_student' => 0,
+        'require_active_student' => 1,
         'require_otp'            => 0,
         'notify_email_admin'     => '',
         'label_s3_promotor'      => 1,
@@ -104,9 +162,9 @@ function ppb_sipadu_get_settings() {
         $saved = [];
     }
     $merged = array_merge($defaults, $saved);
-    $merged['gdrive_webapp_url']      = esc_url_raw(trim((string) $merged['gdrive_webapp_url']));
+    $merged['gdrive_webapp_url']      = ppb_sipadu_clean_webapp_url((string) $merged['gdrive_webapp_url']);
     $merged['gdrive_secret_token']    = trim((string) $merged['gdrive_secret_token']);
-    $merged['gdrive_max_mb']          = max(1, min(15, (int) $merged['gdrive_max_mb']));
+    $merged['gdrive_max_mb']          = max(1, min(8, (int) $merged['gdrive_max_mb']));
     $merged['gdrive_fallback_link']   = !empty($merged['gdrive_fallback_link']) ? 1 : 0;
     $merged['require_registered_nim'] = !empty($merged['require_registered_nim']) ? 1 : 0;
     $merged['require_active_student'] = !empty($merged['require_active_student']) ? 1 : 0;
@@ -202,19 +260,11 @@ function ppb_sipadu_names_match($input_name, $master_name) {
     $b = ppb_sipadu_normalize_text($master_name);
     if ($a === '' || $b === '') return false;
     if ($a === $b) return true;
-    $pct = 0.0;
-    similar_text($a, $b, $pct);
-    if ($pct >= 84.0) return true;
-    // Allow first+last name token overlap for titles/middle initials
-    $ta = array_filter(explode(' ', $a), function ($t) { return strlen($t) >= 2; });
-    $tb = array_filter(explode(' ', $b), function ($t) { return strlen($t) >= 2; });
-    if (count($ta) >= 2 && count($tb) >= 2) {
-        $common = array_intersect($ta, $tb);
-        if (count($common) >= min(2, count($tb)) && (count($common) / max(1, count($tb))) >= 0.7) {
-            return true;
-        }
-    }
-    return false;
+    // Izinkan perbedaan gelar akademik umum di akhir, tetapi nama inti harus sama persis
+    $strip_titles = function ($s) {
+        return trim((string) preg_replace('/\b(s pd|s psi|m pd|m psi|dr|prof|s h|s kom|m kom|m sc|ph d|s ag|m ag|s e|m m|m si)(\s+(s pd|s psi|m pd|m psi|dr|prof|s h|s kom|m kom|m sc|ph d|s ag|m ag|s e|m m|m si))*\s*$/i', '', $s));
+    };
+    return $strip_titles($a) === $strip_titles($b);
 }
 }
 
@@ -263,7 +313,7 @@ function ppb_sipadu_generate_tracking_code($jenis, $year) {
     $chars  = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     for ($i = 0; $i < 20; $i++) {
         $rand = '';
-        for ($j = 0; $j < 6; $j++) {
+        for ($j = 0; $j < 10; $j++) {
             $rand .= $chars[random_int(0, strlen($chars) - 1)];
         }
         $code   = sprintf('%s-%d-%s', $prefix, $year, $rand);
@@ -272,7 +322,35 @@ function ppb_sipadu_generate_tracking_code($jenis, $year) {
             return $code;
         }
     }
-    return sprintf('%s-%d-%s', $prefix, $year, strtoupper(substr(wp_generate_password(6, false, false), 0, 6)));
+    return sprintf('%s-%d-%s', $prefix, $year, strtoupper(substr(bin2hex(random_bytes(6)), 0, 10)));
+}
+}
+
+if (!function_exists('ppb_sipadu_generate_edit_token')) {
+function ppb_sipadu_generate_edit_token() {
+    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    $out   = '';
+    for ($i = 0; $i < 24; $i++) {
+        $out .= $chars[random_int(0, strlen($chars) - 1)];
+    }
+    return $out;
+}
+}
+
+if (!function_exists('ppb_sipadu_hash_edit_token')) {
+function ppb_sipadu_hash_edit_token($token) {
+    return hash_hmac('sha256', (string) $token, wp_salt('nonce'));
+}
+}
+
+if (!function_exists('ppb_sipadu_verify_edit_token')) {
+function ppb_sipadu_verify_edit_token($token_input, $stored_hash) {
+    $t = trim((string) $token_input);
+    $h = trim((string) $stored_hash);
+    if (strlen($t) < 12 || $h === '') {
+        return false;
+    }
+    return hash_equals($h, ppb_sipadu_hash_edit_token($t));
 }
 }
 
@@ -306,6 +384,20 @@ function ppb_sipadu_check_rate_limit($bucket, $limit = 15, $window = 3600) {
 }
 }
 
+if (!function_exists('ppb_sipadu_check_nim_rate_limit')) {
+function ppb_sipadu_check_nim_rate_limit($bucket, $nim, $limit = 10, $window = 3600) {
+    $norm = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
+    if ($norm === '') return false;
+    $key = 'ppb_spd_nrl_' . md5($bucket . '|' . $norm);
+    $count = (int) get_transient($key);
+    if ($count >= $limit) {
+        return false;
+    }
+    set_transient($key, $count + 1, $window);
+    return true;
+}
+}
+
 if (!function_exists('ppb_sipadu_verify_student_identity')) {
 function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings = null) {
     if ($settings === null) {
@@ -320,7 +412,7 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
     }
 
     if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
-        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => ''];
+        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => '', 'master_email' => ''];
     }
 
     $mhs = ppb_surat_lookup_mahasiswa_by_nim($nim_clean);
@@ -328,7 +420,7 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
         if (!empty($settings['require_registered_nim'])) {
             return new WP_Error('nim_not_found', 'NIM belum terdaftar pada Master Data Mahasiswa Jurusan PPB. Silakan hubungi staf administrasi jika terdapat kendala.');
         }
-        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => ''];
+        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => '', 'master_email' => ''];
     }
 
     if (!empty($settings['require_active_student'])) {
@@ -343,53 +435,90 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
         return new WP_Error('name_mismatch', 'Kombinasi NIM dan Nama Lengkap tidak cocok dengan data akademik. Pastikan ejaan nama sesuai SIAKAD.');
     }
 
+    $master_email = '';
+    if (function_exists('ppb_surat_lookup_mahasiswa_email')) {
+        $em_row = ppb_surat_lookup_mahasiswa_email($nim_clean);
+        if (!empty($em_row['found']) && !empty($em_row['email'])) {
+            $master_email = sanitize_email((string) $em_row['email']);
+        }
+    }
+
     return [
-        'verified' => true,
-        'nim'      => (string) $mhs['nim'],
-        'nama'     => (string) $mhs['nama'],
-        'jenjang'  => sanitize_key((string) ($mhs['jenjang'] ?? 's1')) ?: 's1',
+        'verified'     => true,
+        'nim'          => (string) $mhs['nim'],
+        'nama'         => (string) $mhs['nama'],
+        'jenjang'      => sanitize_key((string) ($mhs['jenjang'] ?? 's1')) ?: 's1',
+        'master_email' => $master_email,
     ];
 }
 }
 
 if (!function_exists('ppb_sipadu_send_otp_code')) {
 function ppb_sipadu_send_otp_code($nim, $email) {
-    $norm = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
-    $key  = 'ppb_spd_otp_' . md5($norm);
-    $code = (string) random_int(100000, 999999);
-    set_transient($key, wp_hash($code), 10 * MINUTE_IN_SECONDS);
+    $norm  = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
+    $clean_email = sanitize_email((string) $email);
+    if ($norm === '' || $clean_email === '') return false;
+    $key      = 'ppb_spd_otp_' . md5($norm);
+    $fail_key = 'ppb_spd_otpf_' . md5($norm);
+    $code     = (string) random_int(100000, 999999);
+    set_transient($key, wp_json_encode([
+        'hash'  => hash_hmac('sha256', $norm . '|' . strtolower($clean_email) . '|' . $code, wp_salt('auth')),
+        'email' => strtolower($clean_email),
+    ]), 10 * MINUTE_IN_SECONDS);
+    delete_transient($fail_key);
 
     $subject = '[SI-PADU-BK] Kode OTP Verifikasi Pendaftaran Ujian';
-    $body    = "Halo,\n\nKode OTP verifikasi SI-PADU-BK Anda adalah: {$code}\n\nKode ini berlaku selama 10 menit. Abaikan email ini jika Anda tidak merasa melakukan pengajuan.\n\nSalam,\nJurusan PPB FIP UNM";
-    return wp_mail($email, $subject, $body);
+    $body    = "Halo,\n\nKode OTP verifikasi SI-PADU-BK Anda adalah: {$code}\n\nKode ini berlaku selama 10 menit (maks. 5 percobaan). Abaikan email ini jika Anda tidak merasa melakukan pengajuan.\n\nSalam,\nJurusan PPB FIP UNM";
+    return wp_mail($clean_email, $subject, $body);
 }
 }
 
 if (!function_exists('ppb_sipadu_verify_otp_code')) {
-function ppb_sipadu_verify_otp_code($nim, $otp_input) {
-    $norm = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
-    $key  = 'ppb_spd_otp_' . md5($norm);
-    $saved_hash = (string) get_transient($key);
-    $clean_otp  = preg_replace('/\D+/', '', (string) $otp_input);
-    if ($saved_hash === '' || strlen($clean_otp) !== 6) {
+function ppb_sipadu_verify_otp_code($nim, $email, $otp_input) {
+    $norm        = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
+    $clean_email = strtolower(sanitize_email((string) $email));
+    $key         = 'ppb_spd_otp_' . md5($norm);
+    $fail_key    = 'ppb_spd_otpf_' . md5($norm);
+    $fails       = (int) get_transient($fail_key);
+    if ($fails >= 5) {
+        delete_transient($key);
         return false;
     }
-    if (hash_equals($saved_hash, wp_hash($clean_otp))) {
+
+    $raw = get_transient($key);
+    $rec = is_string($raw) ? json_decode($raw, true) : null;
+    $clean_otp = preg_replace('/\D+/', '', (string) $otp_input);
+    if (!is_array($rec) || empty($rec['hash']) || empty($rec['email']) || strlen($clean_otp) !== 6) {
+        set_transient($fail_key, $fails + 1, 15 * MINUTE_IN_SECONDS);
+        return false;
+    }
+    if ($clean_email !== '' && $rec['email'] !== $clean_email) {
+        set_transient($fail_key, $fails + 1, 15 * MINUTE_IN_SECONDS);
+        return false;
+    }
+    $expected = hash_hmac('sha256', $norm . '|' . $rec['email'] . '|' . $clean_otp, wp_salt('auth'));
+    if (hash_equals((string) $rec['hash'], $expected)) {
         delete_transient($key);
+        delete_transient($fail_key);
         return true;
+    }
+    $new_fails = $fails + 1;
+    set_transient($fail_key, $new_fails, 15 * MINUTE_IN_SECONDS);
+    if ($new_fails >= 5) {
+        delete_transient($key);
     }
     return false;
 }
 }
 
 if (!function_exists('ppb_sipadu_notify_email')) {
-function ppb_sipadu_notify_email($row, $event = 'submitted') {
+function ppb_sipadu_notify_email($row, $event = 'submitted', $plain_edit_token = '') {
     $email = sanitize_email((string) ($row['email'] ?? ''));
     if ($email === '') return false;
 
     $jenis_label = ($row['jenis'] === 'hasil') ? 'Ujian Hasil' : 'Ujian Proposal';
-    $code        = (string) ($row['tracking_code'] ?? '');
-    $nama        = (string) ($row['nama'] ?? 'Mahasiswa');
+    $code        = preg_replace('/[\r\n]+/', ' ', (string) ($row['tracking_code'] ?? ''));
+    $nama        = preg_replace('/[\r\n]+/', ' ', (string) ($row['nama'] ?? 'Mahasiswa'));
     $portal_url  = function_exists('ppb_get_active_sipadu_url') ? ppb_get_active_sipadu_url() : home_url('/sipadu/');
     $bukti_url   = ppb_sipadu_bukti_url((int) ($row['id'] ?? 0), $code);
 
@@ -397,22 +526,23 @@ function ppb_sipadu_notify_email($row, $event = 'submitted') {
         $subject = "[SI-PADU-BK] Bukti Pengajuan {$jenis_label} ({$code})";
         $body    = "Halo {$nama},\n\nPendaftaran {$jenis_label} Anda pada SI-PADU-BK telah diterima.\n\n"
                  . "Kode Tracking : {$code}\n"
+                 . ($plain_edit_token !== '' ? "Token Edit    : {$plain_edit_token} (RAHASIA — jangan dibagikan!)\n" : '')
                  . "Judul         : {$row['judul']}\n"
                  . "Status        : Menunggu Review Admin\n\n"
-                 . "Simpan Kode Tracking di atas untuk memantau status atau memperbaiki data jika ada revisi di:\n{$portal_url}\n\n"
-                 . "Cetak Bukti Pendaftaran Sementara:\n{$bukti_url}\n\n"
+                 . "Simpan Kode Tracking untuk memantau status, dan simpan Token Edit untuk membuka/memperbaiki berkas di:\n{$portal_url}\n\n"
+                 . "Cetak Tanda Terima Sementara:\n{$bukti_url}\n\n"
                  . "Salam,\nJurusan PPB FIP UNM";
     } elseif ($event === 'revisi') {
         $catatan = (string) ($row['catatan_admin'] ?? '-');
         $subject = "[SI-PADU-BK] Revisi Diperlukan — {$jenis_label} ({$code})";
         $body    = "Halo {$nama},\n\nAdmin meminta revisi pada pendaftaran {$jenis_label} Anda ({$code}).\n\n"
                  . "Catatan Revisi:\n{$catatan}\n\n"
-                 . "Silakan buka portal SI-PADU-BK dan gunakan tab Lacak & Edit Data dengan Kode Tracking {$code} dan NIM Anda:\n{$portal_url}\n\n"
+                 . "Silakan buka portal SI-PADU-BK dan gunakan tab Lacak & Edit Data dengan Kode Tracking {$code}, NIM, dan Token Edit Anda:\n{$portal_url}\n\n"
                  . "Salam,\nJurusan PPB FIP UNM";
     } elseif ($event === 'diterima') {
         $subject = "[SI-PADU-BK] Pendaftaran {$jenis_label} Diterima & Dikunci ({$code})";
         $body    = "Halo {$nama},\n\nSelamat! Pendaftaran {$jenis_label} Anda ({$code}) telah DITERIMA dan DIKUNCI oleh Admin.\n\n"
-                 . "Unduh / Cetak Surat Keterangan Bukti Pendaftaran:\n{$bukti_url}\n\n"
+                 . "Unduh / Cetak Surat Keterangan Bukti Pendaftaran Resmi:\n{$bukti_url}\n\n"
                  . "Salam,\nJurusan PPB FIP UNM";
     } else {
         return false;
@@ -479,37 +609,44 @@ function ppb_sipadu_format_row_for_client($row) {
 }
 
 if (!function_exists('ppb_sipadu_collect_drive_file_ids')) {
-function ppb_sipadu_collect_drive_file_ids($row) {
+function ppb_sipadu_collect_drive_file_ids($row, $bridge_only = true) {
     $ids = [];
     if (!empty($row['pas_foto_file_id'])) {
         $ids[] = (string) $row['pas_foto_file_id'];
-    } elseif (!empty($row['pas_foto_link'])) {
+    } elseif (!$bridge_only && !empty($row['pas_foto_link'])) {
         $eid = ppb_sipadu_extract_gdrive_id($row['pas_foto_link']);
         if ($eid !== '') $ids[] = $eid;
     }
     $berkas = json_decode((string) ($row['berkas_json'] ?? '{}'), true);
     if (is_array($berkas)) {
         foreach ($berkas as $val) {
-            if (is_array($val)) {
-                if (isset($val['file_id']) && $val['file_id'] !== '') {
+            if (!is_array($val)) continue;
+            if (isset($val['url']) || isset($val['file_id']) || isset($val['mode'])) {
+                if ($bridge_only && (($val['mode'] ?? '') !== 'gdrive_bridge')) {
+                    continue;
+                }
+                if (!empty($val['file_id'])) {
                     $ids[] = (string) $val['file_id'];
-                } elseif (isset($val['url']) && $val['url'] !== '') {
+                } elseif (!$bridge_only && !empty($val['url'])) {
                     $eid = ppb_sipadu_extract_gdrive_id($val['url']);
                     if ($eid !== '') $ids[] = $eid;
-                } else {
-                    // Multi-file list (hki_links / sertifikat_links)
-                    foreach ($val as $sub) {
-                        if (is_array($sub)) {
-                            if (!empty($sub['file_id'])) {
-                                $ids[] = (string) $sub['file_id'];
-                            } elseif (!empty($sub['url'])) {
-                                $eid = ppb_sipadu_extract_gdrive_id($sub['url']);
-                                if ($eid !== '') $ids[] = $eid;
-                            }
-                        } elseif (is_string($sub)) {
-                            $eid = ppb_sipadu_extract_gdrive_id($sub);
+                }
+            } else {
+                // Multi-file list (hki_links / sertifikat_links)
+                foreach ($val as $sub) {
+                    if (is_array($sub)) {
+                        if ($bridge_only && (($sub['mode'] ?? '') !== 'gdrive_bridge')) {
+                            continue;
+                        }
+                        if (!empty($sub['file_id'])) {
+                            $ids[] = (string) $sub['file_id'];
+                        } elseif (!$bridge_only && !empty($sub['url'])) {
+                            $eid = ppb_sipadu_extract_gdrive_id($sub['url']);
                             if ($eid !== '') $ids[] = $eid;
                         }
+                    } elseif (!$bridge_only && is_string($sub)) {
+                        $eid = ppb_sipadu_extract_gdrive_id($sub);
+                        if ($eid !== '') $ids[] = $eid;
                     }
                 }
             }
@@ -530,12 +667,13 @@ function ppb_sipadu_bridge_delete_files(array $file_ids) {
         'action'   => 'delete',
         'file_ids' => array_values($file_ids),
     ];
-    $resp = wp_remote_post($settings['gdrive_webapp_url'], [
+    $resp = wp_safe_remote_post($settings['gdrive_webapp_url'], [
         'timeout' => 25,
         'headers' => ['Content-Type' => 'application/json'],
         'body'    => wp_json_encode($payload),
     ]);
     if (is_wp_error($resp)) {
+        error_log('SI-PADU-BK delete bridge error: ' . $resp->get_error_message());
         return false;
     }
     $data = json_decode((string) wp_remote_retrieve_body($resp), true);
@@ -556,19 +694,49 @@ function ppb_sipadu_ajax_send_otp() {
     $settings = ppb_sipadu_get_settings();
     $nim   = sanitize_text_field(wp_unslash($_POST['nim'] ?? ''));
     $nama  = sanitize_text_field(wp_unslash($_POST['nama'] ?? ''));
-    $email = sanitize_email(wp_unslash($_POST['email'] ?? ''));
-    if (!is_email($email)) {
-        wp_send_json_error(['message' => 'Alamat email tidak valid.'], 400);
+    $email_in = sanitize_email(wp_unslash($_POST['email'] ?? ''));
+    $tracking_code = strtoupper(trim(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? ''))));
+
+    if (!ppb_sipadu_check_nim_rate_limit('otp', $nim, 5, 3600)) {
+        wp_send_json_error(['message' => 'Terlalu banyak permintaan OTP untuk NIM ini. Silakan coba lagi nanti.'], 429);
     }
-    $id_check = ppb_sipadu_verify_student_identity($nim, $nama, $settings);
-    if (is_wp_error($id_check)) {
-        wp_send_json_error(['message' => $id_check->get_error_message()], 400);
+
+    $target_email = '';
+    if ($tracking_code !== '') {
+        global $wpdb;
+        $table = ppb_sipadu_table_name();
+        $row = $wpdb->get_row($wpdb->prepare("SELECT nim, email FROM {$table} WHERE tracking_code = %s LIMIT 1", $tracking_code), ARRAY_A);
+        $norm_nim = preg_replace('/[^0-9A-Za-z]/', '', $nim);
+        if (!$row || preg_replace('/[^0-9A-Za-z]/', '', (string) $row['nim']) !== $norm_nim) {
+            wp_send_json_error(['message' => 'Kombinasi Kode Tracking dan NIM tidak ditemukan.'], 404);
+        }
+        $target_email = sanitize_email((string) ($row['email'] ?? ''));
+        $id_nim = (string) $row['nim'];
+    } else {
+        $id_check = ppb_sipadu_verify_student_identity($nim, $nama, $settings);
+        if (is_wp_error($id_check)) {
+            wp_send_json_error(['message' => $id_check->get_error_message()], 400);
+        }
+        $id_nim = $id_check['nim'];
+        // Jika master data memiliki email terdaftar, WAJIB kirim OTP ke email master (bukan input bebas)
+        if (!empty($id_check['master_email']) && is_email($id_check['master_email'])) {
+            $target_email = $id_check['master_email'];
+        } elseif (is_email($email_in)) {
+            $target_email = $email_in;
+        }
     }
-    $sent = ppb_sipadu_send_otp_code($id_check['nim'], $email);
+
+    if (!is_email($target_email)) {
+        wp_send_json_error(['message' => 'Alamat email valid tidak tersedia untuk NIM ini.'], 400);
+    }
+
+    $sent = ppb_sipadu_send_otp_code($id_nim, $target_email);
     if (!$sent) {
-        wp_send_json_error(['message' => 'Gagal mengirim OTP ke email. Pastikan alamat email benar atau hubungi admin.'], 500);
+        wp_send_json_error(['message' => 'Gagal mengirim OTP ke email. Silakan coba lagi atau hubungi admin.'], 500);
     }
-    wp_send_json_success(['message' => 'Kode OTP 6 digit telah dikirim ke email Anda.']);
+    wp_send_json_success([
+        'message' => 'Kode OTP 6 digit telah dikirim ke ' . ppb_sipadu_mask_email($target_email) . '.',
+    ]);
 }
 }
 add_action('wp_ajax_ppb_sipadu_send_otp', 'ppb_sipadu_ajax_send_otp');
@@ -587,6 +755,17 @@ function ppb_sipadu_ajax_upload_file() {
             'code'    => 'bridge_unconfigured',
             'message' => 'Upload langsung ke Google Drive belum dikonfigurasi. Silakan tempelkan link Google Drive secara manual.',
         ], 503);
+    }
+
+    // Verifikasi identitas mahasiswa sebelum memproses upload & meneruskan ke Google Drive
+    $nim_in   = sanitize_text_field(wp_unslash($_POST['nim'] ?? ''));
+    $nama_in  = sanitize_text_field(wp_unslash($_POST['nama'] ?? ''));
+    $id_check = ppb_sipadu_verify_student_identity($nim_in, $nama_in, $settings);
+    if (is_wp_error($id_check)) {
+        wp_send_json_error(['message' => $id_check->get_error_message()], 400);
+    }
+    if (!ppb_sipadu_check_nim_rate_limit('upload', $id_check['nim'], 25, 3600)) {
+        wp_send_json_error(['message' => 'Batas unggah untuk NIM ini tercapai sementara. Silakan coba lagi nanti.'], 429);
     }
 
     if (empty($_FILES['file']) || !is_array($_FILES['file']) || (int) ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
@@ -637,65 +816,106 @@ function ppb_sipadu_ajax_upload_file() {
         $mime_type = 'application/pdf';
     }
 
-    $nim      = preg_replace('/[^0-9A-Za-z_-]/', '', sanitize_text_field(wp_unslash($_POST['nim'] ?? '')));
-    $nama     = sanitize_text_field(wp_unslash($_POST['nama'] ?? 'Mahasiswa'));
-    $email    = sanitize_email(wp_unslash($_POST['email'] ?? ''));
+    $nim      = preg_replace('/[^0-9A-Za-z_-]/', '', $id_check['nim']);
+    $nama     = sanitize_text_field($id_check['nama']);
+    $email_in = sanitize_email(wp_unslash($_POST['email'] ?? ''));
     $angkatan = preg_replace('/[^0-9]/', '', sanitize_text_field(wp_unslash($_POST['angkatan'] ?? date('Y'))));
     $judul    = sanitize_text_field(wp_unslash($_POST['judul'] ?? 'Dokumen'));
     $old_fid  = sanitize_text_field(wp_unslash($_POST['old_file_id'] ?? ''));
     $old_link = esc_url_raw(wp_unslash($_POST['old_link'] ?? ''));
+    $trk_code = strtoupper(trim(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? ''))));
+    $edit_tok = trim(sanitize_text_field(wp_unslash($_POST['edit_token'] ?? '')));
 
-    if (strlen($nim) < 6) {
-        wp_send_json_error(['message' => 'Lengkapi NIM yang valid sebelum mengunggah berkas.'], 400);
-    }
     if (strlen($angkatan) !== 4) {
         $angkatan = date('Y');
     }
 
+    // Hanya izinkan penghapusan file lama jika record & kepemilikan edit_token + file_id valid di DB
+    $allow_replace = false;
+    $verified_old_fid = '';
+    if ($trk_code !== '' && ($old_fid !== '' || $old_link !== '')) {
+        global $wpdb;
+        $table = ppb_sipadu_table_name();
+        $ex = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE tracking_code = %s LIMIT 1", $trk_code), ARRAY_A);
+        if ($ex && (int) $ex['is_locked'] === 0
+            && preg_replace('/[^0-9A-Za-z]/', '', (string) $ex['nim']) === preg_replace('/[^0-9A-Za-z]/', '', $id_check['nim'])
+            && (current_user_can(ppb_sipadu_admin_cap()) || ppb_sipadu_verify_edit_token($edit_tok, (string) ($ex['edit_token_hash'] ?? '')))
+        ) {
+            $owned_ids = ppb_sipadu_collect_drive_file_ids($ex, true);
+            $cand = $old_fid !== '' ? $old_fid : ppb_sipadu_extract_gdrive_id($old_link);
+            if ($cand !== '' && in_array($cand, $owned_ids, true)) {
+                $allow_replace = true;
+                $verified_old_fid = $cand;
+            }
+        }
+    }
+
+    // Hanya kirim undangan viewer Google Drive jika email cocok dengan master email akademik
+    $allow_share_email = false;
+    $share_email = '';
+    if (!empty($id_check['master_email']) && is_email($id_check['master_email'])) {
+        $allow_share_email = true;
+        $share_email = $id_check['master_email'];
+    } elseif ($email_in !== '' && !empty($trk_code) && !empty($edit_tok)) {
+        global $wpdb;
+        $table = ppb_sipadu_table_name();
+        $ex_em = $wpdb->get_row($wpdb->prepare("SELECT email, edit_token_hash, nim FROM {$table} WHERE tracking_code = %s LIMIT 1", $trk_code), ARRAY_A);
+        if ($ex_em && preg_replace('/[^0-9A-Za-z]/', '', (string) $ex_em['nim']) === preg_replace('/[^0-9A-Za-z]/', '', $id_check['nim'])
+            && ppb_sipadu_verify_edit_token($edit_tok, (string) ($ex_em['edit_token_hash'] ?? ''))
+            && strtolower((string) $ex_em['email']) === strtolower($email_in)
+        ) {
+            $allow_share_email = true;
+            $share_email = $email_in;
+        }
+    }
+
     $payload = [
-        'token'       => $settings['gdrive_secret_token'],
-        'action'      => 'upload',
-        'mime_type'   => $mime_type,
-        'file_base64' => base64_encode($raw_bytes),
-        'metadata'    => [
+        'token'             => $settings['gdrive_secret_token'],
+        'action'            => 'upload',
+        'allow_replace'     => $allow_replace,
+        'allow_share_email' => $allow_share_email,
+        'mime_type'         => $mime_type,
+        'file_base64'       => base64_encode($raw_bytes),
+        'metadata'          => [
             'nim'         => $nim,
             'nama'        => $nama,
-            'email'       => $email,
+            'email'       => $share_email,
             'angkatan'    => $angkatan,
             'tahun'       => (int) date('Y'),
             'jenis'       => $jenis,
             'judul'       => $judul ?: $jenis,
-            'old_file_id' => $old_fid,
-            'old_link'    => $old_link,
+            'old_file_id' => $verified_old_fid,
         ],
     ];
 
     // Langsung hapus buffer dari memory setelah encoded
     unset($raw_bytes);
 
-    $resp = wp_remote_post($settings['gdrive_webapp_url'], [
+    $resp = wp_safe_remote_post($settings['gdrive_webapp_url'], [
         'timeout' => 55,
         'headers' => ['Content-Type' => 'application/json'],
         'body'    => wp_json_encode($payload),
     ]);
 
     if (is_wp_error($resp)) {
+        error_log('SI-PADU-BK upload bridge error: ' . $resp->get_error_message());
         wp_send_json_error([
             'code'    => 'bridge_timeout',
-            'message' => 'Gagal menghubungi Google Drive Bridge: ' . $resp->get_error_message(),
+            'message' => 'Gagal menghubungi Google Drive Bridge. Silakan coba lagi atau gunakan tautan Google Drive manual.',
         ], 502);
     }
 
     $body = (string) wp_remote_retrieve_body($resp);
     $json = json_decode($body, true);
     if (!is_array($json) || empty($json['ok']) || empty($json['drive_view_link'])) {
-        $err_msg = (is_array($json) && !empty($json['error'])) ? (string) $json['error'] : 'Respons Google Drive Bridge tidak valid.';
+        error_log('SI-PADU-BK upload bridge invalid response: ' . substr($body, 0, 300));
+        $err_msg = (is_array($json) && !empty($json['error'])) ? sanitize_text_field((string) $json['error']) : 'Gagal memproses berkas pada Google Drive Bridge.';
         wp_send_json_error(['message' => $err_msg], 502);
     }
 
     wp_send_json_success([
         'drive_file_id'   => sanitize_text_field((string) ($json['drive_file_id'] ?? '')),
-        'drive_view_link' => esc_url_raw((string) $json['drive_view_link']),
+        'drive_view_link' => ppb_sipadu_clean_gdrive_url((string) $json['drive_view_link']),
         'nama_file'       => sanitize_text_field((string) ($json['nama_file'] ?? '')),
         'mode'            => 'gdrive_bridge',
     ]);
@@ -744,7 +964,9 @@ function ppb_sipadu_ajax_submit() {
         wp_send_json_error(['message' => 'Jenis ujian tidak valid.'], 400);
     }
 
-    $tracking_code = strtoupper(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? '')));
+    $tracking_code = strtoupper(trim(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? ''))));
+    $edit_token_in = trim(sanitize_text_field(wp_unslash($_POST['edit_token'] ?? '')));
+    $otp_code_in   = sanitize_text_field(wp_unslash($_POST['otp_code'] ?? ''));
     $is_update     = ($tracking_code !== '');
     $existing      = null;
 
@@ -776,8 +998,38 @@ function ppb_sipadu_ajax_submit() {
         wp_send_json_error(['message' => $id_check->get_error_message()], 400);
     }
 
-    if ($is_update && preg_replace('/[^0-9A-Za-z]/', '', (string) $existing['nim']) !== preg_replace('/[^0-9A-Za-z]/', '', $id_check['nim'])) {
-        wp_send_json_error(['message' => 'NIM tidak sesuai dengan kode tracking pendaftaran.'], 403);
+    if (!ppb_sipadu_check_nim_rate_limit('submit', $id_check['nim'], 8, 3600)) {
+        wp_send_json_error(['message' => 'Terlalu banyak percobaan pengiriman untuk NIM ini. Silakan tunggu beberapa menit.'], 429);
+    }
+
+    if ($is_update) {
+        if (preg_replace('/[^0-9A-Za-z]/', '', (string) $existing['nim']) !== preg_replace('/[^0-9A-Za-z]/', '', $id_check['nim'])) {
+            wp_send_json_error(['message' => 'NIM tidak sesuai dengan kode tracking pendaftaran.'], 403);
+        }
+        // Wajibkan bukti kepemilikan: Token Edit valid ATAU OTP email terdaftar
+        $has_edit_auth = ppb_sipadu_verify_edit_token($edit_token_in, (string) ($existing['edit_token_hash'] ?? ''));
+        $has_otp_auth  = (!$has_edit_auth && $otp_code_in !== '' && ppb_sipadu_verify_otp_code($id_check['nim'], (string) $existing['email'], $otp_code_in));
+        if (!$has_edit_auth && !$has_otp_auth) {
+            wp_send_json_error(['message' => 'Token Edit tidak valid. Gunakan Token Edit dari email bukti pendaftaran atau verifikasi OTP terlebih dahulu.'], 403);
+        }
+        // Jangan izinkan penggantian email tanpa OTP pada email baru
+        if (strtolower($email) !== strtolower((string) $existing['email'])) {
+            if (!ppb_sipadu_verify_otp_code($id_check['nim'], $email, $otp_code_in)) {
+                $email = (string) $existing['email'];
+            }
+        }
+    } else {
+        // Cegah duplikasi pengajuan untuk NIM + jenis ujian yang sama
+        $dup_code = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT tracking_code FROM {$table} WHERE nim = %s AND jenis = %s LIMIT 1",
+            $id_check['nim'],
+            $jenis
+        ));
+        if ($dup_code !== '') {
+            wp_send_json_error([
+                'message' => 'NIM Anda sudah terdaftar untuk ujian ini (Kode: ' . $dup_code . '). Silakan gunakan tab Lacak, Edit & Revisi untuk memperbarui data.',
+            ], 409);
+        }
     }
 
     if (!is_email($email)) {
@@ -790,10 +1042,10 @@ function ppb_sipadu_ajax_submit() {
         wp_send_json_error(['message' => 'Lengkapi seluruh biodata mahasiswa (No. HP, Alamat) dan Data Wali (Nama, Hubungan, Kontak).'], 400);
     }
 
-    // OTP hanya diwajibkan pada pendaftaran baru bila toggle aktif
+    // OTP wajib pada pendaftaran baru bila toggle aktif
     if (!$is_update && !empty($settings['require_otp'])) {
-        $otp_code = sanitize_text_field(wp_unslash($_POST['otp_code'] ?? ''));
-        if (!ppb_sipadu_verify_otp_code($id_check['nim'], $otp_code)) {
+        $otp_target = (!empty($id_check['master_email']) && is_email($id_check['master_email'])) ? $id_check['master_email'] : $email;
+        if (!ppb_sipadu_verify_otp_code($id_check['nim'], $otp_target, $otp_code_in)) {
             wp_send_json_error(['message' => 'Kode OTP tidak valid atau sudah kedaluwarsa.'], 400);
         }
     }
@@ -819,6 +1071,15 @@ function ppb_sipadu_ajax_submit() {
     $notulen      = sanitize_text_field(wp_unslash($_POST['notulen'] ?? ''));
     $penanggap_1  = sanitize_text_field(wp_unslash($_POST['penanggap_1'] ?? ''));
     $penanggap_2  = sanitize_text_field(wp_unslash($_POST['penanggap_2'] ?? ''));
+
+    // Validasi pembimbing terhadap direktori dosen (bila tersedia)
+    $dosen_opts = ppb_sipadu_get_dosen_options();
+    if (!empty($dosen_opts)) {
+        $allowed_dosen = array_map(function ($d) { return (string) $d['nama']; }, $dosen_opts);
+        if (!in_array($pembimbing_1, $allowed_dosen, true) || !in_array($pembimbing_2, $allowed_dosen, true)) {
+            wp_send_json_error(['message' => 'Pilihan Dosen Pembimbing 1 & 2 harus dipilih dari daftar resmi direktori dosen.'], 400);
+        }
+    }
 
     $raw_audiensi = json_decode((string) wp_unslash($_POST['audiensi_json'] ?? '[]'), true);
     $audiensi     = [];
@@ -940,7 +1201,9 @@ function ppb_sipadu_ajax_submit() {
             'entry'   => ppb_sipadu_format_row_for_client($saved),
         ]);
     } else {
+        $plain_edit_token      = ppb_sipadu_generate_edit_token();
         $data['tracking_code'] = ppb_sipadu_generate_tracking_code($jenis, $year);
+        $data['edit_token_hash'] = ppb_sipadu_hash_edit_token($plain_edit_token);
         $data['is_locked']     = 0;
         $data['tahun']         = $year;
         $data['created_at']    = $now;
@@ -950,10 +1213,11 @@ function ppb_sipadu_ajax_submit() {
         }
         $new_id = (int) $wpdb->insert_id;
         $saved  = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $new_id), ARRAY_A);
-        ppb_sipadu_notify_email($saved, 'submitted');
+        ppb_sipadu_notify_email($saved, 'submitted', $plain_edit_token);
         wp_send_json_success([
-            'message' => 'Pendaftaran berhasil dikirim! Simpan Kode Tracking Anda untuk memantau status atau mencetak bukti.',
-            'entry'   => ppb_sipadu_format_row_for_client($saved),
+            'message'    => 'Pendaftaran berhasil dikirim! Simpan Kode Tracking & Token Edit (rahasia) untuk memantau status atau memperbaiki berkas.',
+            'edit_token' => $plain_edit_token,
+            'entry'      => ppb_sipadu_format_row_for_client($saved),
         ]);
     }
 }
@@ -972,9 +1236,14 @@ function ppb_sipadu_ajax_track() {
     $table = ppb_sipadu_table_name();
     $code  = strtoupper(trim(sanitize_text_field(wp_unslash($_POST['tracking_code'] ?? ''))));
     $nim   = preg_replace('/[^0-9A-Za-z]/', '', trim(sanitize_text_field(wp_unslash($_POST['nim'] ?? ''))));
+    $edit_tok = trim(sanitize_text_field(wp_unslash($_POST['edit_token'] ?? '')));
+    $otp_in   = sanitize_text_field(wp_unslash($_POST['otp_code'] ?? ''));
 
     if ($code === '' || strlen($nim) < 6) {
         wp_send_json_error(['message' => 'Masukkan Kode Tracking dan NIM yang valid.'], 400);
+    }
+    if (!ppb_sipadu_check_nim_rate_limit('track', $nim, 20, 3600)) {
+        wp_send_json_error(['message' => 'Terlalu banyak percobaan pelacakan untuk NIM ini.'], 429);
     }
 
     $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE tracking_code = %s LIMIT 1", $code), ARRAY_A);
@@ -982,7 +1251,45 @@ function ppb_sipadu_ajax_track() {
         wp_send_json_error(['message' => 'Kombinasi Kode Tracking dan NIM tidak ditemukan.'], 404);
     }
 
-    wp_send_json_success(['entry' => ppb_sipadu_format_row_for_client($row)]);
+    $authorized = ppb_sipadu_verify_edit_token($edit_tok, (string) ($row['edit_token_hash'] ?? ''));
+    $issued_token = '';
+    if (!$authorized && $otp_in !== '') {
+        if (ppb_sipadu_verify_otp_code((string) $row['nim'], (string) $row['email'], $otp_in)) {
+            $authorized = true;
+            // Terbitkan Token Edit baru yang tersimpan hashed agar sesi edit/upload lancar
+            $issued_token = ppb_sipadu_generate_edit_token();
+            $wpdb->update($table, ['edit_token_hash' => ppb_sipadu_hash_edit_token($issued_token)], ['id' => (int) $row['id']]);
+        } else {
+            wp_send_json_error(['message' => 'Kode OTP tidak valid atau sudah kedaluwarsa.'], 403);
+        }
+    }
+
+    if (!$authorized) {
+        // Tanpa Token Edit / OTP: kembalikan ringkasan status saja (tanpa PII, alamat, wali, atau link Drive!)
+        wp_send_json_success([
+            'authorized' => false,
+            'summary'    => [
+                'tracking_code' => (string) $row['tracking_code'],
+                'jenis'         => (string) $row['jenis'],
+                'nim'           => (string) $row['nim'],
+                'nama_masked'   => ppb_sipadu_mask_name((string) $row['nama']),
+                'email_masked'  => ppb_sipadu_mask_email((string) $row['email']),
+                'status'        => (string) $row['status'],
+                'catatan_admin' => (string) ($row['catatan_admin'] ?? ''),
+                'is_locked'     => (int) $row['is_locked'] === 1,
+                'created_at'    => (string) $row['created_at'],
+            ],
+        ]);
+    }
+
+    $resp = [
+        'authorized' => true,
+        'entry'      => ppb_sipadu_format_row_for_client($row),
+    ];
+    if ($issued_token !== '') {
+        $resp['edit_token'] = $issued_token;
+    }
+    wp_send_json_success($resp);
 }
 }
 add_action('wp_ajax_ppb_sipadu_track', 'ppb_sipadu_ajax_track');
@@ -1008,7 +1315,7 @@ function ppb_sipadu_render_bukti_page() {
         wp_die('Data pendaftaran tidak ditemukan.', 'SI-PADU-BK', ['response' => 404]);
     }
 
-    $is_admin_ok = is_user_logged_in() && current_user_can('edit_posts');
+    $is_admin_ok = is_user_logged_in() && current_user_can(ppb_sipadu_admin_cap());
     $expected    = ppb_sipadu_bukti_signature((int) $row['id'], (string) $row['tracking_code']);
     $is_sig_ok   = ($code === (string) $row['tracking_code']) && $sig !== '' && hash_equals($expected, $sig);
 
@@ -1021,12 +1328,13 @@ function ppb_sipadu_render_bukti_page() {
     $kajur_nama = trim((string) ($jur['pimpinan_nama'] ?? 'Dr. Suciani Latif, S.Pd., M.Pd.'));
     $kajur_nip  = trim((string) ($jur['pimpinan_nip'] ?? ''));
 
+    $is_verified = !empty($row['is_locked']);
     $is_proposal = ($row['jenis'] === 'proposal');
     $jenis_label = $is_proposal ? 'Ujian Proposal' : 'Ujian Hasil';
     $judul_label = $is_proposal ? 'Judul Proposal' : ($row['jenjang'] === 's2' ? 'Judul Tesis' : ($row['jenjang'] === 's3' ? 'Judul Disertasi' : 'Judul Skripsi'));
     $p1_label    = ($row['jenjang'] === 's3') ? 'Promotor' : 'Pembimbing 1';
     $p2_label    = ($row['jenjang'] === 's3') ? 'Ko-Promotor' : 'Pembimbing 2';
-    $status_text = !empty($row['is_locked'])
+    $status_text = $is_verified
         ? 'DITERIMA & DIKUNCI'
         : ($row['status'] === 'revisi' ? 'PERLU REVISI' : 'MENUNGGU REVIEW ADMIN');
 
@@ -1043,19 +1351,26 @@ function ppb_sipadu_render_bukti_page() {
     }
 
     nocache_headers();
+    if (!headers_sent()) {
+        header('Referrer-Policy: no-referrer');
+        header('X-Robots-Tag: noindex, nofollow');
+    }
     ?><!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Surat Keterangan SI-PADU-BK — <?php echo esc_html($row['nim']); ?></title>
+<title><?php echo $is_verified ? 'Surat Keterangan' : 'Tanda Terima Sementara'; ?> SI-PADU-BK — <?php echo esc_html($row['nim']); ?></title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px; background: #f4f4f5; color: #111; font-family: "Times New Roman", Times, Georgia, serif; font-size: 12pt; line-height: 1.55; }
   .toolbar { max-width: 210mm; margin: 0 auto 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .toolbar .badge { background: <?php echo !empty($row['is_locked']) ? '#dcfce7' : '#fef9c3'; ?>; color: <?php echo !empty($row['is_locked']) ? '#166534' : '#854d0e'; ?>; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .toolbar .badge { background: <?php echo $is_verified ? '#dcfce7' : '#fef9c3'; ?>; color: <?php echo $is_verified ? '#166534' : '#854d0e'; ?>; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
   .btn-print { background: #0D3B22; color: #fff; border: 0; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
-  .sheet { max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 18mm 20mm; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+  .sheet { position: relative; overflow: hidden; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 18mm 20mm; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+  .watermark { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%) rotate(-32deg); font-size: 42pt; font-weight: bold; color: rgba(185, 28, 28, 0.11); white-space: nowrap; pointer-events: none; letter-spacing: 0.08em; font-family: sans-serif; }
   .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 10px; position: relative; margin-bottom: 24px; }
   .kop::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; border-bottom: 1px solid #000; }
   .kop img { width: 76px; height: 76px; object-fit: contain; flex-shrink: 0; }
@@ -1066,6 +1381,7 @@ function ppb_sipadu_render_bukti_page() {
   .kop-text .addr { font-size: 9.5pt; margin-top: 2px; }
   .title { text-align: center; font-size: 14pt; font-weight: bold; text-decoration: underline; margin: 18px 0 4px; }
   .subtitle { text-align: center; font-size: 10.5pt; color: #333; margin-bottom: 22px; }
+  .pending-box { border: 1.5px solid #ca8a04; background: #fefce8; color: #854d0e; padding: 10px 14px; border-radius: 6px; font-family: sans-serif; font-size: 10pt; margin: 16px 0; text-align: center; }
   table.meta { width: 100%; border-collapse: collapse; margin: 10px 0 14px; }
   table.meta td { padding: 4px 2px; vertical-align: top; }
   table.meta td.lbl { width: 170px; }
@@ -1095,6 +1411,10 @@ function ppb_sipadu_render_bukti_page() {
   </div>
 
   <div class="sheet">
+    <?php if (!$is_verified) : ?>
+      <div class="watermark">BELUM DIVERIFIKASI</div>
+    <?php endif; ?>
+
     <div class="kop">
       <?php if ($logo_url !== '') : ?>
         <img src="<?php echo esc_url($logo_url); ?>" alt="Logo UNM">
@@ -1109,8 +1429,16 @@ function ppb_sipadu_render_bukti_page() {
       </div>
     </div>
 
-    <div class="title">SURAT KETERANGAN</div>
-    <div class="subtitle">Bukti Validasi Pendaftaran <?php echo esc_html($jenis_label); ?> &mdash; SI-PADU-BK</div>
+    <div class="title"><?php echo $is_verified ? 'SURAT KETERANGAN' : 'TANDA TERIMA SEMENTARA'; ?></div>
+    <div class="subtitle">
+      <?php echo $is_verified ? 'Bukti Validasi Pendaftaran ' : 'Bukti Pengajuan Sementara (Belum Diverifikasi) '; ?><?php echo esc_html($jenis_label); ?> &mdash; SI-PADU-BK
+    </div>
+
+    <?php if (!$is_verified) : ?>
+      <div class="pending-box">
+        <strong>PERHATIAN:</strong> Dokumen ini bukan Surat Keterangan resmi. Pendaftaran masih berstatus <strong><?php echo esc_html($status_text); ?></strong> dan belum divalidasi oleh Admin Jurusan.
+      </div>
+    <?php endif; ?>
 
     <table class="meta">
       <tr><td class="lbl">Nama Mahasiswa</td><td class="col">:</td><td class="val"><?php echo esc_html($row['nama']); ?></td></tr>
@@ -1118,9 +1446,15 @@ function ppb_sipadu_render_bukti_page() {
       <tr><td class="lbl">Program Studi</td><td class="col">:</td><td class="val"><?php echo esc_html($row['prodi']); ?></td></tr>
     </table>
 
-    <p class="body">
-      Telah <strong>BERHASIL</strong> mengunggah data portofolio mandiri serta diverifikasi kesesuaiannya dengan seluruh dokumen syarat ujian dan luaran akademik pada aplikasi SI-PADU-BK, dengan rincian data sebagai berikut:
-    </p>
+    <?php if ($is_verified) : ?>
+      <p class="body">
+        Telah <strong>BERHASIL</strong> mengunggah data portofolio mandiri serta diverifikasi kesesuaiannya dengan seluruh dokumen syarat ujian dan luaran akademik pada aplikasi SI-PADU-BK, dengan rincian data sebagai berikut:
+      </p>
+    <?php else : ?>
+      <p class="body">
+        Telah mengirimkan pengajuan pendaftaran <strong><?php echo esc_html($jenis_label); ?></strong> pada aplikasi SI-PADU-BK dan saat ini menunggu pemeriksaan kelengkapan berkas oleh Admin, dengan rincian sementara sebagai berikut:
+      </p>
+    <?php endif; ?>
 
     <table class="meta">
       <tr><td class="lbl"><?php echo esc_html($judul_label); ?></td><td class="col">:</td><td class="italic"><?php echo esc_html($row['judul']); ?></td></tr>
@@ -1128,21 +1462,23 @@ function ppb_sipadu_render_bukti_page() {
       <tr><td class="lbl"><?php echo esc_html($p2_label); ?></td><td class="col">:</td><td class="val"><?php echo esc_html($row['pembimbing_2'] ?: '-'); ?></td></tr>
     </table>
 
-    <p class="body">
-      Surat keterangan ini diberikan kepada yang bersangkutan sebagai bukti validasi pendataan luaran mahasiswa dan dapat digunakan sebagai salah satu syarat pengajuan <strong><?php echo esc_html($jenis_label); ?></strong> / Bebas Perlengkapan Jurusan.
-    </p>
+    <?php if ($is_verified) : ?>
+      <p class="body">
+        Surat keterangan ini diberikan kepada yang bersangkutan sebagai bukti validasi pendataan luaran mahasiswa dan dapat digunakan sebagai salah satu syarat pengajuan <strong><?php echo esc_html($jenis_label); ?></strong> / Bebas Perlengkapan Jurusan.
+      </p>
 
-    <div class="sign-wrap">
-      <div class="sign-box">
-        <div>Makassar, <?php echo esc_html($tgl_str); ?></div>
-        <div>Ketua Jurusan PPB FIP UNM</div>
-        <div class="sign-space"></div>
-        <div class="sign-name"><?php echo esc_html($kajur_nama); ?></div>
-        <?php if ($kajur_nip !== '') : ?>
-          <div>NIP. <?php echo esc_html($kajur_nip); ?></div>
-        <?php endif; ?>
+      <div class="sign-wrap">
+        <div class="sign-box">
+          <div>Makassar, <?php echo esc_html($tgl_str); ?></div>
+          <div>Ketua Jurusan PPB FIP UNM</div>
+          <div class="sign-space"></div>
+          <div class="sign-name"><?php echo esc_html($kajur_nama); ?></div>
+          <?php if ($kajur_nip !== '') : ?>
+            <div>NIP. <?php echo esc_html($kajur_nip); ?></div>
+          <?php endif; ?>
+        </div>
       </div>
-    </div>
+    <?php endif; ?>
 
     <div class="foot-code">
       <span>Kode Tracking: <?php echo esc_html($row['tracking_code']); ?></span>
@@ -1163,7 +1499,7 @@ add_action('admin_post_nopriv_ppb_sipadu_bukti', 'ppb_sipadu_render_bukti_page')
 
 if (!function_exists('ppb_sipadu_handle_export_csv')) {
 function ppb_sipadu_handle_export_csv() {
-    if (!current_user_can('edit_posts')) {
+    if (!current_user_can(ppb_sipadu_admin_cap())) {
         wp_die('Akses ditolak.', 403);
     }
     check_admin_referer('ppb_sipadu_export_nonce', '_wpnonce');
@@ -1208,11 +1544,11 @@ function ppb_sipadu_handle_export_csv() {
 
     $out = fopen('php://output', 'w');
     if ($jenis === 'proposal') {
-        // Sama persis dengan AdminClient.tsx BK-Connect
+        // Sama persis dengan AdminClient.tsx BK-Connect (+ sanitasi formula injection)
         fputcsv($out, ['No', 'NIM', 'Nama', 'Angkatan', 'Status', 'Judul Proposal', 'Moderator', 'Notulen', 'Tgl Submit']);
         $i = 1;
         foreach ($rows as $r) {
-            fputcsv($out, [
+            fputcsv($out, array_map('ppb_sipadu_csv_cell', [
                 $i++,
                 $r['nim'],
                 $r['nama'],
@@ -1222,17 +1558,17 @@ function ppb_sipadu_handle_export_csv() {
                 $r['moderator'],
                 $r['notulen'],
                 $r['created_at'],
-            ]);
+            ]));
         }
     } else {
-        // Sama persis dengan AdminClient.tsx BK-Connect
+        // Sama persis dengan AdminClient.tsx BK-Connect (+ sanitasi formula injection)
         fputcsv($out, ['No', 'NIM', 'Nama', 'Angkatan', 'Status', 'Judul Skripsi', 'Judul Artikel', 'Link Artikel', 'Total HKI', 'Total Sertifikat', 'Tgl Submit']);
         $i = 1;
         foreach ($rows as $r) {
             $berkas = json_decode((string) ($r['berkas_json'] ?? '{}'), true);
             $hki_cnt  = (is_array($berkas) && isset($berkas['hki_links']) && is_array($berkas['hki_links'])) ? count($berkas['hki_links']) : 0;
             $sert_cnt = (is_array($berkas) && isset($berkas['sertifikat_links']) && is_array($berkas['sertifikat_links'])) ? count($berkas['sertifikat_links']) : 0;
-            fputcsv($out, [
+            fputcsv($out, array_map('ppb_sipadu_csv_cell', [
                 $i++,
                 $r['nim'],
                 $r['nama'],
@@ -1244,7 +1580,7 @@ function ppb_sipadu_handle_export_csv() {
                 $hki_cnt,
                 $sert_cnt,
                 $r['created_at'],
-            ]);
+            ]));
         }
     }
     fclose($out);
@@ -1261,16 +1597,24 @@ function ppb_sipadu_ajax_test_bridge() {
     check_ajax_referer('ppb_sipadu_admin_nonce', 'nonce');
     $settings = ppb_sipadu_get_settings();
     if (!ppb_sipadu_has_bridge($settings)) {
-        wp_send_json_error(['message' => 'Web App URL atau Secret Token belum diisi.'], 400);
+        wp_send_json_error(['message' => 'Web App URL (https://script.google.com/macros/s/...) atau Secret Token belum diisi dengan valid.'], 400);
     }
-    $url  = add_query_arg('token', $settings['gdrive_secret_token'], $settings['gdrive_webapp_url']);
-    $resp = wp_remote_get($url, ['timeout' => 20]);
+    // Kirim token di body JSON via POST (bukan query string GET)
+    $resp = wp_safe_remote_post($settings['gdrive_webapp_url'], [
+        'timeout' => 20,
+        'headers' => ['Content-Type' => 'application/json'],
+        'body'    => wp_json_encode([
+            'action' => 'ping',
+            'token'  => $settings['gdrive_secret_token'],
+        ]),
+    ]);
     if (is_wp_error($resp)) {
-        wp_send_json_error(['message' => 'Koneksi gagal: ' . $resp->get_error_message()], 502);
+        error_log('SI-PADU-BK ping bridge error: ' . $resp->get_error_message());
+        wp_send_json_error(['message' => 'Koneksi ke Google Drive Bridge gagal. Pastikan Web App URL benar dan akses diset ke Anyone.'], 502);
     }
     $json = json_decode((string) wp_remote_retrieve_body($resp), true);
     if (!is_array($json) || empty($json['ok'])) {
-        wp_send_json_error(['message' => (is_array($json) && !empty($json['error'])) ? (string) $json['error'] : 'Respons Apps Script tidak valid.'], 502);
+        wp_send_json_error(['message' => (is_array($json) && !empty($json['error'])) ? sanitize_text_field((string) $json['error']) : 'Respons Apps Script tidak valid. Pastikan versi terbaru bridge sudah di-deploy.'], 502);
     }
     wp_send_json_success([
         'message' => 'Terhubung! Folder root: "' . sanitize_text_field((string) ($json['root_folder_name'] ?? '-')) . '" (Maks. ' . (int) ($json['max_mb'] ?? 5) . ' MB).',
@@ -1327,7 +1671,7 @@ function ppb_sipadu_publish_to_jadwal($row) {
 
 if (!function_exists('ppb_render_sipadu_admin_page')) {
 function ppb_render_sipadu_admin_page() {
-    if (!current_user_can('edit_posts')) {
+    if (!current_user_can(ppb_sipadu_admin_cap())) {
         wp_die('Akses ditolak.');
     }
     ppb_sipadu_maybe_install_table();
@@ -1347,20 +1691,26 @@ function ppb_render_sipadu_admin_page() {
         if ($act === 'save_settings' && current_user_can('manage_options') && check_admin_referer('ppb_sipadu_settings_nonce')) {
             $active_tab = 'settings';
             $cur = ppb_sipadu_get_settings();
+            $raw_url   = trim((string) wp_unslash($_POST['gdrive_webapp_url'] ?? ''));
+            $clean_url = $raw_url === '' ? '' : ppb_sipadu_clean_webapp_url($raw_url);
             $new_token = trim((string) wp_unslash($_POST['gdrive_secret_token'] ?? ''));
-            $updated = [
-                'gdrive_webapp_url'      => esc_url_raw(trim((string) wp_unslash($_POST['gdrive_webapp_url'] ?? ''))),
-                'gdrive_secret_token'    => ($new_token !== '') ? $new_token : $cur['gdrive_secret_token'],
-                'gdrive_max_mb'          => max(1, min(15, (int) ($_POST['gdrive_max_mb'] ?? 5))),
-                'gdrive_fallback_link'   => !empty($_POST['gdrive_fallback_link']) ? 1 : 0,
-                'require_registered_nim' => !empty($_POST['require_registered_nim']) ? 1 : 0,
-                'require_active_student' => !empty($_POST['require_active_student']) ? 1 : 0,
-                'require_otp'            => !empty($_POST['require_otp']) ? 1 : 0,
-                'notify_email_admin'     => sanitize_email(wp_unslash($_POST['notify_email_admin'] ?? '')),
-                'label_s3_promotor'      => !empty($_POST['label_s3_promotor']) ? 1 : 0,
-            ];
-            update_option('ppb_sipadu_settings', $updated, false);
-            $notice = '<div class="ppb-sc-alert is-success"><strong>Pengaturan SI-PADU-BK disimpan.</strong></div>';
+            if ($raw_url !== '' && $clean_url === '') {
+                $notice = '<div class="ppb-sc-alert is-danger"><strong>URL Bridge ditolak:</strong> harus menggunakan HTTPS dari <code>https://script.google.com/macros/s/.../exec</code>.</div>';
+            } else {
+                $updated = [
+                    'gdrive_webapp_url'      => $clean_url,
+                    'gdrive_secret_token'    => ($new_token !== '') ? $new_token : $cur['gdrive_secret_token'],
+                    'gdrive_max_mb'          => max(1, min(8, (int) ($_POST['gdrive_max_mb'] ?? 5))),
+                    'gdrive_fallback_link'   => !empty($_POST['gdrive_fallback_link']) ? 1 : 0,
+                    'require_registered_nim' => !empty($_POST['require_registered_nim']) ? 1 : 0,
+                    'require_active_student' => !empty($_POST['require_active_student']) ? 1 : 0,
+                    'require_otp'            => !empty($_POST['require_otp']) ? 1 : 0,
+                    'notify_email_admin'     => sanitize_email(wp_unslash($_POST['notify_email_admin'] ?? '')),
+                    'label_s3_promotor'      => !empty($_POST['label_s3_promotor']) ? 1 : 0,
+                ];
+                update_option('ppb_sipadu_settings', $updated, false);
+                $notice = '<div class="ppb-sc-alert is-success"><strong>Pengaturan SI-PADU-BK disimpan.</strong></div>';
+            }
         } elseif ($act === 'approve_lock' && check_admin_referer('ppb_sipadu_row_nonce')) {
             $id  = (int) ($_POST['entry_id'] ?? 0);
             $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
@@ -1422,7 +1772,7 @@ function ppb_render_sipadu_admin_page() {
                 $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $did), ARRAY_A);
                 if (!$row) continue;
                 if ($del_drive) {
-                    $drive_ids = array_merge($drive_ids, ppb_sipadu_collect_drive_file_ids($row));
+                    $drive_ids = array_merge($drive_ids, ppb_sipadu_collect_drive_file_ids($row, true));
                 }
                 $wpdb->delete($table, ['id' => $did]);
                 $deleted_cnt++;
@@ -1430,7 +1780,7 @@ function ppb_render_sipadu_admin_page() {
             if ($del_drive && !empty($drive_ids)) {
                 ppb_sipadu_bridge_delete_files(array_unique($drive_ids));
             }
-            $notice = '<div class="ppb-sc-alert"><strong>' . $deleted_cnt . ' data pendaftaran dihapus.</strong>' . ($del_drive ? ' Permintaan hapus file Drive terkait juga telah dikirim.' : '') . '</div>';
+            $notice = '<div class="ppb-sc-alert"><strong>' . $deleted_cnt . ' data pendaftaran dihapus.</strong>' . ($del_drive ? ' Permintaan hapus file Drive bridge terkait juga telah dikirim.' : '') . '</div>';
         }
     }
 
@@ -1524,8 +1874,8 @@ function ppb_render_sipadu_admin_page() {
                         </div>
                         <div class="ppb-sc-field">
                             <label class="ppb-sc-field-label" for="gdrive_max_mb">Batas Ukuran Upload per File (MB)</label>
-                            <input type="number" min="1" max="15" class="ppb-sc-input" id="gdrive_max_mb" name="gdrive_max_mb" value="<?php echo (int) $settings['gdrive_max_mb']; ?>" <?php disabled(!current_user_can('manage_options')); ?>>
-                            <p class="ppb-sc-field-desc">Default <strong>5 MB</strong> (sama persis dengan BK-Connect &amp; aman untuk payload JSON Apps Script).</p>
+                            <input type="number" min="1" max="8" class="ppb-sc-input" id="gdrive_max_mb" name="gdrive_max_mb" value="<?php echo (int) $settings['gdrive_max_mb']; ?>" <?php disabled(!current_user_can('manage_options')); ?>>
+                            <p class="ppb-sc-field-desc">Default <strong>5 MB</strong> (maks. 8 MB agar aman terhadap <code>memory_limit</code> PHP).</p>
                         </div>
                     </div>
 
@@ -2100,16 +2450,20 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
         <div id="ppb-spd-view-track" class="ppb-spd-hide">
             <div class="ppb-spd-panel">
                 <h3 style="margin:0 0 6px;color:var(--spd-green);">Lacak Status, Perbaiki Revisi, atau Cetak Bukti</h3>
-                <p style="margin:0 0 16px;font-size:13px;color:#6b7280;">Masukkan <strong>Kode Tracking</strong> (mis. <code>SPR-2026-XXXXXX</code> / <code>SHS-2026-XXXXXX</code>) dan <strong>NIM</strong> Anda.</p>
+                <p style="margin:0 0 16px;font-size:13px;color:#6b7280;">Masukkan <strong>Kode Tracking</strong> dan <strong>NIM</strong> untuk cek status. Untuk membuka data lengkap / memperbaiki revisi, sertakan <strong>Token Edit</strong> (dari email) atau verifikasi OTP email.</p>
                 <div class="ppb-spd-grid2">
                     <div class="ppb-spd-field">
                         <label>Kode Tracking <span class="ppb-spd-req">*</span></label>
-                        <input type="text" id="ppb-spd-track-code" class="ppb-spd-input" placeholder="SPR-2026-XXXXXX atau SHS-2026-XXXXXX">
+                        <input type="text" id="ppb-spd-track-code" class="ppb-spd-input" placeholder="SPR-2026-XXXXXXXXXX atau SHS-2026-XXXXXXXXXX">
                     </div>
                     <div class="ppb-spd-field">
                         <label>NIM <span class="ppb-spd-req">*</span></label>
                         <input type="text" id="ppb-spd-track-nim" class="ppb-spd-input" placeholder="Masukkan NIM Anda">
                     </div>
+                </div>
+                <div class="ppb-spd-field" style="margin-top:12px;">
+                    <label>Token Edit (Rahasia &mdash; opsional untuk buka edit / berkas)</label>
+                    <input type="password" id="ppb-spd-track-token" class="ppb-spd-input" autocomplete="off" placeholder="Tempel Token Edit dari email bukti pendaftaran">
                 </div>
                 <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
                     <button type="button" class="ppb-spd-btn" id="ppb-spd-track-btn" style="width:auto;padding:11px 22px;">🔎 Cari Data Pendaftaran</button>
@@ -2315,6 +2669,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             jenis: 'proposal',
             locked: false,
             trackingCode: '',
+            editToken: '',
             files: {},      // key -> {url, file_id, name, mode}
             multi: { hki_links: [], sertifikat_links: [] }
         };
@@ -2361,8 +2716,9 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                 return;
             }
             var nim = document.getElementById('spd-nim').value.trim();
-            if (nim.length < 6) {
-                onErr('Isi NIM terlebih dahulu sebelum mengunggah berkas.');
+            var nama = document.getElementById('spd-nama').value.trim();
+            if (nim.length < 6 || !nama) {
+                onErr('Isi NIM dan Nama Lengkap sesuai SIAKAD terlebih dahulu sebelum mengunggah berkas.');
                 return;
             }
             var fd = new FormData();
@@ -2371,10 +2727,12 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             fd.append('file', file);
             fd.append('jenis', driveJenis);
             fd.append('nim', nim);
-            fd.append('nama', document.getElementById('spd-nama').value.trim() || 'Mahasiswa');
+            fd.append('nama', nama);
             fd.append('email', document.getElementById('spd-email').value.trim());
             fd.append('angkatan', document.getElementById('spd-angkatan').value.trim());
             fd.append('judul', document.getElementById('spd-judul').value.trim() || driveJenis);
+            if (state.trackingCode) fd.append('tracking_code', state.trackingCode);
+            if (state.editToken) fd.append('edit_token', state.editToken);
             var existing = fileKey ? state.files[fileKey] : null;
             if (existing && existing.file_id) fd.append('old_file_id', existing.file_id);
             if (existing && existing.url) fd.append('old_link', existing.url);
@@ -2538,6 +2896,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             state.jenis = jenis;
             state.locked = !!(existing && existing.is_locked);
             state.trackingCode = existing ? existing.tracking_code : '';
+            if (!existing) state.editToken = '';
             state.files = {};
             state.multi = { hki_links: [], sertifikat_links: [] };
 
@@ -2721,6 +3080,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             fd.append('judul_artikel', document.getElementById('spd-judul-artikel').value.trim());
             fd.append('link_artikel', document.getElementById('spd-link-artikel').value.trim());
             fd.append('berkas_json', JSON.stringify(berkas));
+            if (state.editToken) fd.append('edit_token', state.editToken);
             var otpIn = document.getElementById('spd-otp-code');
             if (otpIn) fd.append('otp_code', otpIn.value.trim());
 
@@ -2736,9 +3096,15 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                     if (res && res.success && res.data && res.data.entry) {
                         var en = res.data.entry;
                         state.trackingCode = en.tracking_code;
+                        if (res.data.edit_token) {
+                            state.editToken = res.data.edit_token;
+                        }
                         document.getElementById('spd-tracking-code').value = en.tracking_code;
-                        showMsg('<strong>✅ ' + esc(res.data.message) + '</strong><br>Kode Tracking Anda: <code style="font-size:15px;font-weight:700;">' + esc(en.tracking_code) + '</code> &bull; <a href="' + esc(safeUrl(en.bukti_url)) + '" target="_blank" rel="noopener"><strong>Download / Cetak Bukti ↗</strong></a>', 'ok');
+                        var tokHtml = res.data.edit_token
+                            ? '<br>Token Edit (RAHASIA, simpan!): <code style="font-size:14px;font-weight:700;user-select:all;">' + esc(res.data.edit_token) + '</code>'
+                            : '';
                         openForm(en.jenis, en);
+                        showMsg('<strong>✅ ' + esc(res.data.message) + '</strong><br>Kode Tracking: <code style="font-size:15px;font-weight:700;">' + esc(en.tracking_code) + '</code>' + tokHtml + '<br><a href="' + esc(safeUrl(en.bukti_url)) + '" target="_blank" rel="noopener noreferrer"><strong>Download / Cetak ' + (en.is_locked ? 'Surat Keterangan' : 'Tanda Terima Sementara') + ' ↗</strong></a>', 'ok');
                     } else {
                         showMsg('❌ ' + esc((res && res.data && res.data.message) || 'Gagal menyimpan pendaftaran.'), 'err');
                     }
@@ -2750,42 +3116,89 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                 });
         });
 
-        // Track handler
-        document.getElementById('ppb-spd-track-btn').addEventListener('click', function(){
-            var code = document.getElementById('ppb-spd-track-code').value.trim();
-            var nim  = document.getElementById('ppb-spd-track-nim').value.trim();
-            var out  = document.getElementById('ppb-spd-track-result');
+        // Track handler (status summary tanpa PII vs full edit mode dengan Token Edit / OTP)
+        function runTrack(otpCode){
+            var code  = document.getElementById('ppb-spd-track-code').value.trim();
+            var nim   = document.getElementById('ppb-spd-track-nim').value.trim();
+            var token = document.getElementById('ppb-spd-track-token').value.trim();
+            var out   = document.getElementById('ppb-spd-track-result');
             out.innerHTML = '<div class="ppb-spd-alert info">Mencari data...</div>';
             var fd = new FormData();
             fd.append('action', 'ppb_sipadu_track');
             fd.append('nonce', CFG.nonce);
             fd.append('tracking_code', code);
             fd.append('nim', nim);
+            if (token) fd.append('edit_token', token);
+            if (otpCode) fd.append('otp_code', otpCode);
             fetch(CFG.ajaxUrl, { method:'POST', body:fd })
                 .then(function(r){ return r.json(); })
                 .then(function(res){
-                    if (res && res.success && res.data && res.data.entry) {
-                        var en = res.data.entry;
-                        var stBadge = en.is_locked
-                            ? '<div class="ppb-spd-alert ok">🔒 <strong>Pendaftaran Diterima &amp; Dikunci</strong></div>'
-                            : (en.status === 'revisi'
-                                ? '<div class="ppb-spd-alert err">⚠️ <strong>Admin meminta revisi:</strong> ' + esc(en.catatan_admin) + '</div>'
-                                : '<div class="ppb-spd-alert info">⏳ <strong>Menunggu Review Admin</strong></div>');
-                        out.innerHTML = stBadge +
-                            '<div style="border:1px solid #e5e7eb;border-radius:14px;padding:16px;font-size:13px;">' +
-                            '<div><strong>' + esc(en.nama) + '</strong> (' + esc(en.nim) + ') &bull; ' + (en.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + '</div>' +
-                            '<div style="margin:6px 0 14px;color:#4b5563;">' + esc(en.judul) + '</div>' +
-                            '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
-                            '<button type="button" class="ppb-spd-btn" id="ppb-spd-open-tracked" style="width:auto;padding:10px 18px;">' + (en.is_locked ? 'Lihat Data Pendaftaran' : (en.status === 'revisi' ? 'Perbaiki Data' : 'Lihat & Edit Data')) + '</button>' +
-                            '<a href="' + esc(safeUrl(en.bukti_url)) + '" target="_blank" rel="noopener" class="ppb-spd-btn ppb-spd-btn-gold" style="width:auto;padding:10px 18px;">Download / Cetak Bukti ↗</a>' +
-                            '</div></div>';
-                        document.getElementById('ppb-spd-open-tracked').addEventListener('click', function(){ openForm(en.jenis, en); });
+                    if (res && res.success && res.data) {
+                        if (res.data.authorized && res.data.entry) {
+                            var en = res.data.entry;
+                            state.editToken = res.data.edit_token || token || state.editToken;
+                            var stBadge = en.is_locked
+                                ? '<div class="ppb-spd-alert ok">🔒 <strong>Pendaftaran Diterima &amp; Dikunci</strong></div>'
+                                : (en.status === 'revisi'
+                                    ? '<div class="ppb-spd-alert err">⚠️ <strong>Admin meminta revisi:</strong> ' + esc(en.catatan_admin) + '</div>'
+                                    : '<div class="ppb-spd-alert info">⏳ <strong>Menunggu Review Admin</strong></div>');
+                            var newTokMsg = res.data.edit_token
+                                ? '<div class="ppb-spd-alert ok">Token Edit baru Anda (simpan): <code style="font-weight:700;user-select:all;">' + esc(res.data.edit_token) + '</code></div>'
+                                : '';
+                            out.innerHTML = stBadge + newTokMsg +
+                                '<div style="border:1px solid #e5e7eb;border-radius:14px;padding:16px;font-size:13px;">' +
+                                '<div><strong>' + esc(en.nama) + '</strong> (' + esc(en.nim) + ') &bull; ' + (en.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + '</div>' +
+                                '<div style="margin:6px 0 14px;color:#4b5563;">' + esc(en.judul) + '</div>' +
+                                '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
+                                '<button type="button" class="ppb-spd-btn" id="ppb-spd-open-tracked" style="width:auto;padding:10px 18px;">' + (en.is_locked ? 'Lihat Data Pendaftaran' : (en.status === 'revisi' ? 'Perbaiki Data' : 'Lihat & Edit Data')) + '</button>' +
+                                '<a href="' + esc(safeUrl(en.bukti_url)) + '" target="_blank" rel="noopener noreferrer" class="ppb-spd-btn ppb-spd-btn-gold" style="width:auto;padding:10px 18px;">Download / Cetak ' + (en.is_locked ? 'Surat Keterangan' : 'Tanda Terima Sementara') + ' ↗</a>' +
+                                '</div></div>';
+                            document.getElementById('ppb-spd-open-tracked').addEventListener('click', function(){ openForm(en.jenis, en); });
+                        } else if (res.data.summary) {
+                            var sm = res.data.summary;
+                            var smBadge = sm.is_locked
+                                ? '<div class="ppb-spd-alert ok">🔒 <strong>Pendaftaran Diterima &amp; Dikunci</strong></div>'
+                                : (sm.status === 'revisi'
+                                    ? '<div class="ppb-spd-alert err">⚠️ <strong>Perlu Revisi</strong> (buka detail dengan Token Edit / OTP untuk melihat catatan &amp; memperbaiki)</div>'
+                                    : '<div class="ppb-spd-alert info">⏳ <strong>Menunggu Review Admin</strong></div>');
+                            out.innerHTML = smBadge +
+                                '<div style="border:1px solid #e5e7eb;border-radius:14px;padding:16px;font-size:13px;">' +
+                                '<div><strong>' + esc(sm.nama_masked) + '</strong> (' + esc(sm.nim) + ') &bull; ' + (sm.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + '</div>' +
+                                '<div style="margin:6px 0 12px;color:#6b7280;">Untuk alasan privasi, biodata, link berkas, dan tombol edit disembunyikan. Masukkan <strong>Token Edit</strong> di atas atau minta OTP ke email terdaftar (<code>' + esc(sm.email_masked) + '</code>):</div>' +
+                                '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+                                '<button type="button" class="ppb-spd-btn ppb-spd-btn-outline" id="ppb-spd-trk-send-otp" style="width:auto;padding:8px 14px;">Kirim OTP ke Email</button>' +
+                                '<input type="text" id="ppb-spd-trk-otp" class="ppb-spd-input" maxlength="6" placeholder="6 digit OTP" style="max-width:140px;">' +
+                                '<button type="button" class="ppb-spd-btn" id="ppb-spd-trk-verify-otp" style="width:auto;padding:8px 14px;">Verifikasi OTP</button>' +
+                                '</div><div id="ppb-spd-trk-otp-msg" style="font-size:12px;margin-top:8px;"></div></div>';
+                            document.getElementById('ppb-spd-trk-send-otp').addEventListener('click', function(){
+                                var m = document.getElementById('ppb-spd-trk-otp-msg');
+                                m.style.color = '#1e3a8a';
+                                m.textContent = 'Mengirim OTP...';
+                                var ofd = new FormData();
+                                ofd.append('action', 'ppb_sipadu_send_otp');
+                                ofd.append('nonce', CFG.nonce);
+                                ofd.append('tracking_code', code);
+                                ofd.append('nim', nim);
+                                fetch(CFG.ajaxUrl, { method:'POST', body:ofd })
+                                    .then(function(r){ return r.json(); })
+                                    .then(function(or){
+                                        m.style.color = (or && or.success) ? '#15803d' : '#b91c1c';
+                                        m.textContent = (or && or.data && or.data.message) || 'Gagal mengirim OTP.';
+                                    })
+                                    .catch(function(){ m.style.color = '#b91c1c'; m.textContent = 'Gagal terhubung.'; });
+                            });
+                            document.getElementById('ppb-spd-trk-verify-otp').addEventListener('click', function(){
+                                var ov = document.getElementById('ppb-spd-trk-otp').value.trim();
+                                runTrack(ov);
+                            });
+                        }
                     } else {
                         out.innerHTML = '<div class="ppb-spd-alert err">❌ ' + esc((res && res.data && res.data.message) || 'Data tidak ditemukan.') + '</div>';
                     }
                 })
                 .catch(function(){ out.innerHTML = '<div class="ppb-spd-alert err">❌ Gagal terhubung ke server.</div>'; });
-        });
+        }
+        document.getElementById('ppb-spd-track-btn').addEventListener('click', function(){ runTrack(''); });
     })();
     </script>
     <?php
