@@ -24,9 +24,13 @@ function sipaduConfig_() {
   var maxMb = Number(props.getProperty('SIPADU_MAX_MB') || 5);
   if (!isFinite(maxMb) || maxMb < 1 || maxMb > 8) maxMb = 5;
   var linkView = String(props.getProperty('SIPADU_LINK_VIEW') || 'true').toLowerCase() !== 'false';
+  var rawFolderId = String(props.getProperty('SIPADU_ROOT_FOLDER_ID') || '').trim();
+  // Bersihkan query string seperti ?hl=ID atau URL folder penuh jika ikut tersalin.
+  var folderMatch = rawFolderId.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+  var cleanFolderId = folderMatch ? folderMatch[1] : rawFolderId.split(/[?#]/)[0].trim();
   return {
-    token: String(props.getProperty('SIPADU_SECRET_TOKEN') || ''),
-    rootFolderId: String(props.getProperty('SIPADU_ROOT_FOLDER_ID') || ''),
+    token: String(props.getProperty('SIPADU_SECRET_TOKEN') || '').trim(),
+    rootFolderId: cleanFolderId,
     maxBytes: Math.round(maxMb * 1024 * 1024),
     maxMb: maxMb,
     linkView: linkView,
