@@ -1427,6 +1427,35 @@ add_action('admin_head', function() {
             border-left-color: var(--shadcn-destructive);
             color: #991b1b;
         }
+        .ppb-sc-alert {
+            background: var(--shadcn-surface);
+            border: 1px solid var(--shadcn-border);
+            border-left: 3px solid var(--shadcn-primary);
+            border-radius: var(--shadcn-radius);
+            padding: 12px 16px;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--shadcn-fg);
+            margin-bottom: 14px;
+        }
+        .ppb-sc-alert.is-success {
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+            border-left-color: #16a34a;
+            color: #166534;
+        }
+        .ppb-sc-alert.is-warning {
+            background: #fffbeb;
+            border-color: #fde68a;
+            border-left-color: #d97706;
+            color: #92400e;
+        }
+        .ppb-sc-alert.is-danger {
+            background: #fef2f2;
+            border-color: #fecaca;
+            border-left-color: var(--shadcn-destructive);
+            color: #991b1b;
+        }
         .ppb-sc-add-box {
             background: var(--shadcn-surface);
             border: 1px dashed var(--shadcn-border);

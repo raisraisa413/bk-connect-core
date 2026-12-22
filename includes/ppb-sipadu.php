@@ -2284,22 +2284,27 @@ function ppb_render_sipadu_admin_page() {
                     <div class="ppb-sc-stack" style="gap:10px;">
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="gdrive_fallback_link" value="1" <?php checked(1, $settings['gdrive_fallback_link']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
                             <span class="ppb-sc-switch-label">Izinkan fallback input <strong>tautan Google Drive manual</strong> bila bridge belum aktif / timeout</span>
                         </label>
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="require_registered_nim" value="1" <?php checked(1, $settings['require_registered_nim']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
                             <span class="ppb-sc-switch-label">Wajibkan NIM &amp; Nama cocok dengan Master Data Mahasiswa (<code>wp_ppb_mahasiswa</code>)</span>
                         </label>
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="require_active_student" value="1" <?php checked(1, $settings['require_active_student']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
                             <span class="ppb-sc-switch-label">Wajibkan status mahasiswa <strong>Aktif</strong> di master data</span>
                         </label>
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="require_otp" value="1" <?php checked(1, $settings['require_otp']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
                             <span class="ppb-sc-switch-label">Aktifkan verifikasi <strong>OTP Email</strong> pada pengajuan baru</span>
                         </label>
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="label_s3_promotor" value="1" <?php checked(1, $settings['label_s3_promotor']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
+                            <span class="ppb-sc-switch-track" aria-hidden="true"></span>
                             <span class="ppb-sc-switch-label">Gunakan label <strong>Promotor / Ko-Promotor</strong> otomatis saat jenjang S3 dipilih</span>
                         </label>
                     </div>
@@ -2409,6 +2414,7 @@ function ppb_render_sipadu_admin_page() {
 
                     <label class="ppb-sc-switch">
                         <input type="checkbox" name="import_dry_run" value="1" checked>
+                        <span class="ppb-sc-switch-track" aria-hidden="true"></span>
                         <span class="ppb-sc-switch-label"><strong>Mode Preview (Dry-Run)</strong> &mdash; cek validasi &amp; jumlah duplikat terlebih dahulu tanpa menyimpan ke database</span>
                     </label>
 
