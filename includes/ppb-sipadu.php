@@ -946,7 +946,7 @@ function ppb_sipadu_ajax_upload_file() {
         wp_send_json_error([
             'code'    => 'bridge_timeout',
             'message' => 'Gagal menghubungi Google Drive Bridge. Silakan coba lagi atau gunakan tautan Google Drive manual.',
-        ], 502);
+        ]);
     }
 
     $body = (string) $res['body'];
@@ -954,7 +954,7 @@ function ppb_sipadu_ajax_upload_file() {
     if (!is_array($json) || empty($json['ok']) || empty($json['drive_view_link'])) {
         error_log('SI-PADU-BK upload bridge invalid response (HTTP ' . (int) $res['status'] . '): ' . substr($body, 0, 300));
         $err_msg = (is_array($json) && !empty($json['error'])) ? sanitize_text_field((string) $json['error']) : 'Gagal memproses berkas pada Google Drive Bridge.';
-        wp_send_json_error(['message' => $err_msg], 502);
+        wp_send_json_error(['message' => $err_msg]);
     }
 
     wp_send_json_success([
@@ -1649,8 +1649,14 @@ function ppb_sipadu_ajax_test_bridge() {
         'token'  => $settings['gdrive_secret_token'],
     ], 25);
     if (is_wp_error($res)) {
-        error_log('SI-PADU-BK ping bridge error: ' . $res->get_error_message());
-        wp_send_json_error(['message' => $res->get_error_message()], 502);
+        $err_msg = $res->get_error_message();
+        $err_code = $res->get_error_code();
+        error_log('SI-PADU-BK ping bridge error (' . $err_code . '): ' . $err_msg);
+        // Gunakan HTTP 200 (standar WP AJAX) agar Cloudflare tidak menimpa body JSON dengan halaman HTML 502 Bad Gateway.
+        wp_send_json_error([
+            'code'    => sanitize_key((string) $err_code),
+            'message' => $err_msg . ($err_code ? ' [' . $err_code . ']' : ''),
+        ]);
     }
     $status = (int) $res['status'];
     $json   = $res['json'];
@@ -1662,9 +1668,11 @@ function ppb_sipadu_ajax_test_bridge() {
         } elseif (stripos((string) $res['body'], '<html') !== false || stripos((string) $res['body'], '<!DOCTYPE') !== false) {
             $msg = 'Google membalas halaman HTML (HTTP ' . $status . '), bukan JSON. Biasanya karena akses Web App belum "Anyone", URL salah, atau kebijakan Workspace memblokir Web App publik.';
         } else {
-            $msg = 'Respons Apps Script tidak valid (HTTP ' . $status . '). Pastikan versi terbaru bridge sudah di-deploy sebagai New version.';
+            $snip = sanitize_text_field(substr(trim((string) $res['body']), 0, 120));
+            $msg = 'Respons Apps Script tidak valid (HTTP ' . $status . ').' . ($snip !== '' ? ' Cuplikan: ' . $snip : ' Pastikan versi terbaru bridge sudah di-deploy sebagai New version.');
         }
-        wp_send_json_error(['message' => $msg], 502);
+        // Gunakan HTTP 200 (standar WP AJAX) agar Cloudflare tidak menimpa body JSON dengan halaman HTML 502 Bad Gateway.
+        wp_send_json_error(['message' => $msg]);
     }
     wp_send_json_success([
         'message' => 'Terhubung! Folder root: "' . sanitize_text_field((string) ($json['root_folder_name'] ?? '-')) . '" (Maks. ' . (int) ($json['max_mb'] ?? 5) . ' MB).',
