@@ -1669,6 +1669,298 @@ function ppb_sipadu_publish_to_jadwal($row) {
 /* 5. ADMIN PAGE (ppb-sipadu-manager) — STANDAR SHADCN/UI (.ppb-sc-*)         */
 /* ========================================================================== */
 
+if (!function_exists('ppb_sipadu_unwrap_drive_proxy_url')) {
+function ppb_sipadu_unwrap_drive_proxy_url($url) {
+    $u = trim((string) $url);
+    if ($u === '') return '';
+    // Jika link berupa proxy /api/drive-image?link=..., ambil URL Drive aslinya
+    if (stripos($u, '/api/drive-image') !== false) {
+        $q = (string) wp_parse_url($u, PHP_URL_QUERY);
+        if ($q !== '') {
+            parse_str($q, $params);
+            if (!empty($params['link'])) {
+                $u = rawurldecode((string) $params['link']);
+            }
+        }
+    }
+    return ppb_sipadu_clean_gdrive_url($u);
+}
+}
+
+if (!function_exists('ppb_sipadu_infer_jenjang_from_prodi')) {
+function ppb_sipadu_infer_jenjang_from_prodi($prodi) {
+    $p = mb_strtolower(trim((string) $prodi));
+    if (strpos($p, 's3') !== false || strpos($p, 'doktor') !== false) return 's3';
+    if (strpos($p, 's2') !== false || strpos($p, 'magister') !== false) return 's2';
+    return 's1';
+}
+}
+
+if (!function_exists('ppb_sipadu_parse_import_file_list')) {
+function ppb_sipadu_parse_import_file_list($raw, $prefix_label = 'Dokumen') {
+    if (is_string($raw)) {
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) {
+            $raw = $decoded;
+        } else {
+            return [];
+        }
+    }
+    if (!is_array($raw)) return [];
+    $out = [];
+    $idx = 1;
+    foreach ($raw as $item) {
+        $url_raw = is_array($item) ? (string) ($item['url'] ?? '') : (is_string($item) ? $item : '');
+        $url = ppb_sipadu_unwrap_drive_proxy_url($url_raw);
+        if ($url === '') continue;
+        $name = is_array($item) && !empty($item['name']) ? sanitize_text_field((string) $item['name']) : ($prefix_label . ' #' . $idx);
+        $out[] = [
+            'url'     => $url,
+            'file_id' => ppb_sipadu_extract_gdrive_id($url),
+            'name'    => $name,
+            // Arsip migrasi BK-Connect selalu gdrive_link agar tidak ikut terhapus oleh bulk-delete bridge
+            'mode'    => 'gdrive_link',
+        ];
+        $idx++;
+    }
+    return $out;
+}
+}
+
+if (!function_exists('ppb_sipadu_import_bk_connect_json')) {
+function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
+    global $wpdb;
+    $table = ppb_sipadu_table_name();
+    $jenis = ($jenis === 'hasil') ? 'hasil' : 'proposal';
+
+    $decoded = json_decode((string) $raw_json, true);
+    if (!is_array($decoded)) {
+        return new WP_Error('invalid_json', 'Format JSON tidak valid. Pastikan file/teks berupa JSON hasil export Supabase.');
+    }
+
+    // Dukung format array langsung [...] maupun terbungkus { "data": [...] } atau [{ "data": [...] }]
+    $records = [];
+    if (isset($decoded['data']) && is_array($decoded['data'])) {
+        $records = $decoded['data'];
+    } elseif (count($decoded) === 1 && isset($decoded[0]['data']) && is_array($decoded[0]['data'])) {
+        $records = $decoded[0]['data'];
+    } elseif (array_values($decoded) === $decoded) {
+        $records = $decoded;
+    } else {
+        $records = [$decoded];
+    }
+
+    if (empty($records)) {
+        return new WP_Error('empty_records', 'Tidak ada baris data ditemukan di dalam JSON.');
+    }
+
+    $stats = ['total' => 0, 'imported' => 0, 'skipped' => 0, 'invalid' => 0, 'rows' => []];
+    $now   = current_time('mysql');
+
+    foreach ($records as $idx => $rec) {
+        if (!is_array($rec)) {
+            $stats['invalid']++;
+            continue;
+        }
+        $stats['total']++;
+
+        $nim  = preg_replace('/[^0-9A-Za-z]/', '', trim((string) ($rec['nim'] ?? '')));
+        $nama = sanitize_text_field(trim((string) ($rec['nama'] ?? '')));
+        $judul_key = ($jenis === 'proposal') ? 'judul_proposal' : 'judul_skripsi';
+        $judul = sanitize_textarea_field(trim((string) ($rec[$judul_key] ?? $rec['judul'] ?? '')));
+
+        if (strlen($nim) < 6 || $nama === '' || $judul === '') {
+            $stats['invalid']++;
+            $stats['rows'][] = [
+                'nim'    => $nim ?: '-',
+                'nama'   => $nama ?: '-',
+                'judul'  => wp_trim_words($judul ?: '(kosong)', 8),
+                'status' => '-',
+                'files'  => 0,
+                'result' => 'invalid',
+                'note'   => 'NIM, Nama, atau Judul kosong',
+            ];
+            continue;
+        }
+
+        // Idempotent: lewati jika kombinasi NIM + jenis sudah ada
+        $exists = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE nim = %s AND jenis = %s",
+            $nim,
+            $jenis
+        ));
+        if ($exists > 0) {
+            $stats['skipped']++;
+            $stats['rows'][] = [
+                'nim'    => $nim,
+                'nama'   => $nama,
+                'judul'  => wp_trim_words($judul, 8),
+                'status' => sanitize_key((string) ($rec['status'] ?? 'menunggu_review')),
+                'files'  => 0,
+                'result' => 'skipped',
+                'note'   => 'Sudah ada di database (duplikat NIM + jenis)',
+            ];
+            continue;
+        }
+
+        $email    = sanitize_email((string) ($rec['email'] ?? ''));
+        $angkatan = (int) ($rec['angkatan'] ?? 0);
+        if ($angkatan < 2000 || $angkatan > ((int) date('Y') + 1)) {
+            $angkatan = (int) date('Y');
+        }
+        $prodi   = sanitize_text_field((string) ($rec['prodi'] ?? 'S1 Bimbingan dan Konseling')) ?: 'S1 Bimbingan dan Konseling';
+        $jenjang = ppb_sipadu_infer_jenjang_from_prodi($prodi);
+        $raw_st  = sanitize_key((string) ($rec['status'] ?? 'menunggu_review'));
+        $is_lock = !empty($rec['is_locked']) ? 1 : 0;
+        if (!in_array($raw_st, ['menunggu_review', 'revisi', 'diterima'], true)) {
+            $raw_st = $is_lock ? 'diterima' : 'menunggu_review';
+        }
+        if ($is_lock && $raw_st !== 'diterima') {
+            $raw_st = 'diterima';
+        }
+
+        $created_raw = (string) ($rec['created_at'] ?? '');
+        $created_ts  = $created_raw !== '' ? strtotime($created_raw) : false;
+        $created_at  = $created_ts ? gmdate('Y-m-d H:i:s', $created_ts) : $now;
+        $tahun       = (int) ($rec['tahun'] ?? ($created_ts ? gmdate('Y', $created_ts) : date('Y')));
+
+        $aud_raw = $rec['audiensi'] ?? [];
+        if (is_string($aud_raw)) {
+            $aud_dec = json_decode($aud_raw, true);
+            $aud_raw = is_array($aud_dec) ? $aud_dec : [];
+        }
+        $audiensi = [];
+        if (is_array($aud_raw)) {
+            foreach ($aud_raw as $a) {
+                $ca = sanitize_text_field((string) $a);
+                if ($ca !== '') $audiensi[] = $ca;
+            }
+        }
+
+        $pas_foto_url = ppb_sipadu_unwrap_drive_proxy_url($rec['pas_foto_link'] ?? '');
+        $berkas = [];
+        $file_count = 0;
+
+        if ($jenis === 'proposal') {
+            $map = [
+                'draf_proposal'     => ['col' => 'draf_proposal_link', 'name' => 'Draf Proposal'],
+                'lembar_pengesahan' => ['col' => 'lembar_pengesahan_link', 'name' => 'Lembar Pengesahan'],
+                'sk_turnitin'       => ['col' => 'surat_keterangan_turnitin_link', 'name' => 'SK Turnitin'],
+            ];
+            foreach ($map as $k => $info) {
+                $u = ppb_sipadu_unwrap_drive_proxy_url($rec[$info['col']] ?? '');
+                if ($u !== '') {
+                    $berkas[$k] = [
+                        'url'     => $u,
+                        'file_id' => ppb_sipadu_extract_gdrive_id($u),
+                        'name'    => $info['name'] . ' (Migrasi)',
+                        'mode'    => 'gdrive_link',
+                    ];
+                    $file_count++;
+                }
+            }
+        } else {
+            $map = [
+                'draf_skripsi'    => ['col' => 'draf_skripsi_link', 'name' => 'Draf Skripsi'],
+                'file_artikel'    => ['col' => 'file_artikel_link', 'name' => 'File Artikel'],
+                'kartu_bimbingan' => ['col' => 'kartu_bimbingan_link', 'name' => 'Kartu Bimbingan'],
+                'bukti_turnitin'  => ['col' => 'bukti_turnitin_link', 'name' => 'Bukti Turnitin'],
+            ];
+            foreach ($map as $k => $info) {
+                $u = ppb_sipadu_unwrap_drive_proxy_url($rec[$info['col']] ?? '');
+                if ($u !== '') {
+                    $berkas[$k] = [
+                        'url'     => $u,
+                        'file_id' => ppb_sipadu_extract_gdrive_id($u),
+                        'name'    => $info['name'] . ' (Migrasi)',
+                        'mode'    => 'gdrive_link',
+                    ];
+                    $file_count++;
+                }
+            }
+            $hki = ppb_sipadu_parse_import_file_list($rec['hki_links'] ?? [], 'HKI');
+            $srt = ppb_sipadu_parse_import_file_list($rec['sertifikat_links'] ?? [], 'Sertifikat');
+            $berkas['hki_links']        = $hki;
+            $berkas['sertifikat_links'] = $srt;
+            $file_count += count($hki) + count($srt);
+        }
+
+        $link_artikel = '';
+        if ($jenis === 'hasil' && !empty($rec['link_artikel'])) {
+            $la = trim((string) $rec['link_artikel']);
+            if (preg_match('#^https?://#i', $la)) {
+                $link_artikel = esc_url_raw($la);
+            }
+        }
+
+        if (!$dry_run) {
+            $insert_data = [
+                'tracking_code'    => ppb_sipadu_generate_tracking_code($jenis, $tahun),
+                'edit_token_hash'  => '', // Mahasiswa lama autentikasi via OTP email
+                'jenis'            => $jenis,
+                'nim'              => $nim,
+                'nama'             => $nama,
+                'email'            => $email,
+                'angkatan'         => $angkatan,
+                'prodi'            => $prodi,
+                'jenjang'          => $jenjang,
+                'no_hp'            => sanitize_text_field((string) ($rec['no_hp'] ?? '')),
+                'alamat'           => sanitize_textarea_field((string) ($rec['alamat'] ?? '')),
+                'pas_foto_link'    => $pas_foto_url,
+                'pas_foto_file_id' => '',
+                'nama_wali'        => sanitize_text_field((string) ($rec['nama_wali'] ?? '')),
+                'hubungan_wali'    => sanitize_text_field((string) ($rec['hubungan_wali'] ?? '')),
+                'kontak_wali'      => sanitize_text_field((string) ($rec['kontak_wali'] ?? '')),
+                'judul'            => $judul,
+                'pembimbing_1'     => sanitize_text_field((string) ($rec['pembimbing_1'] ?? '')),
+                'pembimbing_2'     => sanitize_text_field((string) ($rec['pembimbing_2'] ?? '')),
+                'moderator'        => ($jenis === 'proposal') ? sanitize_text_field((string) ($rec['moderator'] ?? '')) : '',
+                'notulen'          => sanitize_text_field((string) ($rec['notulen'] ?? '')),
+                'penanggap_1'      => sanitize_text_field((string) ($rec['penanggap_1'] ?? '')),
+                'penanggap_2'      => sanitize_text_field((string) ($rec['penanggap_2'] ?? '')),
+                'audiensi_json'    => wp_json_encode($audiensi, JSON_UNESCAPED_UNICODE),
+                'judul_artikel'    => ($jenis === 'hasil') ? sanitize_text_field((string) ($rec['judul_artikel'] ?? '')) : '',
+                'link_artikel'     => $link_artikel,
+                'berkas_json'      => wp_json_encode($berkas, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'status'           => $raw_st,
+                'catatan_admin'    => sanitize_textarea_field((string) ($rec['catatan_admin'] ?? '')),
+                'is_locked'        => $is_lock,
+                'tahun'            => $tahun,
+                'created_at'       => $created_at,
+                'updated_at'       => $now,
+            ];
+            $ok = $wpdb->insert($table, $insert_data);
+            if ($ok === false) {
+                $stats['invalid']++;
+                $stats['rows'][] = [
+                    'nim'    => $nim,
+                    'nama'   => $nama,
+                    'judul'  => wp_trim_words($judul, 8),
+                    'status' => $raw_st,
+                    'files'  => $file_count,
+                    'result' => 'invalid',
+                    'note'   => 'Gagal insert database',
+                ];
+                continue;
+            }
+        }
+
+        $stats['imported']++;
+        $stats['rows'][] = [
+            'nim'    => $nim,
+            'nama'   => $nama,
+            'judul'  => wp_trim_words($judul, 8),
+            'status' => $is_lock ? 'Dikunci' : $raw_st,
+            'files'  => $file_count,
+            'result' => $dry_run ? 'preview' : 'imported',
+            'note'   => $dry_run ? 'Siap diimpor' : 'Berhasil diimpor',
+        ];
+    }
+
+    return $stats;
+}
+}
+
 if (!function_exists('ppb_render_sipadu_admin_page')) {
 function ppb_render_sipadu_admin_page() {
     if (!current_user_can(ppb_sipadu_admin_cap())) {
@@ -1679,8 +1971,9 @@ function ppb_render_sipadu_admin_page() {
     global $wpdb;
     $table  = ppb_sipadu_table_name();
     $notice = '';
+    $import_result = null;
     $active_tab = sanitize_key(wp_unslash($_GET['tab'] ?? 'hasil'));
-    if (!in_array($active_tab, ['hasil', 'proposal', 'settings'], true)) {
+    if (!in_array($active_tab, ['hasil', 'proposal', 'import', 'settings'], true)) {
         $active_tab = 'hasil';
     }
 
@@ -1688,7 +1981,46 @@ function ppb_render_sipadu_admin_page() {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = sanitize_key(wp_unslash($_POST['ppb_sipadu_action'] ?? ''));
 
-        if ($act === 'save_settings' && current_user_can('manage_options') && check_admin_referer('ppb_sipadu_settings_nonce')) {
+        if ($act === 'import_bk_connect' && current_user_can('manage_options') && check_admin_referer('ppb_sipadu_import_nonce')) {
+            $active_tab = 'import';
+            $imp_jenis  = sanitize_key(wp_unslash($_POST['import_jenis'] ?? 'proposal'));
+            if (!in_array($imp_jenis, ['proposal', 'hasil'], true)) $imp_jenis = 'proposal';
+            $dry_run    = !empty($_POST['import_dry_run']);
+            $raw_json   = '';
+
+            if (!empty($_FILES['import_file']) && is_array($_FILES['import_file']) && (int) ($_FILES['import_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                $tmp = (string) ($_FILES['import_file']['tmp_name'] ?? '');
+                $sz  = (int) ($_FILES['import_file']['size'] ?? 0);
+                if ($tmp !== '' && is_uploaded_file($tmp) && $sz > 0 && $sz <= 10 * 1024 * 1024) {
+                    $raw_json = (string) file_get_contents($tmp);
+                } else {
+                    $notice = '<div class="ppb-sc-alert is-danger">File JSON tidak valid atau melebihi batas 10 MB.</div>';
+                }
+            } elseif (!empty($_POST['import_json_text'])) {
+                $raw_json = (string) wp_unslash($_POST['import_json_text']);
+            }
+
+            if ($raw_json !== '') {
+                $res = ppb_sipadu_import_bk_connect_json($raw_json, $imp_jenis, $dry_run);
+                if (is_wp_error($res)) {
+                    $notice = '<div class="ppb-sc-alert is-danger">' . esc_html($res->get_error_message()) . '</div>';
+                } else {
+                    $import_result = [
+                        'jenis'   => $imp_jenis,
+                        'dry_run' => $dry_run,
+                        'stats'   => $res,
+                    ];
+                    $label_mode = $dry_run ? 'Preview (Dry-Run — belum disimpan ke DB)' : 'Impor selesai';
+                    $notice = '<div class="ppb-sc-alert is-success"><strong>' . esc_html($label_mode) . ':</strong> '
+                        . (int) $res['total'] . ' baris terbaca &bull; '
+                        . (int) $res['imported'] . ' ' . ($dry_run ? 'siap diimpor' : 'diimpor') . ' &bull; '
+                        . (int) $res['skipped'] . ' dilewati (duplikat) &bull; '
+                        . (int) $res['invalid'] . ' invalid.</div>';
+                }
+            } elseif ($notice === '') {
+                $notice = '<div class="ppb-sc-alert is-danger">Unggah file <code>.json</code> atau tempelkan teks JSON terlebih dahulu.</div>';
+            }
+        } elseif ($act === 'save_settings' && current_user_can('manage_options') && check_admin_referer('ppb_sipadu_settings_nonce')) {
             $active_tab = 'settings';
             $cur = ppb_sipadu_get_settings();
             $raw_url   = trim((string) wp_unslash($_POST['gdrive_webapp_url'] ?? ''));
@@ -1838,6 +2170,11 @@ function ppb_render_sipadu_admin_page() {
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=proposal')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'proposal' ? ' is-active' : ''; ?>">
                 📄 Ujian Proposal <?php echo $cnt_prop_wait > 0 ? '<span class="ppb-sc-badge" style="margin-left:6px;">' . $cnt_prop_wait . '</span>' : ''; ?>
             </a>
+            <?php if (current_user_can('manage_options')) : ?>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=import')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'import' ? ' is-active' : ''; ?>">
+                📥 Impor BK-Connect
+            </a>
+            <?php endif; ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=settings')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'settings' ? ' is-active' : ''; ?>">
                 ☁️ Pengaturan Drive Bridge <?php echo $has_bridge ? '✅' : '⚠️'; ?>
             </a>
@@ -1964,6 +2301,127 @@ function ppb_render_sipadu_admin_page() {
                             out.style.color = '#b91c1c';
                             out.textContent = '❌ Terjadi kesalahan jaringan.';
                         });
+                });
+            })();
+            </script>
+        <?php elseif ($active_tab === 'import' && current_user_can('manage_options')) :
+            $sql_proposal = "SELECT json_agg(row_to_json(t)) AS data\nFROM (\n  SELECT\n    p.nim, p.nama, p.email, p.angkatan, p.prodi, p.no_hp, p.alamat,\n    p.pas_foto_link, p.nama_wali, p.hubungan_wali, p.kontak_wali,\n    up.judul_proposal, up.draf_proposal_link, up.lembar_pengesahan_link,\n    up.surat_keterangan_turnitin_link,\n    d1.nama AS pembimbing_1, d2.nama AS pembimbing_2,\n    up.moderator, up.notulen, up.penanggap_1, up.penanggap_2,\n    up.audiensi, up.status, up.catatan_admin, up.is_locked,\n    up.tahun, up.created_at\n  FROM public.ujian_proposal up\n  JOIN public.profiles p ON p.id = up.mahasiswa_id\n  LEFT JOIN public.dosen d1 ON d1.id = up.pembimbing_1_id\n  LEFT JOIN public.dosen d2 ON d2.id = up.pembimbing_2_id\n  ORDER BY up.created_at ASC\n) t;";
+            $sql_hasil = "SELECT json_agg(row_to_json(t)) AS data\nFROM (\n  SELECT\n    p.nim, p.nama, p.email, p.angkatan, p.prodi, p.no_hp, p.alamat,\n    p.pas_foto_link, p.nama_wali, p.hubungan_wali, p.kontak_wali,\n    ua.judul_skripsi, ua.draf_skripsi_link, ua.judul_artikel, ua.link_artikel,\n    ua.file_artikel_link, ua.kartu_bimbingan_link, ua.bukti_turnitin_link,\n    ua.hki_links, ua.sertifikat_links,\n    d1.nama AS pembimbing_1, d2.nama AS pembimbing_2,\n    ua.notulen, ua.penanggap_1, ua.penanggap_2,\n    ua.audiensi, ua.status, ua.catatan_admin, ua.is_locked,\n    ua.tahun, ua.created_at\n  FROM public.ujian_akhir ua\n  JOIN public.profiles p ON p.id = ua.mahasiswa_id\n  LEFT JOIN public.dosen d1 ON d1.id = ua.pembimbing_1_id\n  LEFT JOIN public.dosen d2 ON d2.id = ua.pembimbing_2_id\n  ORDER BY ua.created_at ASC\n) t;";
+        ?>
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">Impor Data Lama dari BK-Connect (JSON)</h2>
+                        <p class="ppb-sc-card-desc">Impor bersifat <strong>idempotent</strong> (otomatis melewati duplikat <code>NIM + jenis</code>). File Google Drive lama otomatis diberi mode <code>gdrive_link</code> agar <strong>tidak pernah ikut terhapus</strong> oleh aksi hapus massal bridge.</p>
+                    </div>
+                </div>
+                <form method="post" action="" enctype="multipart/form-data" class="ppb-sc-card-body ppb-sc-stack">
+                    <?php wp_nonce_field('ppb_sipadu_import_nonce'); ?>
+                    <input type="hidden" name="ppb_sipadu_action" value="import_bk_connect">
+
+                    <div class="ppb-sc-grid-2">
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label" for="import_jenis">Jenis Data yang Diimpor</label>
+                            <select name="import_jenis" id="import_jenis" class="ppb-sc-select">
+                                <option value="proposal" <?php selected($import_result['jenis'] ?? 'proposal', 'proposal'); ?>>Ujian Proposal (dari public.ujian_proposal)</option>
+                                <option value="hasil" <?php selected($import_result['jenis'] ?? '', 'hasil'); ?>>Ujian Hasil (dari public.ujian_akhir)</option>
+                            </select>
+                        </div>
+                        <div class="ppb-sc-field">
+                            <label class="ppb-sc-field-label" for="import_file">Upload File JSON (Maks. 10 MB)</label>
+                            <input type="file" name="import_file" id="import_file" accept=".json,application/json" class="ppb-sc-input">
+                        </div>
+                    </div>
+
+                    <div class="ppb-sc-field">
+                        <label class="ppb-sc-field-label" for="import_json_text">Atau Tempel JSON Langsung</label>
+                        <textarea name="import_json_text" id="import_json_text" rows="5" class="ppb-sc-textarea ppb-sc-mono" placeholder='[{"nim":"220404501001","nama":"...","judul_proposal":"..."}]'></textarea>
+                    </div>
+
+                    <label class="ppb-sc-switch">
+                        <input type="checkbox" name="import_dry_run" value="1" checked>
+                        <span class="ppb-sc-switch-label"><strong>Mode Preview (Dry-Run)</strong> &mdash; cek validasi &amp; jumlah duplikat terlebih dahulu tanpa menyimpan ke database</span>
+                    </label>
+
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary">▶ Jalankan Preview / Impor</button>
+                    </div>
+                </form>
+            </div>
+
+            <?php if (!empty($import_result) && !empty($import_result['stats']['rows'])) : ?>
+            <div class="ppb-sc-card" style="margin-top:18px;">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h3 class="ppb-sc-card-title"><?php echo !empty($import_result['dry_run']) ? 'Hasil Preview (Belum Disimpan)' : 'Hasil Impor'; ?></h3>
+                        <p class="ppb-sc-card-desc">Total: <?php echo (int) $import_result['stats']['total']; ?> &bull; <?php echo !empty($import_result['dry_run']) ? 'Siap diimpor' : 'Diimpor'; ?>: <?php echo (int) $import_result['stats']['imported']; ?> &bull; Dilewati: <?php echo (int) $import_result['stats']['skipped']; ?> &bull; Invalid: <?php echo (int) $import_result['stats']['invalid']; ?></p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body ppb-spd-table-wrap">
+                    <table class="ppb-spd-table">
+                        <thead>
+                            <tr><th>NIM</th><th>Nama</th><th>Judul</th><th>Status</th><th>Berkas</th><th>Hasil</th></tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach (array_slice($import_result['stats']['rows'], 0, 200) as $ir) :
+                            $rc = $ir['result'] === 'invalid' ? 'rev' : ($ir['result'] === 'skipped' ? 'wait' : 'ok');
+                        ?>
+                            <tr>
+                                <td style="font-family:monospace;"><?php echo esc_html($ir['nim']); ?></td>
+                                <td><?php echo esc_html($ir['nama']); ?></td>
+                                <td><?php echo esc_html($ir['judul']); ?></td>
+                                <td><?php echo esc_html($ir['status']); ?></td>
+                                <td><?php echo (int) $ir['files']; ?> link</td>
+                                <td><span class="ppb-spd-chip <?php echo esc_attr($rc); ?>"><?php echo esc_html($ir['note']); ?></span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <div class="ppb-sc-card" style="margin-top:18px;">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h3 class="ppb-sc-card-title">Query SQL Export dari Supabase (`BK-Connect`)</h3>
+                        <p class="ppb-sc-card-desc">Jalankan di <strong>Supabase SQL Editor</strong> &rarr; klik hasil kolom <code>data</code> &rarr; Download JSON / Copy JSON &rarr; unggah di atas. (Mahasiswa lama tetap bisa mengakses/mengedit via <strong>verifikasi OTP email</strong>.)</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body ppb-sc-stack">
+                    <div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                            <strong style="font-size:13px;">1. Export Ujian Proposal</strong>
+                            <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-spd-copy-sql" data-target="ppb-spd-sql-prop">Salin SQL</button>
+                        </div>
+                        <textarea id="ppb-spd-sql-prop" class="ppb-sc-textarea ppb-sc-mono" rows="10" readonly><?php echo esc_textarea($sql_proposal); ?></textarea>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                            <strong style="font-size:13px;">2. Export Ujian Hasil</strong>
+                            <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-spd-copy-sql" data-target="ppb-spd-sql-hasil">Salin SQL</button>
+                        </div>
+                        <textarea id="ppb-spd-sql-hasil" class="ppb-sc-textarea ppb-sc-mono" rows="10" readonly><?php echo esc_textarea($sql_hasil); ?></textarea>
+                    </div>
+                </div>
+            </div>
+            <script>
+            (function(){
+                document.querySelectorAll('.ppb-spd-copy-sql').forEach(function(btn){
+                    btn.addEventListener('click', function(){
+                        var ta = document.getElementById(btn.getAttribute('data-target'));
+                        if (!ta) return;
+                        ta.select();
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(ta.value).then(function(){
+                                var old = btn.textContent;
+                                btn.textContent = '✅ Tersalin';
+                                setTimeout(function(){ btn.textContent = old; }, 1500);
+                            });
+                        } else {
+                            document.execCommand('copy');
+                        }
+                    });
                 });
             })();
             </script>
