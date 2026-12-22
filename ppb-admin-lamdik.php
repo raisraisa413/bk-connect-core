@@ -44,7 +44,6 @@ function ppb_get_lamdik_kriteria_defaults_for_unit($slug, $prodi_meta = array())
                 'tag_ringkas' => '✓ LED 3.0 · Visi Keilmuan S1 & Bagan Kepakaran',
                 'internal_links' => array(
                     array('label' => 'Visi Keilmuan', 'url' => '/profil/visi-keilmuan/'),
-                    array('label' => 'Visi & Misi', 'url' => '/profil/visi-misi/'),
                     array('label' => 'Sertifikat S1', 'url' => '/akreditasi/sertifikat/'),
                 ),
             ),
@@ -164,7 +163,6 @@ function ppb_get_lamdik_kriteria_defaults_for_unit($slug, $prodi_meta = array())
                 'tag_ringkas' => '✓ LED 3.0 · Visi Keilmuan Magister S2',
                 'internal_links' => array(
                     array('label' => 'Visi Keilmuan', 'url' => '/profil/visi-keilmuan/'),
-                    array('label' => 'Visi & Misi S2', 'url' => '/profil/visi-misi/'),
                     array('label' => 'Sertifikat S2', 'url' => '/akreditasi/sertifikat/'),
                 ),
             ),
@@ -284,7 +282,6 @@ function ppb_get_lamdik_kriteria_defaults_for_unit($slug, $prodi_meta = array())
                 'tag_ringkas' => '✓ LED 3.0 · Visi Keilmuan Doktoral S3',
                 'internal_links' => array(
                     array('label' => 'Visi Keilmuan', 'url' => '/profil/visi-keilmuan/'),
-                    array('label' => 'Visi & Misi S3', 'url' => '/profil/visi-misi/'),
                     array('label' => 'Sertifikat S3', 'url' => '/akreditasi/sertifikat/'),
                 ),
             ),
@@ -395,7 +392,7 @@ function ppb_get_lamdik_kriteria_defaults_for_unit($slug, $prodi_meta = array())
         );
     } else {
         $items = array(
-            0 => array('kode' => 'K1', 'judul' => 'Visi Keilmuan PS', 'syarat_perlu' => '', 'dok_categories' => array('renstra', 'akreditasi'), 'deskripsi' => 'Visi keilmuan, strategi pencapaian, evaluasi & refleksi ' . $nama_prodi . ' mengacu pada payung Jurusan PPB FIP UNM.', 'tag_ringkas' => '✓ LED 3.0 · Visi Keilmuan ' . strtoupper($s), 'internal_links' => array(array('label' => 'Visi & Misi', 'url' => '/profil/visi-misi/'))),
+            0 => array('kode' => 'K1', 'judul' => 'Visi Keilmuan PS', 'syarat_perlu' => '', 'dok_categories' => array('renstra', 'akreditasi'), 'deskripsi' => 'Visi keilmuan, strategi pencapaian, evaluasi & refleksi ' . $nama_prodi . ' mengacu pada payung Jurusan PPB FIP UNM.', 'tag_ringkas' => '✓ LED 3.0 · Visi Keilmuan ' . strtoupper($s), 'internal_links' => array(array('label' => 'Visi Keilmuan', 'url' => '/profil/visi-keilmuan/'))),
             1 => array('kode' => 'K2', 'judul' => 'Tata Kelola dan Manajemen UPPS', 'syarat_perlu' => '', 'dok_categories' => array('renstra', 'renop', 'sk_senat'), 'deskripsi' => 'Struktur tata pamong UPPS/Jurusan, manajemen operasional & kerja sama tridharma pada ' . $nama_prodi . '.', 'tag_ringkas' => '✓ Tata Kelola UPPS & MoA', 'internal_links' => array(array('label' => 'Struktur Organisasi', 'url' => '/profil/struktur/'))),
             2 => array('kode' => 'K3', 'judul' => 'Mahasiswa', 'syarat_perlu' => 'Produktivitas Inovasi Mahasiswa', 'dok_categories' => array('sk_mahasiswa_aktif', 'perlindungan_mahasiswa'), 'deskripsi' => 'Rekrutmen/RPL, layanan mahasiswa, kesiapkerjaan/kewirausahaan, inovasi mahasiswa & tracer alumni ' . $nama_prodi . '.', 'tag_ringkas' => '✓ Mahasiswa, Layanan & Inovasi', 'internal_links' => array(array('label' => 'Statistik Mahasiswa', 'url' => '/kemahasiswaan/statistik/' . $q_suffix))),
             3 => array('kode' => 'K4', 'judul' => 'Dosen dan Tendik', 'syarat_perlu' => 'Mutu Dosen & Produktivitas Publikasi Dosen', 'dok_categories' => array('sk_senat'), 'deskripsi' => 'Mutu DTPS & tendik pengampu ' . $nama_prodi . ', kualifikasi, kepakaran, SINTA & produktivitas publikasi dosen.', 'tag_ringkas' => '✓ Dosen, Tendik & Publikasi', 'internal_links' => array(array('label' => 'Direktori Dosen', 'url' => '/profil/dosen/' . $q_suffix))),
@@ -434,24 +431,27 @@ function ppb_get_lamdik_prodi_defaults($slug, $prodi_meta = array()) {
             'kurikulum_label' => 'OBE 2025 · 144 SKS (KKNI Lv. 6)',
             'cert_url'        => '',
             'sk_url'          => '',
+            'riwayat_sk'      => array(),
         ),
         's2' => array(
             'peringkat'       => 'UNGGUL (A)',
-            'lembaga'         => 'LAMDIK / BAN-PT',
+            'lembaga'         => 'LAMDIK',
             'no_sk'           => '315/SK/LAMDIK/Ak/M/2022',
             'masa_berlaku'    => '2022 s.d. 2027',
             'kurikulum_label' => 'Riset Terapan · 38–42 SKS (KKNI Lv. 8)',
             'cert_url'        => '',
             'sk_url'          => '',
+            'riwayat_sk'      => array(),
         ),
         's3' => array(
             'peringkat'       => 'BAIK SEKALI',
-            'lembaga'         => 'LAMDIK / BAN-PT',
+            'lembaga'         => 'LAMDIK',
             'no_sk'           => '588/SK/LAMDIK/Ak/D/2023',
             'masa_berlaku'    => '2023 s.d. 2028',
             'kurikulum_label' => 'Disertasi & Novelty · 42–48 SKS (KKNI Lv. 9)',
             'cert_url'        => '',
             'sk_url'          => '',
+            'riwayat_sk'      => array(),
         ),
     );
 
@@ -733,6 +733,30 @@ function ppb_save_lamdik_settings($raw) {
         if ($peringkat_in === '' && !empty($rs['peringkat_preset']) && $rs['peringkat_preset'] !== '__custom__') {
             $peringkat_in = sanitize_text_field($rs['peringkat_preset']);
         }
+        $riwayat_out = array();
+        if (!empty($rs['riwayat_sk']) && is_array($rs['riwayat_sk'])) {
+            foreach ($rs['riwayat_sk'] as $rr) {
+                if (!is_array($rr)) {
+                    continue;
+                }
+                $r_periode = sanitize_text_field($rr['periode'] ?? '');
+                $r_no_sk   = sanitize_text_field($rr['no_sk'] ?? '');
+                $r_cert    = $clean_url($rr['cert_url'] ?? '');
+                $r_sk      = $clean_url($rr['sk_url'] ?? '');
+                if ($r_periode === '' && $r_no_sk === '' && $r_cert === '' && $r_sk === '') {
+                    continue;
+                }
+                $riwayat_out[] = array(
+                    'periode'   => $r_periode,
+                    'peringkat' => sanitize_text_field($rr['peringkat'] ?? ''),
+                    'lembaga'   => sanitize_text_field($rr['lembaga'] ?? 'BAN-PT'),
+                    'no_sk'     => $r_no_sk,
+                    'cert_url'  => $r_cert,
+                    'sk_url'    => $r_sk,
+                    'catatan'   => sanitize_text_field($rr['catatan'] ?? ''),
+                );
+            }
+        }
         $out['prodi'][$slug]['sertifikat'] = array(
             'peringkat'    => $peringkat_in !== '' ? $peringkat_in : $def_s['peringkat'],
             'lembaga'      => sanitize_text_field($rs['lembaga'] ?? $def_s['lembaga']) ?: $def_s['lembaga'],
@@ -740,6 +764,7 @@ function ppb_save_lamdik_settings($raw) {
             'masa_berlaku' => sanitize_text_field($rs['masa_berlaku'] ?? $def_s['masa_berlaku']) ?: $def_s['masa_berlaku'],
             'cert_url'     => $clean_url($rs['cert_url'] ?? ''),
             'sk_url'       => $clean_url($rs['sk_url'] ?? ''),
+            'riwayat_sk'   => $riwayat_out,
         );
     }
 
@@ -1032,7 +1057,7 @@ function ppb_render_lamdik_admin_page() {
                             <div class="ppb-sc-card-header">
                                 <div>
                                     <h2 class="ppb-sc-card-title">🎓 Sertifikat &amp; Status Akreditasi Resmi (IAPSK 3.0) — <?php echo esc_html($pmeta['nama']); ?></h2>
-                                    <p class="ppb-sc-card-desc">Standar IAPSK 3.0 (Permendiktisaintek 39/2025): Terhubung otomatis ke <code>/akreditasi/sertifikat/</code>, Beranda, dan <code>/profil/visi-misi/</code>.</p>
+                                    <p class="ppb-sc-card-desc">Standar IAPSK 3.0 (Permendiktisaintek 39/2025): Terhubung otomatis ke <code>/akreditasi/sertifikat/</code>, Beranda, dan <code>/profil/visi-keilmuan/</code>.</p>
                                 </div>
                             </div>
                             <div class="ppb-sc-card-body">
@@ -1070,6 +1095,60 @@ function ppb_render_lamdik_admin_page() {
                                         <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_sk', 'name' => 'prodi[' . $slug . '][sertifikat][sk_url]', 'value' => $sd['sk_url'], 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+
+                        <?php $riwayat_list = isset($sd['riwayat_sk']) && is_array($sd['riwayat_sk']) ? $sd['riwayat_sk'] : array(); ?>
+                        <div class="ppb-sc-card" style="margin-bottom:18px;">
+                            <div class="ppb-sc-card-header">
+                                <div>
+                                    <h3 class="ppb-sc-card-title">🗄️ Arsip / Riwayat SK Akreditasi Lama (CPNS / PPPK &amp; Alumni) — <?php echo esc_html($pmeta['kode']); ?></h3>
+                                    <p class="ppb-sc-card-desc">Simpan SK &amp; sertifikat periode sebelumnya (termasuk SK BAN-PT lama) agar alumni mudah mengunduhnya saat pendaftaran CPNS/PPPK atau verifikasi ijazah. Tampil otomatis di <code>/akreditasi/sertifikat/#arsip-sk</code>.</p>
+                                </div>
+                            </div>
+                            <div class="ppb-sc-card-body">
+                                <div class="ppb-riwayat-sk-list" data-prodi="<?php echo esc_attr($slug); ?>" style="display:flex;flex-direction:column;gap:12px;">
+                                    <?php foreach ($riwayat_list as $ridx => $rr) : ?>
+                                        <div class="ppb-riwayat-sk-row" style="border:1px solid var(--shadcn-border,#e4e4e7);border-radius:10px;padding:14px;background:var(--shadcn-muted,#fafafa);">
+                                            <div class="ppb-sc-grid-2" style="margin-bottom:10px;">
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Periode Berlaku</label>
+                                                    <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][riwayat_sk][<?php echo (int) $ridx; ?>][periode]" value="<?php echo esc_attr($rr['periode'] ?? ''); ?>" placeholder="Contoh: 2018 s.d. 2023" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Peringkat / Status</label>
+                                                    <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][riwayat_sk][<?php echo (int) $ridx; ?>][peringkat]" value="<?php echo esc_attr($rr['peringkat'] ?? ''); ?>" placeholder="Contoh: A / Unggul / B" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Lembaga</label>
+                                                    <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][riwayat_sk][<?php echo (int) $ridx; ?>][lembaga]" value="<?php echo esc_attr($rr['lembaga'] ?? 'BAN-PT'); ?>" placeholder="BAN-PT atau LAMDIK" />
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Nomor SK Lama</label>
+                                                    <input type="text" class="ppb-sc-input ppb-sc-mono" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][riwayat_sk][<?php echo (int) $ridx; ?>][no_sk]" value="<?php echo esc_attr($rr['no_sk'] ?? ''); ?>" placeholder="No. SK resmi" />
+                                                </div>
+                                            </div>
+                                            <div class="ppb-sc-grid-2" style="margin-bottom:10px;">
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Link / File PDF Sertifikat Lama</label>
+                                                    <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_r_cert_' . (int) $ridx, 'name' => 'prodi[' . $slug . '][sertifikat][riwayat_sk][' . (int) $ridx . '][cert_url]', 'value' => $rr['cert_url'] ?? '', 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
+                                                </div>
+                                                <div class="ppb-sc-field">
+                                                    <label class="ppb-sc-label">Link / File PDF SK Resmi Lama</label>
+                                                    <?php ppb_render_media_url_control(array('id' => 'lam_' . $slug . '_r_sk_' . (int) $ridx, 'name' => 'prodi[' . $slug . '][sertifikat][riwayat_sk][' . (int) $ridx . '][sk_url]', 'value' => $rr['sk_url'] ?? '', 'placeholder' => 'https://drive.google.com/... atau upload PDF')); ?>
+                                                </div>
+                                            </div>
+                                            <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                                                <div class="ppb-sc-field" style="flex:1;min-width:220px;">
+                                                    <label class="ppb-sc-label">Catatan (opsional)</label>
+                                                    <input type="text" class="ppb-sc-input" name="prodi[<?php echo esc_attr($slug); ?>][sertifikat][riwayat_sk][<?php echo (int) $ridx; ?>][catatan]" value="<?php echo esc_attr($rr['catatan'] ?? ''); ?>" placeholder="Mis. Untuk lulusan tahun 2018–2023" />
+                                                </div>
+                                                <button type="button" class="ppb-sc-btn ppb-sc-btn-destructive ppb-sc-btn-sm ppb-remove-riwayat-sk-btn">🗑️ Hapus Arsip</button>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                                <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-add-riwayat-sk-btn" data-prodi="<?php echo esc_attr($slug); ?>" style="margin-top:12px;">+ Tambah Arsip SK Lama</button>
                             </div>
                         </div>
                     </div>
@@ -1148,6 +1227,44 @@ function ppb_render_lamdik_admin_page() {
                     } else if (rowEl) {
                         rowEl.remove();
                     }
+                    return;
+                }
+
+                var addSkBtn = e.target.closest ? e.target.closest('.ppb-add-riwayat-sk-btn') : null;
+                if (addSkBtn) {
+                    var skProdi = addSkBtn.getAttribute('data-prodi');
+                    var skWrap = addSkBtn.previousElementSibling;
+                    if (!skWrap) return;
+                    rowCounter++;
+                    var rIdx = rowCounter;
+                    var certId = 'lam_' + skProdi + '_r_cert_dyn_' + rIdx;
+                    var skId   = 'lam_' + skProdi + '_r_sk_dyn_' + rIdx;
+                    var skRow  = document.createElement('div');
+                    skRow.className = 'ppb-riwayat-sk-row';
+                    skRow.style.cssText = 'border:1px solid var(--shadcn-border,#e4e4e7);border-radius:10px;padding:14px;background:var(--shadcn-muted,#fafafa);';
+                    skRow.innerHTML =
+                        '<div class="ppb-sc-grid-2" style="margin-bottom:10px;">' +
+                            '<div class="ppb-sc-field"><label class="ppb-sc-label">Periode Berlaku</label><input type="text" class="ppb-sc-input" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][periode]" value="" placeholder="Contoh: 2018 s.d. 2023" /></div>' +
+                            '<div class="ppb-sc-field"><label class="ppb-sc-label">Peringkat / Status</label><input type="text" class="ppb-sc-input" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][peringkat]" value="" placeholder="Contoh: A / Unggul / B" /></div>' +
+                            '<div class="ppb-sc-field"><label class="ppb-sc-label">Lembaga</label><input type="text" class="ppb-sc-input" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][lembaga]" value="BAN-PT" placeholder="BAN-PT atau LAMDIK" /></div>' +
+                            '<div class="ppb-sc-field"><label class="ppb-sc-label">Nomor SK Lama</label><input type="text" class="ppb-sc-input ppb-sc-mono" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][no_sk]" value="" placeholder="No. SK resmi" /></div>' +
+                        '</div>' +
+                        '<div class="ppb-sc-grid-2" style="margin-bottom:10px;">' +
+                            '<div class="ppb-sc-field"><label class="ppb-sc-label">Link / File PDF Sertifikat Lama</label><div class="ppb-media-input-wrap" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;"><input type="url" id="' + certId + '" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][cert_url]" value="" placeholder="https://drive.google.com/... atau upload PDF" class="regular-text ppb-sc-input ppb-media-url-input" style="flex:1;min-width:200px;" /><button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-media-pick-btn" data-target="' + certId + '" data-title="Pilih PDF Sertifikat Lama" data-button-text="Gunakan PDF" style="min-height:36px;white-space:nowrap;">📁 Upload / Pilih</button></div></div>' +
+                            '<div class="ppb-sc-field"><label class="ppb-sc-label">Link / File PDF SK Resmi Lama</label><div class="ppb-media-input-wrap" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;"><input type="url" id="' + skId + '" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][sk_url]" value="" placeholder="https://drive.google.com/... atau upload PDF" class="regular-text ppb-sc-input ppb-media-url-input" style="flex:1;min-width:200px;" /><button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm ppb-media-pick-btn" data-target="' + skId + '" data-title="Pilih PDF SK Lama" data-button-text="Gunakan PDF" style="min-height:36px;white-space:nowrap;">📁 Upload / Pilih</button></div></div>' +
+                        '</div>' +
+                        '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">' +
+                            '<div class="ppb-sc-field" style="flex:1;min-width:220px;"><label class="ppb-sc-label">Catatan (opsional)</label><input type="text" class="ppb-sc-input" name="prodi[' + skProdi + '][sertifikat][riwayat_sk][' + rIdx + '][catatan]" value="" placeholder="Mis. Untuk lulusan tahun 2018–2023" /></div>' +
+                            '<button type="button" class="ppb-sc-btn ppb-sc-btn-destructive ppb-sc-btn-sm ppb-remove-riwayat-sk-btn">🗑️ Hapus Arsip</button>' +
+                        '</div>';
+                    skWrap.appendChild(skRow);
+                    return;
+                }
+
+                var remSkBtn = e.target.closest ? e.target.closest('.ppb-remove-riwayat-sk-btn') : null;
+                if (remSkBtn) {
+                    var skRowEl = remSkBtn.closest('.ppb-riwayat-sk-row');
+                    if (skRowEl) skRowEl.remove();
                 }
             });
         })();
@@ -1615,6 +1732,83 @@ add_filter('the_content', function($content) {
                 . '</div>';
         }
         $cards_html .= '</div>';
+
+        // Arsip / Riwayat SK Akreditasi Lama (Kebutuhan CPNS / PPPK & Verifikasi Ijazah Alumni)
+        $arsip_rows = array();
+        foreach ($prodi_units as $deg => $pmeta) {
+            $riwayat = $prodi_map[$deg]['sertifikat']['riwayat_sk'] ?? array();
+            if (!is_array($riwayat)) {
+                continue;
+            }
+            foreach ($riwayat as $rr) {
+                if (!is_array($rr) || (empty($rr['periode']) && empty($rr['no_sk']) && empty($rr['cert_url']) && empty($rr['sk_url']))) {
+                    continue;
+                }
+                $arsip_rows[] = array(
+                    'deg'       => strtolower($deg),
+                    'kode'      => strtoupper($pmeta['kode'] ?? $deg),
+                    'periode'   => $rr['periode'] ?? '-',
+                    'peringkat' => $rr['peringkat'] ?? '-',
+                    'lembaga'   => $rr['lembaga'] ?? 'BAN-PT',
+                    'no_sk'     => $rr['no_sk'] ?? '-',
+                    'cert_url'  => $rr['cert_url'] ?? '',
+                    'sk_url'    => $rr['sk_url'] ?? '',
+                    'catatan'   => $rr['catatan'] ?? '',
+                );
+            }
+        }
+
+        $arsip_html = '<div id="arsip-sk" style="background:#ffffff;border:1.5px solid #D4E3D8;border-radius:18px;padding:28px;margin-bottom:40px;box-shadow:0 4px 15px rgba(0,0,0,0.03);">'
+            . '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:18px;">'
+            . '<div>'
+            . '<span style="display:inline-block;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;margin-bottom:6px;">Kebutuhan CPNS / PPPK &amp; Verifikasi Alumni</span>'
+            . '<h3 style="font-family:\'Fraunces\',Georgia,serif;font-size:22px;color:#0D3B22;margin:0 0 4px;">Arsip &amp; Riwayat SK Akreditasi Lama</h3>'
+            . '<p style="font-size:13px;color:#4B5563;margin:0;">Daftar SK dan sertifikat periode sebelumnya (termasuk BAN-PT) sesuai tahun kelulusan alumni.</p>'
+            . '</div>'
+            . '<div id="ppb-arsip-filter" style="display:flex;gap:6px;flex-wrap:wrap;">'
+            . '<button type="button" data-filter="all" style="background:#0D3B22;color:#ffffff;border:1px solid #0D3B22;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Semua</button>'
+            . '<button type="button" data-filter="s1" style="background:#FAF8F5;color:#0D3B22;border:1px solid #D4E3D8;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;">S1</button>'
+            . '<button type="button" data-filter="s2" style="background:#FAF8F5;color:#0D3B22;border:1px solid #D4E3D8;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;">S2</button>'
+            . '<button type="button" data-filter="s3" style="background:#FAF8F5;color:#0D3B22;border:1px solid #D4E3D8;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;">S3</button>'
+            . '</div>'
+            . '</div>';
+
+        if (!empty($arsip_rows)) {
+            $arsip_html .= '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px;">'
+                . '<thead><tr style="background:#FAF8F5;border-bottom:1.5px solid #D4E3D8;text-align:left;color:#0D3B22;">'
+                . '<th style="padding:10px 12px;">Jenjang</th>'
+                . '<th style="padding:10px 12px;">Periode</th>'
+                . '<th style="padding:10px 12px;">Peringkat</th>'
+                . '<th style="padding:10px 12px;">Lembaga</th>'
+                . '<th style="padding:10px 12px;">Nomor SK</th>'
+                . '<th style="padding:10px 12px;">Dokumen</th>'
+                . '</tr></thead><tbody>';
+            foreach ($arsip_rows as $ar) {
+                $links = array();
+                if (!empty($ar['cert_url'])) {
+                    $links[] = '<a href="' . esc_url($ar['cert_url']) . '" target="_blank" rel="noopener noreferrer" style="color:#0D3B22;font-weight:700;text-decoration:none;background:#DCFCE7;padding:4px 9px;border-radius:6px;font-size:11.5px;white-space:nowrap;">Sertifikat &#8599;</a>';
+                }
+                if (!empty($ar['sk_url'])) {
+                    $links[] = '<a href="' . esc_url($ar['sk_url']) . '" target="_blank" rel="noopener noreferrer" style="color:#0D3B22;font-weight:600;text-decoration:none;background:#F1F5F2;border:1px solid #D4E3D8;padding:4px 9px;border-radius:6px;font-size:11.5px;white-space:nowrap;">SK Resmi &#8599;</a>';
+                }
+                $note_html = !empty($ar['catatan']) ? '<div style="font-size:11.5px;color:#6B7280;margin-top:2px;">' . esc_html($ar['catatan']) . '</div>' : '';
+                $arsip_html .= '<tr class="ppb-arsip-row" data-deg="' . esc_attr($ar['deg']) . '" style="border-bottom:1px solid #E5E7EB;">'
+                    . '<td style="padding:11px 12px;font-weight:700;color:#0D3B22;">' . esc_html($ar['kode']) . '</td>'
+                    . '<td style="padding:11px 12px;color:#111827;">' . esc_html($ar['periode']) . $note_html . '</td>'
+                    . '<td style="padding:11px 12px;"><span style="background:#F1F5F2;color:#0D3B22;font-weight:700;font-size:11.5px;padding:3px 8px;border-radius:6px;">' . esc_html($ar['peringkat']) . '</span></td>'
+                    . '<td style="padding:11px 12px;color:#374151;">' . esc_html($ar['lembaga']) . '</td>'
+                    . '<td style="padding:11px 12px;font-family:monospace;font-size:12px;color:#374151;">' . esc_html($ar['no_sk']) . '</td>'
+                    . '<td style="padding:11px 12px;"><div style="display:flex;gap:6px;flex-wrap:wrap;">' . (!empty($links) ? implode('', $links) : '<span style="color:#9CA3AF;font-size:12px;">Belum diunggah</span>') . '</div></td>'
+                    . '</tr>';
+            }
+            $arsip_html .= '</tbody></table></div>'
+                . '<script>(function(){var btns=document.querySelectorAll("#ppb-arsip-filter button");var rows=document.querySelectorAll(".ppb-arsip-row");btns.forEach(function(b){b.addEventListener("click",function(){var f=b.getAttribute("data-filter");btns.forEach(function(x){var act=x===b;x.style.background=act?"#0D3B22":"#FAF8F5";x.style.color=act?"#ffffff":"#0D3B22";x.style.borderColor=act?"#0D3B22":"#D4E3D8";});rows.forEach(function(r){r.style.display=(f==="all"||r.getAttribute("data-deg")===f)?"":"none";});});});})();</script>';
+        } else {
+            $arsip_html .= '<p style="font-size:13px;color:#6B7280;background:#FAF8F5;border:1px dashed #D4E3D8;border-radius:10px;padding:14px 16px;margin:0;">Arsip SK akreditasi periode sebelumnya dapat ditambahkan melalui <strong>WP Admin &rarr; BK Connect &rarr; Akreditasi LAMDIK &rarr; Sertifikat &amp; SK Prodi &rarr; Arsip / Riwayat SK Akreditasi Lama</strong>.</p>';
+        }
+        $arsip_html .= '</div>';
+
+        $cards_html .= $arsip_html;
 
         $replaced_cert = preg_replace(
             '/<div\s+style=["\']display:grid;grid-template-columns:repeat\(auto-fit,\s*minmax\([^)]*\)[^>]*>\s*<!--\s*S1\s*-->.*?<\/div>\s*(?=<\/div>\s*<\/section>)/is',

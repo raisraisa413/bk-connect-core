@@ -17,16 +17,16 @@ if (!function_exists('ppb_get_portal_menu_hierarchy')) {
 function ppb_get_portal_menu_hierarchy() {
     return array(
         'dashboard' => array(
-            'title'      => '📊 Dashboard & Pencarian',
-            'short'      => 'Dashboard',
-            'icon'       => '📊',
-            'slug'       => 'ppb-portal-hub',
-            'url'        => admin_url('admin.php?page=ppb-portal-hub'),
-            'match_pages'=> array('ppb-portal-hub', 'ppb-unit-registry'),
-            'match_cpts' => array(),
-            'children'   => array(
+            'title'       => '📊 Pusat Kendali',
+            'short'       => 'Pusat Kendali',
+            'icon'        => '📊',
+            'slug'        => 'ppb-portal-hub',
+            'url'         => admin_url('admin.php?page=ppb-portal-hub'),
+            'match_pages' => array('ppb-portal-hub', 'ppb-unit-registry', 'ppb-excel-import', 'wfie-settings'),
+            'match_cpts'  => array(),
+            'children'    => array(
                 array(
-                    'label'    => '📊 Pusat Kendali & Pencarian',
+                    'label'    => '📊 Dashboard & Pencarian',
                     'url'      => admin_url('admin.php?page=ppb-portal-hub'),
                     'slug'     => 'ppb-portal-hub',
                     'keywords' => 'dashboard beranda pusat kendali ringkasan statistik',
@@ -35,13 +35,13 @@ function ppb_get_portal_menu_hierarchy() {
                     'label'    => '🏛️ Unit & Prodi Jurusan PPB',
                     'url'      => admin_url('admin.php?page=ppb-unit-registry'),
                     'slug'     => 'ppb-unit-registry',
-                    'keywords' => 'jurusan ppb prodi s1 s2 s3 ppg unit kaprodi visi registry jenjang',
+                    'keywords' => 'jurusan ppb prodi s1 s2 s3 ppg unit kaprodi visi keilmuan registry jenjang',
                 ),
                 array(
                     'label'    => '📥 Hub Import / Export (16 Dataset)',
                     'url'      => admin_url('admin.php?page=ppb-excel-import'),
                     'slug'     => 'ppb-excel-import',
-                    'keywords' => 'import export excel csv json backup data massal',
+                    'keywords' => 'import export excel csv json backup data massal dosen matkul',
                 ),
                 array(
                     'label'    => '✏️ Live Frontend Text Editor',
@@ -51,16 +51,16 @@ function ppb_get_portal_menu_hierarchy() {
                 ),
             ),
         ),
-        'beranda' => array(
-            'title'      => '🏠 Beranda & Navigasi',
-            'short'      => 'Beranda & Menu',
-            'icon'       => '🏠',
-            'slug'       => 'ppb-spotlight-beranda',
-            'url'        => admin_url('admin.php?page=ppb-spotlight-beranda'),
-            'match_pages'=> array('ppb-spotlight-beranda', 'bk-pengaturan-beranda', 'ppb-mega-menu-manager', 'wfie-settings'),
-            'match_cpts' => array(),
-            'match_files'=> array('nav-menus.php'),
-            'children'   => array(
+        'tampilan' => array(
+            'title'       => '🏠 Tampilan & Navigasi',
+            'short'       => 'Tampilan & Menu',
+            'icon'        => '🏠',
+            'slug'        => 'ppb-spotlight-beranda',
+            'url'         => admin_url('admin.php?page=ppb-spotlight-beranda'),
+            'match_pages' => array('ppb-spotlight-beranda', 'bk-pengaturan-beranda', 'ppb-mega-menu-manager'),
+            'match_cpts'  => array(),
+            'match_files' => array('nav-menus.php'),
+            'children'    => array(
                 array(
                     'label'    => '🌟 Spotlight Video & Slide Beranda',
                     'url'      => admin_url('admin.php?page=ppb-spotlight-beranda'),
@@ -71,7 +71,7 @@ function ppb_get_portal_menu_hierarchy() {
                     'label'    => '⚙️ Teks & Seksi Beranda',
                     'url'      => admin_url('admin.php?page=bk-pengaturan-beranda'),
                     'slug'     => 'bk-pengaturan-beranda',
-                    'keywords' => 'teks beranda pengaturan sambutan kajur visi misi',
+                    'keywords' => 'teks beranda pengaturan sambutan kajur visi keilmuan',
                 ),
                 array(
                     'label'    => '🧭 Mega Menu Navbar (4 Pilar)',
@@ -85,25 +85,19 @@ function ppb_get_portal_menu_hierarchy() {
                     'slug'     => 'nav-menus.php',
                     'keywords' => 'menu wordpress nav-menus urutan link',
                 ),
-                array(
-                    'label'    => '✏️ Live Frontend Text Editor',
-                    'url'      => admin_url('options-general.php?page=wfie-settings'),
-                    'slug'     => 'wfie-settings',
-                    'keywords' => 'live frontend inline editor edit teks langsung',
-                ),
             ),
         ),
-        'dosen_matkul' => array(
-            'title'      => '👨‍🏫 Dosen & Mata Kuliah',
-            'short'      => 'Dosen & Matkul',
-            'icon'       => '👨‍🏫',
-            'slug'       => 'bk-direktori-dosen',
-            'url'        => admin_url('admin.php?page=bk-direktori-dosen'),
-            'match_pages'=> array('bk-direktori-dosen', 'ppb-mata-kuliah-manager'),
-            'match_cpts' => array('dosen', 'ppb_dosen'),
-            'children'   => array(
+        'akademik_sdm' => array(
+            'title'       => '👨‍🏫 Akademik & SDM',
+            'short'       => 'Akademik & SDM',
+            'icon'        => '👨‍🏫',
+            'slug'        => 'bk-direktori-dosen',
+            'url'         => admin_url('admin.php?page=bk-direktori-dosen'),
+            'match_pages' => array('bk-direktori-dosen', 'ppb-mata-kuliah-manager', 'ppb-akademik-settings', 'ppb-elibrary-manager'),
+            'match_cpts'  => array('dosen', 'ppb_dosen', 'ppb_jadwal'),
+            'children'    => array(
                 array(
-                    'label'    => '👨‍🏫 Direktori Dosen & Sinkron SINTA',
+                    'label'    => '👨‍🏫 Direktori Dosen & SINTA',
                     'url'      => admin_url('admin.php?page=bk-direktori-dosen'),
                     'slug'     => 'bk-direktori-dosen',
                     'keywords' => 'dosen staf pengajar nip nidn sinta google scholar foto jabatan guru besar lektor',
@@ -115,52 +109,21 @@ function ppb_get_portal_menu_hierarchy() {
                     'keywords' => 'mata kuliah matkul kurikulum obe rps sap sks semester dosen pengampu',
                 ),
                 array(
-                    'label'    => '📥 Import Excel Mata Kuliah / Dosen',
-                    'url'      => admin_url('admin.php?page=ppb-excel-import&dataset=matkul'),
-                    'slug'     => 'ppb-excel-import-matkul',
-                    'keywords' => 'import excel csv mata kuliah dosen massal',
-                ),
-            ),
-        ),
-        'akademik_riset' => array(
-            'title'      => '⚖️ Akademik, Riset & E-Lib',
-            'short'      => 'Akademik & E-Lib',
-            'icon'       => '⚖️',
-            'slug'       => 'ppb-akademik-settings',
-            'url'        => admin_url('admin.php?page=ppb-akademik-settings'),
-            'match_pages'=> array('ppb-akademik-settings', 'ppb-elibrary-manager'),
-            'match_cpts' => array('ppb_jadwal'),
-            'children'   => array(
-                array(
-                    'label'    => '⚖️ Tautan Dokumen Akademik & MoA',
-                    'url'      => admin_url('admin.php?page=ppb-akademik-settings&tab=tautan'),
-                    'slug'     => 'ppb-akademik-settings',
-                    'tab'      => 'tautan',
-                    'keywords' => 'akademik kurikulum buku pedoman sk senat rubrik obe moa kerjasama',
-                ),
-                array(
-                    'label'    => '🔬 Hibah Riset & PkM PNBP',
-                    'url'      => admin_url('admin.php?page=ppb-akademik-settings&tab=pnbp'),
-                    'slug'     => 'ppb-akademik-settings',
-                    'tab'      => 'pnbp',
-                    'keywords' => 'hibah riset penelitian pengabdian pkm pnbp dana',
-                ),
-                array(
-                    'label'    => '📰 Jurnal Ilmiah Prodi BK',
-                    'url'      => admin_url('admin.php?page=ppb-akademik-settings&tab=jurnal'),
-                    'slug'     => 'ppb-akademik-settings',
-                    'tab'      => 'jurnal',
-                    'keywords' => 'jurnal ilmiah publikasi ojs sinta',
-                ),
-                array(
-                    'label'    => '📅 Jadwal Ujian & Seminar Skripsi',
+                    'label'    => '📅 Jadwal Ujian & Seminar',
                     'url'      => admin_url('edit.php?post_type=ppb_jadwal'),
                     'slug'     => 'edit.php?post_type=ppb_jadwal',
                     'cpt'      => 'ppb_jadwal',
-                    'keywords' => 'jadwal ujian seminar proposal hasil tutup skripsi mahasiswa',
+                    'keywords' => 'jadwal ujian seminar proposal hasil tutup skripsi tesis disertasi',
                 ),
                 array(
-                    'label'    => '📚 E-Library & Kurasi Modul BK',
+                    'label'    => '⚖️ Dokumen Akademik, Riset & Jurnal',
+                    'url'      => admin_url('admin.php?page=ppb-akademik-settings&tab=tautan'),
+                    'slug'     => 'ppb-akademik-settings',
+                    'tab'      => 'tautan',
+                    'keywords' => 'akademik kurikulum pedoman sk senat moa kerjasama hibah riset pkm pnbp jurnal ilmiah ojs sinta',
+                ),
+                array(
+                    'label'    => '📚 E-Library & Modul BK',
                     'url'      => admin_url('admin.php?page=ppb-elibrary-manager'),
                     'slug'     => 'ppb-elibrary-manager',
                     'keywords' => 'elibrary e-library modul buku praktikum pdf repositori naskah',
@@ -168,19 +131,19 @@ function ppb_get_portal_menu_hierarchy() {
             ),
         ),
         'mutu_lamdik' => array(
-            'title'      => '🏅 Mutu, LAMDIK & Survei',
-            'short'      => 'Mutu & LAMDIK',
-            'icon'       => '🏅',
-            'slug'       => 'ppb-lamdik-settings',
-            'url'        => admin_url('admin.php?page=ppb-lamdik-settings'),
-            'match_pages'=> array('ppb-lamdik-settings', 'ppb-survei-manager'),
-            'match_cpts' => array('ppb_dokumen'),
-            'children'   => array(
+            'title'       => '🏅 Mutu & Akreditasi 3.0',
+            'short'       => 'Mutu & LAMDIK',
+            'icon'        => '🏅',
+            'slug'        => 'ppb-lamdik-settings',
+            'url'         => admin_url('admin.php?page=ppb-lamdik-settings'),
+            'match_pages' => array('ppb-lamdik-settings', 'ppb-survei-manager'),
+            'match_cpts'  => array('ppb_dokumen'),
+            'children'    => array(
                 array(
-                    'label'    => '🏅 Akreditasi & 9 Kriteria LAMDIK',
+                    'label'    => '🏅 Akreditasi LAMDIK (IAPSK 3.0)',
                     'url'      => admin_url('admin.php?page=ppb-lamdik-settings'),
                     'slug'     => 'ppb-lamdik-settings',
-                    'keywords' => 'akreditasi lamdik 9 kriteria led lkps sertifikat unggul s1 s2 s3',
+                    'keywords' => 'akreditasi lamdik iapsk 3.0 9 kriteria led dkps 3.0 sertifikat unggul s1 s2 s3 arsip sk cpns pppk',
                 ),
                 array(
                     'label'    => '📂 Dokumen Mutu (Google Drive)',
@@ -190,150 +153,61 @@ function ppb_get_portal_menu_hierarchy() {
                     'keywords' => 'dokumen mutu google drive renstra renop sop ami sk regulasi',
                 ),
                 array(
-                    'label'    => '📊 Survei Kepuasan Mahasiswa (GPM)',
+                    'label'    => '📊 Survei Kepuasan (GPM)',
                     'url'      => admin_url('admin.php?page=ppb-survei-manager'),
                     'slug'     => 'ppb-survei-manager',
                     'keywords' => 'survei kepuasan mahasiswa gpm ikm kuesioner ami',
                 ),
             ),
         ),
-        'kemahasiswaan' => array(
-            'title'      => '🏆 Kemahasiswaan & Alumni',
-            'short'      => 'Kemahasiswaan',
-            'icon'       => '🏆',
-            'slug'       => 'ppb-kemahasiswaan-settings',
-            'url'        => admin_url('admin.php?page=ppb-kemahasiswaan-settings'),
-            'match_pages'=> array('ppb-kemahasiswaan-settings', 'ppb-master-mahasiswa'),
-            'match_cpts' => array('ppb_prestasi', 'ppb_karya'),
-            'children'   => array(
+        'layanan_warta' => array(
+            'title'       => '🏢 Mahasiswa, Layanan & Warta',
+            'short'       => 'Layanan & Warta',
+            'icon'        => '🏢',
+            'slug'        => 'ppb-kemahasiswaan-settings',
+            'url'         => admin_url('admin.php?page=ppb-kemahasiswaan-settings'),
+            'match_pages' => array('ppb-kemahasiswaan-settings', 'ppb-master-mahasiswa', 'ppb-layanan-settings', 'ppb-nomor-surat', 'ppb-lab-admin'),
+            'match_cpts'  => array('ppb_prestasi', 'ppb_karya', 'ppb_inventaris_lab', 'ppb_template_dok', 'ppb_alur_sop', 'post'),
+            'children'    => array(
                 array(
-                    'label'    => '🎓 Master Data Mahasiswa (NIM)',
+                    'label'    => '🎓 Master Mahasiswa, Maba & Tracer',
                     'url'      => admin_url('admin.php?page=ppb-master-mahasiswa'),
                     'slug'     => 'ppb-master-mahasiswa',
-                    'keywords' => 'master data mahasiswa nim angkatan aktif cuti lulus import excel',
+                    'keywords' => 'master data mahasiswa nim angkatan maba daya tampung tracer study alumni mbkm',
                 ),
                 array(
-                    'label'    => '📈 Statistik Maba & Tracer Study',
-                    'url'      => admin_url('admin.php?page=ppb-kemahasiswaan-settings&tab=statistik'),
-                    'slug'     => 'ppb-kemahasiswaan-settings',
-                    'tab'      => 'statistik',
-                    'keywords' => 'kemahasiswaan maba mahasiswa baru daya tampung peminat tracer study alumni',
-                ),
-                array(
-                    'label'    => '🤝 Pameran MBKM & Kemanusiaan',
-                    'url'      => admin_url('admin.php?page=ppb-kemahasiswaan-settings&tab=mbkm'),
-                    'slug'     => 'ppb-kemahasiswaan-settings',
-                    'tab'      => 'mbkm',
-                    'keywords' => 'mbkm merdeka belajar proyek kemanusiaan kampus mengajar magang',
-                ),
-                array(
-                    'label'    => '🏅 Daftar Prestasi Mahasiswa',
+                    'label'    => '🏅 Prestasi & Karya Mahasiswa',
                     'url'      => admin_url('edit.php?post_type=ppb_prestasi'),
                     'slug'     => 'edit.php?post_type=ppb_prestasi',
                     'cpt'      => 'ppb_prestasi',
-                    'keywords' => 'prestasi mahasiswa juara lomba kejuaraan medali',
+                    'keywords' => 'prestasi juara lomba karya inovasi produk media bk mahasiswa',
                 ),
                 array(
-                    'label'    => '🎨 Karya & Inovasi Mahasiswa',
-                    'url'      => admin_url('edit.php?post_type=ppb_karya'),
-                    'slug'     => 'edit.php?post_type=ppb_karya',
-                    'cpt'      => 'ppb_karya',
-                    'keywords' => 'karya inovasi mahasiswa produk aplikasi buku media bk',
-                ),
-            ),
-        ),
-        'layanan_lab' => array(
-            'title'      => '🏢 Layanan, Lab & Sarpras',
-            'short'      => 'Layanan & Lab',
-            'icon'       => '🏢',
-            'slug'       => 'ppb-layanan-settings',
-            'url'        => admin_url('admin.php?page=ppb-layanan-settings'),
-            'match_pages'=> array('ppb-layanan-settings', 'ppb-nomor-surat', 'ppb-lab-admin'),
-            'match_cpts' => array('ppb_inventaris_lab', 'ppb_template_dok', 'ppb_alur_sop'),
-            'children'   => array(
-                array(
-                    'label'    => '⚙️ Hotline, SIPADU & Layanan',
+                    'label'    => '⚙️ Layanan, Hotline & SIPADU',
                     'url'      => admin_url('admin.php?page=ppb-layanan-settings&tab=umum'),
                     'slug'     => 'ppb-layanan-settings',
                     'tab'      => 'umum',
-                    'keywords' => 'layanan mahasiswa hotline whatsapp sipadu akademik administrasi',
+                    'keywords' => 'layanan mahasiswa hotline whatsapp sipadu akademik administrasi sarpras kegiatan lab',
                 ),
                 array(
-                    'label'    => '🧪 Kegiatan & Lomba Lab BK',
-                    'url'      => admin_url('admin.php?page=ppb-layanan-settings&tab=lab_kegiatan'),
-                    'slug'     => 'ppb-layanan-settings',
-                    'tab'      => 'lab_kegiatan',
-                    'keywords' => 'laboratorium lab bk kegiatan praktikum lomba konseling',
-                ),
-                array(
-                    'label'    => '🏛️ Fasilitas & Foto Sarpras',
-                    'url'      => admin_url('admin.php?page=ppb-layanan-settings&tab=sarpras'),
-                    'slug'     => 'ppb-layanan-settings',
-                    'tab'      => 'sarpras',
-                    'keywords' => 'sarana prasarana sarpras ruangan gedung fasilitas foto lab konseling',
+                    'label'    => '📨 Nomor Surat, Template & SOP',
+                    'url'      => admin_url('admin.php?page=ppb-nomor-surat'),
+                    'slug'     => 'ppb-nomor-surat',
+                    'keywords' => 'nomor surat persuratan registrasi template formulir alur sop',
                 ),
                 array(
                     'label'    => '🔬 Inventaris Alat & Tes Lab BK',
                     'url'      => admin_url('edit.php?post_type=ppb_inventaris_lab'),
                     'slug'     => 'edit.php?post_type=ppb_inventaris_lab',
                     'cpt'      => 'ppb_inventaris_lab',
-                    'keywords' => 'inventaris alat tes psikologi lab bk instrumen praktikum',
+                    'keywords' => 'inventaris alat tes psikologi lab bk instrumen praktikum sarpras',
                 ),
                 array(
-                    'label'    => '📄 Template Surat & Formulir',
-                    'url'      => admin_url('edit.php?post_type=ppb_template_dok'),
-                    'slug'     => 'edit.php?post_type=ppb_template_dok',
-                    'cpt'      => 'ppb_template_dok',
-                    'keywords' => 'template surat formulir permohonan izin penelitian skripsi',
-                ),
-                array(
-                    'label'    => '📨 Permintaan Nomor Surat',
-                    'url'      => admin_url('admin.php?page=ppb-nomor-surat'),
-                    'slug'     => 'ppb-nomor-surat',
-                    'keywords' => 'nomor surat persuratan registrasi surat keluar dosen mahasiswa tracking',
-                ),
-                array(
-                    'label'    => '🔄 Alur SOP Layanan Akademik',
-                    'url'      => admin_url('edit.php?post_type=ppb_alur_sop'),
-                    'slug'     => 'edit.php?post_type=ppb_alur_sop',
-                    'cpt'      => 'ppb_alur_sop',
-                    'keywords' => 'alur sop prosedur layanan akademik pengajuan surat ujian',
-                ),
-            ),
-        ),
-        'warta_data' => array(
-            'title'      => '📰 Warta & Import Data',
-            'short'      => 'Warta & Import',
-            'icon'       => '📰',
-            'slug'       => 'edit.php',
-            'url'        => admin_url('edit.php'),
-            'match_pages'=> array('ppb-excel-import'),
-            'match_cpts' => array('post'),
-            'children'   => array(
-                array(
-                    'label'    => '📰 Semua Warta & Berita',
+                    'label'    => '📰 Warta & Berita (Kelola / Tulis)',
                     'url'      => admin_url('edit.php'),
                     'slug'     => 'edit.php',
                     'cpt'      => 'post',
-                    'keywords' => 'warta berita artikel pengumuman informasi liputan kegiatan',
-                ),
-                array(
-                    'label'    => '➕ Tulis Berita Baru',
-                    'url'      => admin_url('post-new.php'),
-                    'slug'     => 'post-new.php',
-                    'keywords' => 'tambah tulis berita baru artikel pengumuman',
-                ),
-                array(
-                    'label'    => '🏷️ Kategori Berita',
-                    'url'      => admin_url('edit-tags.php?taxonomy=category'),
-                    'slug'     => 'edit-tags.php?taxonomy=category',
-                    'keywords' => 'kategori berita topik label',
-                ),
-                array(
-                    'label'    => '📥 Import / Export Excel & JSON',
-                    'url'      => admin_url('admin.php?page=ppb-excel-import'),
-                    'slug'     => 'ppb-excel-import',
-                    'keywords' => 'import export excel csv json 16 dataset unduh unggah',
+                    'keywords' => 'warta berita artikel pengumuman tambah tulis kategori liputan kegiatan',
                 ),
             ),
         ),
@@ -2963,14 +2837,14 @@ function ppb_render_portal_hub_dashboard() {
             </div>
 
             <!-- 1c. Akreditasi & LAMDIK -->
-            <div class="ppb-action-card" data-cat="mutu_lamdik" data-keywords="akreditasi lamdik 9 kriteria led lkps sertifikat unggul s1 s2 s3 mutu">
+            <div class="ppb-action-card" data-cat="mutu_lamdik" data-keywords="akreditasi lamdik iapsk 3.0 9 kriteria led dkps 3.0 sertifikat unggul s1 s2 s3 mutu arsip sk cpns pppk">
                 <div>
-                    <span class="ppb-card-cat-badge">🏅 Mutu, LAMDIK &amp; Survei</span>
+                    <span class="ppb-card-cat-badge">🏅 Mutu &amp; Akreditasi 3.0</span>
                     <div class="ppb-card-top">
                         <div class="ppb-card-icon dark">🏅</div>
                         <div class="ppb-card-text">
-                            <h3>Akreditasi &amp; 9 Kriteria LAMDIK (S1, S2, S3)</h3>
-                            <p>Atur tautan Google Drive Folder Utama, LED, LKPS, 9 Kriteria Eviden terpisah untuk S1, S2, S3, Renstra/Renop Jurusan, dan Sertifikat resmi.</p>
+                            <h3>Akreditasi &amp; 9 Kriteria LAMDIK (IAPSK 3.0)</h3>
+                            <p>Atur tautan Google Drive Folder Utama, LED 3.0, DKPS 3.0, 9 Kriteria Eviden S1/S2/S3, Renstra/Renop Jurusan, Sertifikat aktif, dan Arsip SK lama (CPNS/PPPK).</p>
                         </div>
                     </div>
                 </div>

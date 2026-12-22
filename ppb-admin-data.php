@@ -1223,12 +1223,12 @@ function ppb_profil_jurusan_prodi_sync_content($content) {
         $content = preg_replace('/(<div\b[^>]*class=(["\'])bk-seg-control\2[^>]*>.*?<\/div>\s*<\/div>)/is', '$1' . $box, $content, 1);
     }
 
-    // 2. /profil/visi-misi/ -> Sisipkan panel Visi Payung Jurusan PPB & Visi Keilmuan per Jenjang (S1, S2, S3)
-    if (($slug_path === 'profil/visi-misi' || $slug_path === 'visi-misi') && strpos($content, 'id="ppb-visi-jurusan-prodi"') === false) {
+    // 2. /profil/visi-keilmuan/ -> Sisipkan panel Visi Keilmuan Payung Jurusan PPB & Visi Keilmuan per Jenjang (S1, S2, S3)
+    if (($slug_path === 'profil/visi-keilmuan' || $slug_path === 'visi-keilmuan') && strpos($content, 'id="ppb-visi-jurusan-prodi"') === false) {
         $misi_lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($jur['misi_payung'] ?? '')))));
         $vbox = '<div id="ppb-visi-jurusan-prodi" style="background:#ffffff;border:1.5px solid #D4E3D8;border-radius:20px;padding:24px;margin:0 0 28px;box-shadow:0 6px 20px rgba(13,59,34,0.05);">'
             . '<div style="background:#0D3B22;color:#fff;border-radius:14px;padding:20px;margin-bottom:18px;">'
-            . '<span style="font-size:10.5px;font-weight:800;color:#F5B82E;text-transform:uppercase;letter-spacing:0.06em;">🏛️ Visi &amp; Misi Payung ' . esc_html($jur['nama']) . '</span>'
+            . '<span style="font-size:10.5px;font-weight:800;color:#F5B82E;text-transform:uppercase;letter-spacing:0.06em;">🏛️ Visi Keilmuan Payung ' . esc_html($jur['nama']) . '</span>'
             . '<p style="font-family:\'Fraunces\',Georgia,serif;font-size:17px;line-height:1.55;margin:8px 0 12px;color:#ffffff;">&ldquo;' . esc_html($jur['visi_payung']) . '&rdquo;</p>';
         if (!empty($misi_lines)) {
             $vbox .= '<ul style="margin:0;padding-left:18px;font-size:12.5px;color:rgba(255,255,255,0.88);line-height:1.6;">';

@@ -2905,7 +2905,7 @@ function ppb_shortcode_mis_pnbp($atts = []) {
         <!-- Header Banner MIS PNBP -->
         <div style="background:#0D3B22;color:#ffffff;border-radius:20px;padding:30px;margin-bottom:30px;box-shadow:0 8px 25px rgba(13,59,34,0.15);">
             <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(245,184,46,0.2);color:#F5B82E;padding:4px 14px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;margin-bottom:12px;border:1px solid rgba(245,184,46,0.35);">
-                <span>Kriteria 7 &amp; 8 LAMDIK / BAN-PT</span>
+                <span>Kriteria 7 &amp; 8 LAMDIK (IAPSK 3.0)</span>
             </div>
             <h2 style="font-family:'Fraunces',Georgia,serif;font-size:clamp(22px, 3vw, 30px);color:#ffffff;margin:0 0 10px;font-weight:600;">
                 MIS PNBP: Manajemen Informasi Hibah Penelitian &amp; Pengabdian Masyarakat

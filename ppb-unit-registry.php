@@ -456,7 +456,7 @@ function ppb_render_unit_registry_admin_page() {
                         <div class="ppb-sc-card-header">
                             <div>
                                 <h2 class="ppb-sc-card-title">🏛️ Identitas &amp; Pimpinan Payung Tingkat Jurusan PPB</h2>
-                                <p class="ppb-sc-card-desc">Data ini tampil sebagai payung tata kelola Jurusan pada halaman <code>/profil/struktur/</code>, <code>/profil/visi-misi/</code>, dan <code>/akreditasi/upm/</code>.</p>
+                                <p class="ppb-sc-card-desc">Data ini tampil sebagai payung tata kelola Jurusan pada halaman <code>/profil/struktur/</code>, <code>/profil/visi-keilmuan/</code>, dan <code>/akreditasi/upm/</code>.</p>
                             </div>
                         </div>
                         <div class="ppb-sc-card-body">
