@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
 }
 
 define('PPB_SIPADU_DB_VERSION', '1.0.3');
+define('PPB_SIPADU_ROLE_VERSION', '1.0.0');
 
 if (file_exists(__DIR__ . '/ppb-sipadu-qr.php')) {
     require_once __DIR__ . '/ppb-sipadu-qr.php';
@@ -26,11 +27,128 @@ if (file_exists(__DIR__ . '/ppb-sipadu-qr.php')) {
 
 if (!function_exists('ppb_sipadu_admin_cap')) {
 function ppb_sipadu_admin_cap() {
-    // Least privilege: default hanya Administrator (manage_options) agar Author/Contributor
-    // tidak dapat membaca PII mahasiswa atau mengekspor CSV. Bisa disesuaikan via filter.
-    return apply_filters('ppb_sipadu_admin_cap', 'manage_options');
+    // Least privilege: khusus Administrator & role Pengelola SI-PADU-BK (ppb_manage_sipadu).
+    // Author/Contributor tidak dapat membaca PII mahasiswa atau mengekspor CSV.
+    return apply_filters('ppb_sipadu_admin_cap', 'ppb_manage_sipadu');
 }
 }
+
+if (!function_exists('ppb_sipadu_is_operator_only')) {
+function ppb_sipadu_is_operator_only() {
+    return is_user_logged_in()
+        && current_user_can('ppb_manage_sipadu')
+        && !current_user_can('manage_options');
+}
+}
+
+if (!function_exists('ppb_sipadu_register_operator_role')) {
+function ppb_sipadu_register_operator_role() {
+    $admin = get_role('administrator');
+    if ($admin && !$admin->has_cap('ppb_manage_sipadu')) {
+        $admin->add_cap('ppb_manage_sipadu');
+    }
+
+    if (get_option('ppb_sipadu_role_version') === PPB_SIPADU_ROLE_VERSION && get_role('sipadu_operator')) {
+        return;
+    }
+
+    $caps = [
+        'read'              => true,
+        'ppb_manage_sipadu' => true,
+    ];
+    $role = get_role('sipadu_operator');
+    if (!$role) {
+        add_role('sipadu_operator', 'Pengelola SI-PADU-BK', $caps);
+    } else {
+        foreach ($caps as $cap => $grant) {
+            if ($grant && !$role->has_cap($cap)) {
+                $role->add_cap($cap);
+            }
+        }
+    }
+    update_option('ppb_sipadu_role_version', PPB_SIPADU_ROLE_VERSION, false);
+}
+}
+add_action('init', 'ppb_sipadu_register_operator_role', 5);
+
+if (!function_exists('ppb_sipadu_register_operator_menu')) {
+function ppb_sipadu_register_operator_menu() {
+    if (!ppb_sipadu_is_operator_only()) {
+        return;
+    }
+
+    $spd_pending = function_exists('ppb_sipadu_admin_pending_count') ? ppb_sipadu_admin_pending_count() : 0;
+    $spd_badge   = $spd_pending > 0 ? ' <span class="awaiting-mod count-' . $spd_pending . '"><span class="pending-count">' . $spd_pending . '</span></span>' : '';
+
+    add_menu_page(
+        'SI-PADU-BK — Pendaftaran Ujian Proposal & Hasil',
+        '🎓 SI-PADU-BK' . $spd_badge,
+        'ppb_manage_sipadu',
+        'ppb-sipadu-manager',
+        'ppb_render_sipadu_admin_page',
+        'dashicons-welcome-learn-more',
+        26
+    );
+
+    // Sembunyikan menu WP-Admin lain yang tidak relevan bagi Pengelola SI-PADU-BK
+    $hidden_menus = [
+        'index.php',
+        'edit.php',
+        'upload.php',
+        'edit-comments.php',
+        'tools.php',
+        'edit.php?post_type=page',
+        'ppb-portal-hub',
+    ];
+    foreach ($hidden_menus as $slug) {
+        remove_menu_page($slug);
+    }
+}
+}
+add_action('admin_menu', 'ppb_sipadu_register_operator_menu', 99);
+
+if (!function_exists('ppb_sipadu_operator_login_redirect')) {
+function ppb_sipadu_operator_login_redirect($redirect_to, $requested_redirect_to, $user) {
+    if ($user instanceof WP_User && $user->has_cap('ppb_manage_sipadu') && !$user->has_cap('manage_options')) {
+        return admin_url('admin.php?page=ppb-sipadu-manager');
+    }
+    return $redirect_to;
+}
+}
+add_filter('login_redirect', 'ppb_sipadu_operator_login_redirect', 20, 3);
+
+if (!function_exists('ppb_sipadu_operator_admin_guard')) {
+function ppb_sipadu_operator_admin_guard() {
+    if (!ppb_sipadu_is_operator_only()) {
+        return;
+    }
+    if (function_exists('wp_doing_ajax') && wp_doing_ajax()) {
+        return;
+    }
+    if (defined('DOING_CRON') && DOING_CRON) {
+        return;
+    }
+
+    global $pagenow;
+    $page   = sanitize_key(wp_unslash($_GET['page'] ?? ''));
+    $action = sanitize_key(wp_unslash($_REQUEST['action'] ?? ''));
+
+    $allowed = false;
+    if ($pagenow === 'admin.php' && $page === 'ppb-sipadu-manager') {
+        $allowed = true;
+    } elseif ($pagenow === 'profile.php') {
+        $allowed = true;
+    } elseif ($pagenow === 'admin-post.php' && strpos($action, 'ppb_sipadu_') === 0) {
+        $allowed = true;
+    }
+
+    if (!$allowed) {
+        wp_safe_redirect(admin_url('admin.php?page=ppb-sipadu-manager'));
+        exit;
+    }
+}
+}
+add_action('admin_init', 'ppb_sipadu_operator_admin_guard', 1);
 
 if (!function_exists('ppb_sipadu_clean_webapp_url')) {
 function ppb_sipadu_clean_webapp_url($url) {
@@ -2807,6 +2925,9 @@ function ppb_render_sipadu_admin_page() {
     if (!in_array($active_tab, ['hasil', 'proposal', 'partisipasi', 'validator', 'import', 'settings'], true)) {
         $active_tab = 'hasil';
     }
+    if (in_array($active_tab, ['import', 'settings'], true) && !current_user_can('manage_options')) {
+        $active_tab = 'hasil';
+    }
 
     // Handle POST actions
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -2912,7 +3033,7 @@ function ppb_render_sipadu_admin_page() {
             } else {
                 $notice = '<div class="ppb-sc-alert is-danger">Catatan revisi wajib diisi.</div>';
             }
-        } elseif ($act === 'publish_jadwal' && check_admin_referer('ppb_sipadu_row_nonce')) {
+        } elseif ($act === 'publish_jadwal' && (current_user_can('manage_options') || current_user_can('edit_posts')) && check_admin_referer('ppb_sipadu_row_nonce')) {
             $id  = (int) ($_POST['entry_id'] ?? 0);
             $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
             if ($row) {
@@ -2990,7 +3111,9 @@ function ppb_render_sipadu_admin_page() {
             </div>
             <div class="ppb-sc-page-actions">
                 <a href="<?php echo esc_url($portal_url); ?>" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-outline">↗ Buka Portal SI-PADU-BK</a>
+                <?php if (current_user_can('manage_options')) : ?>
                 <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-layanan-settings&tab=umum')); ?>" class="ppb-sc-btn ppb-sc-btn-ghost">Mode URL Layanan</a>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -3011,10 +3134,10 @@ function ppb_render_sipadu_admin_page() {
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=import')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'import' ? ' is-active' : ''; ?>">
                 📥 Impor BK-Connect
             </a>
-            <?php endif; ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=settings')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'settings' ? ' is-active' : ''; ?>">
                 ☁️ Pengaturan Drive Bridge <?php echo $has_bridge ? '✅' : '⚠️'; ?>
             </a>
+            <?php endif; ?>
         </nav>
 
         <?php echo $notice; ?>
@@ -3931,7 +4054,9 @@ function ppb_render_sipadu_admin_page() {
 
                         html += '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;border-top:1px solid #e4e4e7;padding-top:14px;">' +
                             '<a href="' + esc(safeUrl(e.bukti_url)) + '" target="_blank" rel="noopener" class="ppb-sc-btn ppb-sc-btn-outline">Cetak Surat Bukti ↗</a>' +
+                            <?php if (current_user_can('manage_options') || current_user_can('edit_posts')) : ?>
                             '<button type="button" class="ppb-sc-btn ppb-sc-btn-outline" id="ppb-spd-btn-jadwal">' + (e.jadwal_post_id ? 'Perbarui Draft Jadwal' : 'Publikasikan ke Jadwal') + '</button>' +
+                            <?php endif; ?>
                             (e.is_locked
                                 ? '<button type="button" class="ppb-sc-btn ppb-sc-btn-outline" id="ppb-spd-btn-unlock">Buka Kunci</button>'
                                 : '<button type="button" class="ppb-sc-btn ppb-sc-btn-primary" id="ppb-spd-btn-approve">✅ Terima &amp; Kunci</button>') +

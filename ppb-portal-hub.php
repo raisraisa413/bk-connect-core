@@ -594,6 +594,7 @@ add_action('admin_enqueue_scripts', function() {
 
 // Tampilkan Unified Sub-Menu Switcher Bar di bagian atas semua halaman Portal PPB FIP
 add_action('in_admin_header', function() {
+    if (function_exists('ppb_sipadu_is_operator_only') && ppb_sipadu_is_operator_only()) return;
     $active_group_key = ppb_detect_active_portal_group();
     if (empty($active_group_key)) return;
 
