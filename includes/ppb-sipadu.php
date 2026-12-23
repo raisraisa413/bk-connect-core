@@ -2419,6 +2419,7 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
     }
 
     $stats = ['total' => 0, 'imported' => 0, 'skipped' => 0, 'invalid' => 0, 'rows' => []];
+    $seen_in_batch = [];
     $now   = current_time('mysql');
 
     foreach ($records as $idx => $rec) {
@@ -2436,36 +2437,42 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
         if (strlen($nim) < 6 || $nama === '' || $judul === '') {
             $stats['invalid']++;
             $stats['rows'][] = [
-                'nim'    => $nim ?: '-',
-                'nama'   => $nama ?: '-',
-                'judul'  => wp_trim_words($judul ?: '(kosong)', 8),
-                'status' => '-',
-                'files'  => 0,
-                'result' => 'invalid',
-                'note'   => 'NIM, Nama, atau Judul kosong',
+                'nim'          => $nim ?: '-',
+                'nama'         => $nama ?: '-',
+                'judul'        => wp_trim_words($judul ?: '(kosong)', 8),
+                'status'       => '-',
+                'files'        => 0,
+                'file_links'   => [],
+                'participants' => [],
+                'result'       => 'invalid',
+                'note'         => 'NIM, Nama, atau Judul kosong',
             ];
             continue;
         }
 
-        // Idempotent: lewati jika kombinasi NIM + jenis sudah ada
+        // Idempotent: lewati jika kombinasi NIM + jenis sudah ada di database atau di batch JSON yang sama
         $exists = (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM {$table} WHERE nim = %s AND jenis = %s",
             $nim,
             $jenis
         ));
-        if ($exists > 0) {
+        $batch_key = $nim . '|' . $jenis;
+        if ($exists > 0 || isset($seen_in_batch[$batch_key])) {
             $stats['skipped']++;
             $stats['rows'][] = [
-                'nim'    => $nim,
-                'nama'   => $nama,
-                'judul'  => wp_trim_words($judul, 8),
-                'status' => sanitize_key((string) ($rec['status'] ?? 'menunggu_review')),
-                'files'  => 0,
-                'result' => 'skipped',
-                'note'   => 'Sudah ada di database (duplikat NIM + jenis)',
+                'nim'          => $nim,
+                'nama'         => $nama,
+                'judul'        => wp_trim_words($judul, 8),
+                'status'       => sanitize_key((string) ($rec['status'] ?? 'menunggu_review')),
+                'files'        => 0,
+                'file_links'   => [],
+                'participants' => [],
+                'result'       => 'skipped',
+                'note'         => $exists > 0 ? 'Sudah ada di database (duplikat NIM + jenis)' : 'Duplikat NIM di dalam file JSON',
             ];
             continue;
         }
+        $seen_in_batch[$batch_key] = true;
 
         $email    = sanitize_email((string) ($rec['email'] ?? ''));
         $angkatan = (int) ($rec['angkatan'] ?? 0);
@@ -2501,9 +2508,20 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
             }
         }
 
+        $p1_val  = sanitize_text_field((string) ($rec['pembimbing_1'] ?? ''));
+        $p2_val  = sanitize_text_field((string) ($rec['pembimbing_2'] ?? ''));
+        $mod_val = ($jenis === 'proposal') ? sanitize_text_field((string) ($rec['moderator'] ?? '')) : '';
+        $not_val = sanitize_text_field((string) ($rec['notulen'] ?? ''));
+        $pg1_val = sanitize_text_field((string) ($rec['penanggap_1'] ?? ''));
+        $pg2_val = sanitize_text_field((string) ($rec['penanggap_2'] ?? ''));
+
         $pas_foto_url = ppb_sipadu_unwrap_drive_proxy_url($rec['pas_foto_link'] ?? '');
         $berkas = [];
         $file_count = 0;
+        $preview_links = [];
+        if ($pas_foto_url !== '') {
+            $preview_links[] = ['label' => 'Pas Foto', 'url' => $pas_foto_url];
+        }
 
         if ($jenis === 'proposal') {
             $map = [
@@ -2520,6 +2538,7 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
                         'name'    => $info['name'] . ' (Migrasi)',
                         'mode'    => 'gdrive_link',
                     ];
+                    $preview_links[] = ['label' => $info['name'], 'url' => $u];
                     $file_count++;
                 }
             }
@@ -2539,6 +2558,7 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
                         'name'    => $info['name'] . ' (Migrasi)',
                         'mode'    => 'gdrive_link',
                     ];
+                    $preview_links[] = ['label' => $info['name'], 'url' => $u];
                     $file_count++;
                 }
             }
@@ -2546,6 +2566,12 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
             $srt = ppb_sipadu_parse_import_file_list($rec['sertifikat_links'] ?? [], 'Sertifikat');
             $berkas['hki_links']        = $hki;
             $berkas['sertifikat_links'] = $srt;
+            foreach ($hki as $hi => $hv) {
+                if (!empty($hv['url'])) $preview_links[] = ['label' => 'HKI #' . ($hi + 1), 'url' => $hv['url']];
+            }
+            foreach ($srt as $si => $sv) {
+                if (!empty($sv['url'])) $preview_links[] = ['label' => 'Sertifikat #' . ($si + 1), 'url' => $sv['url']];
+            }
             $file_count += count($hki) + count($srt);
         }
 
@@ -2554,8 +2580,19 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
             $la = trim((string) $rec['link_artikel']);
             if (preg_match('#^https?://#i', $la)) {
                 $link_artikel = esc_url_raw($la);
+                $preview_links[] = ['label' => 'Link Artikel', 'url' => $link_artikel];
             }
         }
+
+        $participants_meta = [
+            'p1'        => $p1_val,
+            'p2'        => $p2_val,
+            'moderator' => $mod_val,
+            'notulen'   => $not_val,
+            'penguji_1' => $pg1_val,
+            'penguji_2' => $pg2_val,
+            'audiensi'  => count($audiensi),
+        ];
 
         if (!$dry_run) {
             $insert_data = [
@@ -2564,6 +2601,7 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
                 'jenis'            => $jenis,
                 'nim'              => $nim,
                 'nama'             => $nama,
+                'nama_input'       => $nama,
                 'email'            => $email,
                 'angkatan'         => $angkatan,
                 'prodi'            => $prodi,
@@ -2576,12 +2614,12 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
                 'hubungan_wali'    => sanitize_text_field((string) ($rec['hubungan_wali'] ?? '')),
                 'kontak_wali'      => sanitize_text_field((string) ($rec['kontak_wali'] ?? '')),
                 'judul'            => $judul,
-                'pembimbing_1'     => sanitize_text_field((string) ($rec['pembimbing_1'] ?? '')),
-                'pembimbing_2'     => sanitize_text_field((string) ($rec['pembimbing_2'] ?? '')),
-                'moderator'        => ($jenis === 'proposal') ? sanitize_text_field((string) ($rec['moderator'] ?? '')) : '',
-                'notulen'          => sanitize_text_field((string) ($rec['notulen'] ?? '')),
-                'penanggap_1'      => sanitize_text_field((string) ($rec['penanggap_1'] ?? '')),
-                'penanggap_2'      => sanitize_text_field((string) ($rec['penanggap_2'] ?? '')),
+                'pembimbing_1'     => $p1_val,
+                'pembimbing_2'     => $p2_val,
+                'moderator'        => $mod_val,
+                'notulen'          => $not_val,
+                'penanggap_1'      => $pg1_val,
+                'penanggap_2'      => $pg2_val,
                 'audiensi_json'    => wp_json_encode($audiensi, JSON_UNESCAPED_UNICODE),
                 'judul_artikel'    => ($jenis === 'hasil') ? sanitize_text_field((string) ($rec['judul_artikel'] ?? '')) : '',
                 'link_artikel'     => $link_artikel,
@@ -2597,13 +2635,15 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
             if ($ok === false) {
                 $stats['invalid']++;
                 $stats['rows'][] = [
-                    'nim'    => $nim,
-                    'nama'   => $nama,
-                    'judul'  => wp_trim_words($judul, 8),
-                    'status' => $raw_st,
-                    'files'  => $file_count,
-                    'result' => 'invalid',
-                    'note'   => 'Gagal insert database',
+                    'nim'          => $nim,
+                    'nama'         => $nama,
+                    'judul'        => wp_trim_words($judul, 8),
+                    'status'       => $raw_st,
+                    'files'        => $file_count,
+                    'file_links'   => $preview_links,
+                    'participants' => $participants_meta,
+                    'result'       => 'invalid',
+                    'note'         => 'Gagal insert database',
                 ];
                 continue;
             }
@@ -2611,13 +2651,15 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
 
         $stats['imported']++;
         $stats['rows'][] = [
-            'nim'    => $nim,
-            'nama'   => $nama,
-            'judul'  => wp_trim_words($judul, 8),
-            'status' => $is_lock ? 'Dikunci' : $raw_st,
-            'files'  => $file_count,
-            'result' => $dry_run ? 'preview' : 'imported',
-            'note'   => $dry_run ? 'Siap diimpor' : 'Berhasil diimpor',
+            'nim'          => $nim,
+            'nama'         => $nama,
+            'judul'        => wp_trim_words($judul, 8),
+            'status'       => $is_lock ? 'Dikunci' : $raw_st,
+            'files'        => $file_count,
+            'file_links'   => $preview_links,
+            'participants' => $participants_meta,
+            'result'       => $dry_run ? 'preview' : 'imported',
+            'note'         => $dry_run ? 'Siap diimpor' : 'Berhasil diimpor',
         ];
     }
 
@@ -3044,18 +3086,44 @@ function ppb_render_sipadu_admin_page() {
                 <div class="ppb-sc-card-body ppb-spd-table-wrap">
                     <table class="ppb-spd-table">
                         <thead>
-                            <tr><th>NIM</th><th>Nama</th><th>Judul</th><th>Status</th><th>Berkas</th><th>Hasil</th></tr>
+                            <tr><th>NIM</th><th>Nama</th><th>Judul &amp; Pembimbing / Peserta</th><th>Status</th><th>Berkas (Klik untuk Cek)</th><th>Hasil</th></tr>
                         </thead>
                         <tbody>
                         <?php foreach (array_slice($import_result['stats']['rows'], 0, 200) as $ir) :
                             $rc = $ir['result'] === 'invalid' ? 'rev' : ($ir['result'] === 'skipped' ? 'wait' : 'ok');
+                            $pm = is_array($ir['participants'] ?? null) ? $ir['participants'] : [];
+                            $fl = is_array($ir['file_links'] ?? null) ? $ir['file_links'] : [];
                         ?>
                             <tr>
                                 <td style="font-family:monospace;"><?php echo esc_html($ir['nim']); ?></td>
                                 <td><?php echo esc_html($ir['nama']); ?></td>
-                                <td><?php echo esc_html($ir['judul']); ?></td>
+                                <td style="max-width:340px;">
+                                    <div style="font-weight:500;"><?php echo esc_html($ir['judul']); ?></div>
+                                    <?php if (!empty($pm)) : ?>
+                                        <div style="font-size:11.5px;color:#52525b;margin-top:4px;line-height:1.45;">
+                                            <strong>P1:</strong> <?php echo esc_html($pm['p1'] ?: '-'); ?> &bull; <strong>P2:</strong> <?php echo esc_html($pm['p2'] ?: '-'); ?><br>
+                                            <strong>Penguji:</strong> <?php echo esc_html($pm['penguji_1'] ?: '-'); ?> / <?php echo esc_html($pm['penguji_2'] ?: '-'); ?><br>
+                                            <?php if (($import_result['jenis'] ?? '') === 'proposal') : ?>
+                                                <strong>Mod:</strong> <?php echo esc_html($pm['moderator'] ?: '-'); ?> &bull;
+                                            <?php endif; ?>
+                                            <strong>Not:</strong> <?php echo esc_html($pm['notulen'] ?: '-'); ?> &bull; <strong>Audiensi:</strong> <?php echo (int) ($pm['audiensi'] ?? 0); ?> org
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?php echo esc_html($ir['status']); ?></td>
-                                <td><?php echo (int) $ir['files']; ?> link</td>
+                                <td>
+                                    <?php if (!empty($fl)) : ?>
+                                        <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                                            <?php foreach ($fl as $fl_item) : ?>
+                                                <a href="<?php echo esc_url($fl_item['url']); ?>" target="_blank" rel="noopener noreferrer" style="font-size:11px;padding:2px 7px;border:1px solid #d4d4d8;border-radius:6px;background:#fff;color:#0D3B22;text-decoration:none;white-space:nowrap;">
+                                                    <?php echo esc_html($fl_item['label']); ?> ↗
+                                                </a>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php else : ?>
+                                        <?php echo (int) $ir['files']; ?> link
+                                    <?php endif; ?>
+                                </td>
                                 <td><span class="ppb-spd-chip <?php echo esc_attr($rc); ?>"><?php echo esc_html($ir['note']); ?></span></td>
                             </tr>
                         <?php endforeach; ?>
