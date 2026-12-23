@@ -208,12 +208,16 @@ while (have_posts()) : the_post();
 
 <style>
 /* Styling Elegan Tipografi Isi Berita */
+.ppb-article-body {
+    display: flow-root;
+}
 .ppb-article-body h2, .ppb-article-body h3, .ppb-article-body h4 {
     font-family: 'Fraunces', Georgia, serif;
     color: #0D3B22;
     margin-top: 1.8em;
     margin-bottom: 0.6em;
     font-weight: 600;
+    clear: both;
 }
 .ppb-article-body p {
     margin-bottom: 1.4em;
@@ -234,6 +238,7 @@ while (have_posts()) : the_post();
     color: #0D3B22;
     font-size: 16px;
     line-height: 1.7;
+    clear: both;
 }
 .ppb-article-body ul, .ppb-article-body ol {
     margin-bottom: 1.4em;
@@ -243,17 +248,53 @@ while (have_posts()) : the_post();
     margin-bottom: 0.5em;
 }
 .ppb-article-body figure {
-    margin: 26px 0;
+    width: fit-content;
+    max-width: 100%;
+    margin: 26px auto;
     background: #FAF8F5;
     border: 1px solid #D4E3D8;
     border-radius: 16px;
     overflow: hidden;
 }
 .ppb-article-body figure img {
-    width: 100%;
+    width: auto;
+    max-width: 100%;
     height: auto;
     display: block;
     object-fit: cover;
+}
+.ppb-article-body figure.alignleft,
+.ppb-article-body img.alignleft {
+    float: left;
+    max-width: min(46%, 360px);
+    width: auto;
+    margin: 6px 24px 16px 0;
+}
+.ppb-article-body figure.alignright,
+.ppb-article-body img.alignright {
+    float: right;
+    max-width: min(46%, 360px);
+    width: auto;
+    margin: 6px 0 16px 24px;
+}
+.ppb-article-body figure.aligncenter,
+.ppb-article-body img.aligncenter {
+    display: block;
+    margin: 26px auto;
+}
+.ppb-article-body img.alignleft,
+.ppb-article-body img.alignright {
+    border-radius: 16px;
+    border: 1px solid #D4E3D8;
+}
+.ppb-article-body .wp-block-media-text {
+    gap: 24px;
+    margin: 26px 0;
+    clear: both;
+}
+.ppb-article-body .wp-block-media-text__media img {
+    border-radius: 16px;
+    border: 1px solid #D4E3D8;
 }
 .ppb-article-body figcaption {
     padding: 10px 16px;
@@ -264,6 +305,16 @@ while (have_posts()) : the_post();
     text-align: center;
     background: #FAF8F5;
     border-top: 1px solid #E5E7EB;
+}
+@media (max-width: 640px) {
+    .ppb-article-body figure.alignleft,
+    .ppb-article-body figure.alignright,
+    .ppb-article-body img.alignleft,
+    .ppb-article-body img.alignright {
+        float: none;
+        max-width: 100%;
+        margin: 20px auto;
+    }
 }
 </style>
 
