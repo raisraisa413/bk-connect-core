@@ -1748,10 +1748,17 @@ function ppb_sipadu_render_bukti_page() {
 
     $tgl_str = date_i18n('d F Y', strtotime((string) $row['created_at']) ?: time());
     $logo_url = '';
-    if (function_exists('get_template_directory_uri')) {
-        $logo_path = get_template_directory() . '/assets/logo-unm.png';
-        if (file_exists($logo_path)) {
-            $logo_url = get_template_directory_uri() . '/assets/logo-unm.png';
+    if (function_exists('get_template_directory_uri') && function_exists('get_template_directory')) {
+        $candidates = [
+            '/assets/img/logo_unm.png',
+            '/assets/img/logo-black.png',
+            '/assets/logo-unm.png',
+        ];
+        foreach ($candidates as $rel_logo) {
+            if (file_exists(get_template_directory() . $rel_logo)) {
+                $logo_url = get_template_directory_uri() . $rel_logo;
+                break;
+            }
         }
     }
     if ($logo_url === '' && function_exists('get_site_icon_url')) {
