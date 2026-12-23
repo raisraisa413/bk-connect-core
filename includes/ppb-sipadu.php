@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PPB_SIPADU_DB_VERSION', '1.0.1');
+define('PPB_SIPADU_DB_VERSION', '1.0.2');
 
 /* ========================================================================== */
 /* 1. DATABASE, SETTINGS & HELPERS                                            */
@@ -102,6 +102,7 @@ function ppb_sipadu_maybe_install_table() {
         jenis VARCHAR(20) NOT NULL DEFAULT 'proposal',
         nim VARCHAR(32) NOT NULL,
         nama VARCHAR(191) NOT NULL,
+        nama_input VARCHAR(191) NOT NULL DEFAULT '',
         email VARCHAR(191) NOT NULL,
         angkatan SMALLINT UNSIGNED NOT NULL,
         prodi VARCHAR(120) NOT NULL DEFAULT 'S1 Bimbingan dan Konseling',
@@ -411,8 +412,19 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
         return new WP_Error('empty_name', 'Nama lengkap mahasiswa wajib diisi.');
     }
 
+    $nama_clean = sanitize_text_field($nama_input);
+
     if (!function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
-        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => '', 'master_email' => ''];
+        return [
+            'verified'     => false,
+            'nim'          => $nim_clean,
+            'nama'         => $nama_clean,
+            'nama_db'      => '',
+            'nama_input'   => $nama_clean,
+            'nama_match'   => false,
+            'jenjang'      => '',
+            'master_email' => '',
+        ];
     }
 
     $mhs = ppb_surat_lookup_mahasiswa_by_nim($nim_clean);
@@ -420,7 +432,16 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
         if (!empty($settings['require_registered_nim'])) {
             return new WP_Error('nim_not_found', 'NIM belum terdaftar pada Master Data Mahasiswa Jurusan PPB. Silakan hubungi staf administrasi jika terdapat kendala.');
         }
-        return ['verified' => false, 'nim' => $nim_clean, 'nama' => sanitize_text_field($nama_input), 'jenjang' => '', 'master_email' => ''];
+        return [
+            'verified'     => false,
+            'nim'          => $nim_clean,
+            'nama'         => $nama_clean,
+            'nama_db'      => '',
+            'nama_input'   => $nama_clean,
+            'nama_match'   => false,
+            'jenjang'      => '',
+            'master_email' => '',
+        ];
     }
 
     if (!empty($settings['require_active_student'])) {
@@ -430,10 +451,10 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
         }
     }
 
-    // Anti-leak: jangan pernah mengembalikan nama master jika tidak cocok
-    if (!ppb_sipadu_names_match($nama_input, (string) ($mhs['nama'] ?? ''))) {
-        return new WP_Error('name_mismatch', 'Kombinasi NIM dan Nama Lengkap tidak cocok dengan data akademik. Pastikan ejaan nama sesuai SIAKAD.');
-    }
+    // Tidak menolak perbedaan ejaan nama (mis. "Muh." vs "Muhammad");
+    // admin akan mencocokkan nama di database vs nama yang dimasukkan mahasiswa.
+    $nama_db    = trim((string) ($mhs['nama'] ?? ''));
+    $nama_match = ppb_sipadu_names_match($nama_clean, $nama_db);
 
     $master_email = '';
     if (function_exists('ppb_surat_lookup_mahasiswa_email')) {
@@ -446,7 +467,10 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
     return [
         'verified'     => true,
         'nim'          => (string) $mhs['nim'],
-        'nama'         => (string) $mhs['nama'],
+        'nama'         => $nama_db !== '' ? $nama_db : $nama_clean,
+        'nama_db'      => $nama_db,
+        'nama_input'   => $nama_clean,
+        'nama_match'   => $nama_match,
         'jenjang'      => sanitize_key((string) ($mhs['jenjang'] ?? 's1')) ?: 's1',
         'master_email' => $master_email,
     ];
@@ -1504,6 +1528,7 @@ function ppb_sipadu_ajax_submit() {
         'jenis'            => $jenis,
         'nim'              => $id_check['nim'],
         'nama'             => $id_check['nama'],
+        'nama_input'       => (string) ($id_check['nama_input'] ?? $id_check['nama']),
         'email'            => $email,
         'angkatan'         => $angkatan,
         'prodi'            => $prodi,
@@ -2659,7 +2684,7 @@ function ppb_render_sipadu_admin_page() {
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="require_registered_nim" value="1" <?php checked(1, $settings['require_registered_nim']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
                             <span class="ppb-sc-switch-track" aria-hidden="true"></span>
-                            <span class="ppb-sc-switch-label">Wajibkan NIM &amp; Nama cocok dengan Master Data Mahasiswa (<code>wp_ppb_mahasiswa</code>)</span>
+                            <span class="ppb-sc-switch-label">Wajibkan <strong>NIM</strong> terdaftar di Master Data Mahasiswa (<code>wp_ppb_mahasiswa</code>) &mdash; ejaan nama dicocokkan manual oleh Admin</span>
                         </label>
                         <label class="ppb-sc-switch">
                             <input type="checkbox" name="require_active_student" value="1" <?php checked(1, $settings['require_active_student']); ?> <?php disabled(!current_user_can('manage_options')); ?>>
@@ -3106,6 +3131,23 @@ function ppb_render_sipadu_admin_page() {
                                     $adm_part_counts = ppb_sipadu_get_participation_counts()['stats'];
                                     foreach ($rows as $r) :
                                         $client_r = ppb_sipadu_format_row_for_client($r);
+                                        $nama_input_val = trim((string) ($r['nama_input'] ?? ''));
+                                        if ($nama_input_val === '') {
+                                            $nama_input_val = trim((string) ($r['nama'] ?? ''));
+                                        }
+                                        $nama_db_val = '';
+                                        if (function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+                                            $mdb = ppb_surat_lookup_mahasiswa_by_nim(ppb_sipadu_clean_nim($r['nim']));
+                                            if (!empty($mdb['found']) && !empty($mdb['nama'])) {
+                                                $nama_db_val = trim((string) $mdb['nama']);
+                                            }
+                                        }
+                                        $nama_diff = ($nama_db_val !== '' && !ppb_sipadu_names_match($nama_input_val, $nama_db_val));
+                                        $nama_exact_same = ($nama_db_val !== '' && mb_strtolower(trim($nama_input_val)) === mb_strtolower(trim($nama_db_val)));
+                                        $client_r['nama_input']      = $nama_input_val;
+                                        $client_r['nama_db']         = $nama_db_val;
+                                        $client_r['nama_diff']       = $nama_diff;
+                                        $client_r['nama_exact_same'] = $nama_exact_same;
                                         $client_r['notulen_label']   = ppb_sipadu_resolve_participant_label($r['notulen'] ?? '', $adm_part_counts, true);
                                         $client_r['audiensi_labels'] = array_map(function ($av) use ($adm_part_counts) {
                                             return ppb_sipadu_resolve_participant_label($av, $adm_part_counts, true);
@@ -3130,7 +3172,12 @@ function ppb_render_sipadu_admin_page() {
                                         <td><input type="checkbox" name="selected_ids[]" value="<?php echo (int) $r['id']; ?>" class="ppb-spd-row-check"></td>
                                         <?php endif; ?>
                                         <td>
-                                            <strong><?php echo esc_html($r['nama']); ?></strong><br>
+                                            <strong><?php echo esc_html($nama_db_val !== '' ? $nama_db_val : $r['nama']); ?></strong><br>
+                                            <?php if ($nama_db_val !== '' && !$nama_exact_same) : ?>
+                                                <div style="font-size:11px;margin:2px 0 3px;padding:2px 6px;border-radius:5px;display:inline-block;<?php echo $nama_diff ? 'background:#fef3c7;color:#92400e;border:1px solid #fde68a;' : 'background:#f4f4f5;color:#52525b;border:1px solid #e4e4e7;'; ?>">
+                                                    <?php echo $nama_diff ? '⚠️ ' : ''; ?>Input: <?php echo esc_html($nama_input_val); ?>
+                                                </div><br>
+                                            <?php endif; ?>
                                             <span style="font-size:12px;color:#52525b;font-family:monospace;"><?php echo esc_html($r['nim']); ?> &bull; <?php echo (int) $r['angkatan']; ?></span><br>
                                             <span style="font-size:11px;color:#71717a;font-family:monospace;"><?php echo esc_html($r['tracking_code']); ?></span>
                                             <?php
@@ -3309,8 +3356,29 @@ function ppb_render_sipadu_admin_page() {
 
                         var fotoHtml = e.pas_foto_link ? '<a href="' + esc(safeUrl(e.pas_foto_link)) + '" target="_blank" rel="noopener"><img src="' + esc(safeUrl(e.pas_foto_link)) + '" alt="Pas Foto" style="width:72px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e4e4e7;"></a>' : '';
 
+                        var nameCompareHtml = '';
+                        if (e.nama_db) {
+                            var nmStyle = e.nama_diff
+                                ? 'background:#fffbeb;border:1px solid #fde68a;color:#92400e;'
+                                : 'background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;';
+                            var nmBadge = e.nama_exact_same
+                                ? '✅ Sama persis'
+                                : (e.nama_diff ? '⚠️ Berbeda ejaan — mohon cocokkan' : 'ℹ️ Variasi ejaan / gelar');
+                            nameCompareHtml = '<div style="' + nmStyle + 'border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">' +
+                                '<div style="font-weight:600;margin-bottom:3px;">' + nmBadge + '</div>' +
+                                '<div><strong>Nama di Database:</strong> ' + esc(e.nama_db) + '</div>' +
+                                '<div><strong>Nama yang Dimasukkan:</strong> ' + esc(e.nama_input || e.nama) + '</div>' +
+                                '</div>';
+                        } else {
+                            nameCompareHtml = '<div style="background:#f4f4f5;border:1px solid #e4e4e7;color:#52525b;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">' +
+                                '<div><strong>Nama di Database:</strong> <em>Tidak ditemukan di Master Mahasiswa</em></div>' +
+                                '<div><strong>Nama yang Dimasukkan:</strong> ' + esc(e.nama_input || e.nama) + '</div>' +
+                                '</div>';
+                        }
+
                         var html = '<div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:16px;">' + fotoHtml +
                             '<div style="flex:1;font-size:13px;">' +
+                            nameCompareHtml +
                             '<div><strong>Prodi:</strong> ' + esc(e.prodi) + '</div>' +
                             '<div><strong>Email:</strong> ' + esc(e.email) + ' &bull; <strong>No. HP:</strong> ' + esc(e.no_hp) + '</div>' +
                             '<div><strong>Alamat:</strong> ' + esc(e.alamat) + '</div>' +
@@ -4418,6 +4486,17 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             hintEl.className = 'ppb-spd-nim-hint' + (cls ? ' ' + cls : '');
             hintEl.textContent = text || '';
         }
+        function renderNimLookupData(hintEl, d){
+            if (!d) return;
+            var partTxt = 'Resmi: Notulen ' + d.notulen_count + '× · Audiensi ' + d.audiensi_count + '×' + (d.pending_total > 0 ? ' · ' + d.pending_total + ' menunggu review' : '');
+            if (d.found) {
+                setNimHint(hintEl, '✅ ' + d.nama + ' (' + partTxt + ')', 'is-ok');
+            } else if (d.lookup_available) {
+                setNimHint(hintEl, '❌ NIM tidak ditemukan di Master Mahasiswa (' + partTxt + ')', 'is-err');
+            } else {
+                setNimHint(hintEl, 'ℹ️ ' + partTxt, 'is-ok');
+            }
+        }
         function checkNimDuplicates(){
             var ownNim = String(document.getElementById('spd-nim').value || '').replace(/\D+/g, '');
             var notInp = document.getElementById('spd-notulen');
@@ -4427,57 +4506,64 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                 var v = String(inp.value || '').trim();
                 if (isNimDigits(v)) counts[v] = (counts[v] || 0) + 1;
             });
-            var notHint = document.getElementById('spd-notulen-hint');
-            if (isNimDigits(notVal) && ownNim && notVal === ownNim) {
-                setNimHint(notHint, '⚠️ NIM Notulen tidak boleh sama dengan NIM pendaftar.', 'is-warn');
-            }
-            document.querySelectorAll('.spd-aud-input').forEach(function(inp){
+
+            function refreshOne(inp, hintEl, roleLabel){
                 var v = String(inp.value || '').trim();
-                var h = inp.parentNode.querySelector('.ppb-spd-nim-hint');
-                if (!isNimDigits(v)) return;
-                if (ownNim && v === ownNim) {
-                    setNimHint(h, '⚠️ Tidak boleh sama dengan NIM pendaftar.', 'is-warn');
-                } else if (isNimDigits(notVal) && v === notVal) {
-                    setNimHint(h, '⚠️ Sama dengan NIM Notulen.', 'is-warn');
-                } else if (counts[v] > 1) {
-                    setNimHint(h, '⚠️ NIM duplikat pada daftar audiensi.', 'is-warn');
+                if (v === '') {
+                    setNimHint(hintEl, roleLabel === 'Notulen' ? 'Nama & jumlah keikutsertaan akan muncul otomatis.' : '', '');
+                    return;
                 }
+                if (!isNimDigits(v)) {
+                    if (state.trackingCode && v.length > 0 && !/^[0-9]+$/.test(v)) {
+                        setNimHint(hintEl, 'Data lama (nama). Ubah ke NIM jika diperbarui.', 'is-warn');
+                    } else {
+                        setNimHint(hintEl, 'Masukkan NIM berupa 6–20 digit angka.', 'is-warn');
+                    }
+                    return;
+                }
+                if (ownNim && v === ownNim) {
+                    setNimHint(hintEl, roleLabel === 'Notulen' ? '⚠️ NIM Notulen tidak boleh sama dengan NIM pendaftar.' : '⚠️ Tidak boleh sama dengan NIM pendaftar.', 'is-warn');
+                    return;
+                }
+                if (roleLabel === 'Audiensi' && isNimDigits(notVal) && v === notVal) {
+                    setNimHint(hintEl, '⚠️ Sama dengan NIM Notulen.', 'is-warn');
+                    return;
+                }
+                if (roleLabel === 'Audiensi' && counts[v] > 1) {
+                    setNimHint(hintEl, '⚠️ NIM duplikat pada daftar audiensi.', 'is-warn');
+                    return;
+                }
+                var ck = v + '|' + (state.trackingCode || '');
+                if (nimLookupCache[ck]) {
+                    renderNimLookupData(hintEl, nimLookupCache[ck]);
+                } else if (hintEl && hintEl.classList.contains('is-warn')) {
+                    setNimHint(hintEl, '', '');
+                    if (v.length >= 6) {
+                        lookupNimHint(inp, hintEl, roleLabel);
+                    }
+                }
+            }
+
+            refreshOne(notInp, document.getElementById('spd-notulen-hint'), 'Notulen');
+            document.querySelectorAll('.spd-aud-input').forEach(function(inp){
+                refreshOne(inp, inp.parentNode.querySelector('.ppb-spd-nim-hint'), 'Audiensi');
             });
         }
         function lookupNimHint(inputEl, hintEl, roleLabel){
             var raw = String(inputEl.value || '').trim();
-            if (raw === '') {
-                setNimHint(hintEl, roleLabel === 'Notulen' ? 'Nama & jumlah keikutsertaan akan muncul otomatis.' : '', '');
-                return;
-            }
-            if (!isNimDigits(raw)) {
-                if (state.trackingCode && raw.length > 0 && !/^[0-9]+$/.test(raw)) {
-                    setNimHint(hintEl, 'Data lama (nama). Ubah ke NIM jika diperbarui.', 'is-warn');
-                } else {
-                    setNimHint(hintEl, 'Masukkan NIM berupa 6–20 digit angka.', 'is-warn');
-                }
+            if (raw === '' || !isNimDigits(raw)) {
+                checkNimDuplicates();
                 return;
             }
             var ownNim = String(document.getElementById('spd-nim').value || '').replace(/\D+/g, '');
             if (ownNim && raw === ownNim) {
-                setNimHint(hintEl, '⚠️ NIM tidak boleh sama dengan NIM pendaftar.', 'is-warn');
+                checkNimDuplicates();
                 return;
             }
             var cacheKey = raw + '|' + (state.trackingCode || '');
-            function renderRes(d){
-                if (!d) return;
-                var partTxt = 'Resmi: Notulen ' + d.notulen_count + '× · Audiensi ' + d.audiensi_count + '×' + (d.pending_total > 0 ? ' · ' + d.pending_total + ' menunggu review' : '');
-                if (d.found) {
-                    setNimHint(hintEl, '✅ ' + d.nama + ' (' + partTxt + ')', 'is-ok');
-                } else if (d.lookup_available) {
-                    setNimHint(hintEl, '❌ NIM tidak ditemukan di Master Mahasiswa (' + partTxt + ')', 'is-err');
-                } else {
-                    setNimHint(hintEl, 'ℹ️ ' + partTxt, 'is-ok');
-                }
-                checkNimDuplicates();
-            }
             if (nimLookupCache[cacheKey]) {
-                renderRes(nimLookupCache[cacheKey]);
+                renderNimLookupData(hintEl, nimLookupCache[cacheKey]);
+                checkNimDuplicates();
                 return;
             }
             setNimHint(hintEl, 'Mengecek NIM...', '');
@@ -4491,7 +4577,10 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                 .then(function(res){
                     if (res && res.success && res.data) {
                         nimLookupCache[cacheKey] = res.data;
-                        if (String(inputEl.value || '').trim() === raw) renderRes(res.data);
+                        if (String(inputEl.value || '').trim() === raw) {
+                            renderNimLookupData(hintEl, res.data);
+                        }
+                        checkNimDuplicates();
                     } else {
                         setNimHint(hintEl, (res && res.data && res.data.message) || 'NIM tidak valid.', 'is-err');
                     }
@@ -4503,18 +4592,17 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             inputEl.addEventListener('input', function(){
                 clearTimeout(timer);
                 var cleaned = String(inputEl.value || '').trim();
+                checkNimDuplicates();
                 if (isNimDigits(cleaned) && cleaned.length >= 8) {
                     timer = setTimeout(function(){ lookupNimHint(inputEl, hintEl, roleLabel); }, 420);
-                } else if (cleaned === '') {
-                    setNimHint(hintEl, '', '');
                 }
-                checkNimDuplicates();
             });
             inputEl.addEventListener('blur', function(){
                 clearTimeout(timer);
                 lookupNimHint(inputEl, hintEl, roleLabel);
             });
         }
+        document.getElementById('spd-nim').addEventListener('input', checkNimDuplicates);
         bindNimInput(document.getElementById('spd-notulen'), document.getElementById('spd-notulen-hint'), 'Notulen');
 
         function renderAudiensi(count, values){
