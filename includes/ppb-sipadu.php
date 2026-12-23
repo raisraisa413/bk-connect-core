@@ -3637,7 +3637,23 @@ function ppb_render_sipadu_admin_page() {
                             });
                         }
 
-                        var fotoHtml = e.pas_foto_link ? '<a href="' + esc(safeUrl(e.pas_foto_link)) + '" target="_blank" rel="noopener"><img src="' + esc(safeUrl(e.pas_foto_link)) + '" alt="Pas Foto" style="width:72px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e4e4e7;"></a>' : '';
+                        var fotoHtml = '';
+                        if (e.pas_foto_link) {
+                            var fotoHref = safeUrl(e.pas_foto_link);
+                            var fid = e.pas_foto_file_id || '';
+                            if (!fid) {
+                                var fm = String(e.pas_foto_link).match(/\/d\/([a-zA-Z0-9_-]{12,})/) || String(e.pas_foto_link).match(/[?&]id=([a-zA-Z0-9_-]{12,})/);
+                                if (fm && fm[1]) fid = fm[1];
+                            }
+                            var fotoSrc = fid ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(fid) + '&sz=w400') : fotoHref;
+                            var fotoAlt = fid ? ('https://lh3.googleusercontent.com/d/' + encodeURIComponent(fid) + '=w400') : '';
+                            fotoHtml = '<a href="' + esc(fotoHref) + '" target="_blank" rel="noopener" title="Buka Pas Foto ukuran penuh" style="display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;flex-shrink:0;">' +
+                                '<img src="' + esc(fotoSrc) + '" data-alt-src="' + esc(fotoAlt) + '" referrerpolicy="no-referrer" alt="Pas Foto" style="width:78px;height:104px;object-fit:cover;border-radius:8px;border:1px solid #e4e4e7;background:#f4f4f5;" ' +
+                                'onerror="if(!this.dataset.triedAlt&&this.dataset.altSrc){this.dataset.triedAlt=\'1\';this.src=this.dataset.altSrc;}else{this.style.display=\'none\';var fb=this.nextElementSibling;if(fb)fb.style.display=\'flex\';}">' +
+                                '<span style="display:none;width:78px;height:104px;border-radius:8px;border:1px dashed #d4d4d8;background:#f4f4f5;color:#52525b;font-size:11px;align-items:center;justify-content:center;text-align:center;padding:6px;">Foto butuh akses Drive</span>' +
+                                '<span style="font-size:11px;color:#0D3B22;font-weight:600;">Buka Foto ↗</span>' +
+                                '</a>';
+                        }
 
                         var nameCompareHtml = '';
                         if (e.nama_db) {
