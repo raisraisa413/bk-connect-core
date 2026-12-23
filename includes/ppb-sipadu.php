@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PPB_SIPADU_DB_VERSION', '1.0.2');
+define('PPB_SIPADU_DB_VERSION', '1.0.3');
 
 if (file_exists(__DIR__ . '/ppb-sipadu-qr.php')) {
     require_once __DIR__ . '/ppb-sipadu-qr.php';
@@ -128,6 +128,7 @@ function ppb_sipadu_maybe_install_table() {
         audiensi_json LONGTEXT NULL,
         judul_artikel TEXT NULL,
         link_artikel VARCHAR(500) NOT NULL DEFAULT '',
+        validator_artikel VARCHAR(191) NOT NULL DEFAULT '',
         berkas_json LONGTEXT NULL,
         status VARCHAR(30) NOT NULL DEFAULT 'menunggu_review',
         catatan_admin TEXT NULL,
@@ -883,6 +884,7 @@ function ppb_sipadu_format_row_for_client($row) {
         'audiensi'         => array_values($audiensi),
         'judul_artikel'    => (string) $row['judul_artikel'],
         'link_artikel'     => (string) $row['link_artikel'],
+        'validator_artikel' => (string) ($row['validator_artikel'] ?? ''),
         'berkas'           => $berkas,
         'status'           => (string) $row['status'],
         'catatan_admin'    => (string) ($row['catatan_admin'] ?? ''),
@@ -1497,9 +1499,10 @@ function ppb_sipadu_ajax_submit() {
 
     $raw_berkas = json_decode((string) wp_unslash($_POST['berkas_json'] ?? '{}'), true);
     if (!is_array($raw_berkas)) $raw_berkas = [];
-    $clean_berkas  = [];
-    $judul_artikel = '';
-    $link_artikel  = '';
+    $clean_berkas      = [];
+    $judul_artikel     = '';
+    $link_artikel      = '';
+    $validator_artikel = '';
 
     if ($jenis === 'proposal') {
         $req_keys = [
@@ -1515,10 +1518,22 @@ function ppb_sipadu_ajax_submit() {
             $clean_berkas[$k] = $parsed;
         }
     } else {
-        $judul_artikel = sanitize_text_field(wp_unslash($_POST['judul_artikel'] ?? ''));
-        $link_artikel  = esc_url_raw(trim((string) wp_unslash($_POST['link_artikel'] ?? '')));
+        $judul_artikel     = sanitize_text_field(wp_unslash($_POST['judul_artikel'] ?? ''));
+        $link_artikel      = esc_url_raw(trim((string) wp_unslash($_POST['link_artikel'] ?? '')));
+        $validator_artikel = sanitize_text_field(wp_unslash($_POST['validator_artikel'] ?? ''));
         if ($judul_artikel === '' || $link_artikel === '' || !preg_match('#^https?://#i', $link_artikel)) {
             wp_send_json_error(['message' => 'Judul Artikel dan Link Artikel (https://...) wajib diisi untuk Ujian Hasil.'], 400);
+        }
+        $legacy_validator = ($is_update && $existing) ? trim((string) ($existing['validator_artikel'] ?? '')) : '';
+        if ($validator_artikel === '') {
+            wp_send_json_error(['message' => 'Dosen Validator Artikel wajib dipilih untuk Ujian Hasil.'], 400);
+        }
+        if (!empty($dosen_opts)) {
+            $allowed_dosen_val = array_map(function ($d) { return (string) $d['nama']; }, $dosen_opts);
+            $ok_val = in_array($validator_artikel, $allowed_dosen_val, true) || ($is_update && $legacy_validator !== '' && $validator_artikel === $legacy_validator);
+            if (!$ok_val) {
+                wp_send_json_error(['message' => 'Pilihan Dosen Validator Artikel harus dipilih dari daftar resmi direktori dosen.'], 400);
+            }
         }
         $req_keys = [
             'draf_skripsi'    => 'Draf Skripsi (PDF)',
@@ -1576,6 +1591,7 @@ function ppb_sipadu_ajax_submit() {
         'audiensi_json'    => wp_json_encode($audiensi, JSON_UNESCAPED_UNICODE),
         'judul_artikel'    => $judul_artikel,
         'link_artikel'     => $link_artikel,
+        'validator_artikel' => $validator_artikel,
         'berkas_json'      => wp_json_encode($clean_berkas, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         'status'           => 'menunggu_review',
         'updated_at'       => $now,
@@ -2143,7 +2159,7 @@ function ppb_sipadu_handle_export_csv() {
         }
     } else {
         // Sama persis dengan AdminClient.tsx BK-Connect (+ sanitasi formula injection)
-        fputcsv($out, ['No', 'NIM', 'Nama', 'Angkatan', 'Status', 'Judul Skripsi', 'Judul Artikel', 'Link Artikel', 'Total HKI', 'Total Sertifikat', 'Tgl Submit']);
+        fputcsv($out, ['No', 'NIM', 'Nama', 'Angkatan', 'Status', 'Judul Skripsi', 'Judul Artikel', 'Link Artikel', 'Validator Artikel', 'Total HKI', 'Total Sertifikat', 'Tgl Submit']);
         $i = 1;
         foreach ($rows as $r) {
             $berkas = json_decode((string) ($r['berkas_json'] ?? '{}'), true);
@@ -2158,6 +2174,7 @@ function ppb_sipadu_handle_export_csv() {
                 $r['judul'],
                 $r['judul_artikel'],
                 $r['link_artikel'],
+                (string) ($r['validator_artikel'] ?? ''),
                 $hki_cnt,
                 $sert_cnt,
                 $r['created_at'],
@@ -2238,6 +2255,106 @@ function ppb_sipadu_handle_export_partisipasi_csv() {
 }
 }
 add_action('admin_post_ppb_sipadu_export_partisipasi_csv', 'ppb_sipadu_handle_export_partisipasi_csv');
+
+if (!function_exists('ppb_sipadu_get_validator_counts')) {
+function ppb_sipadu_get_validator_counts($approved_only = true) {
+    global $wpdb;
+    $table = ppb_sipadu_table_name();
+    $where = ["jenis = 'hasil'"];
+    if ($approved_only) {
+        $where[] = 'is_locked = 1';
+    }
+    $sql = "SELECT id, tracking_code, nim, nama, angkatan, judul_artikel, link_artikel, validator_artikel, status, is_locked, created_at FROM {$table} WHERE " . implode(' AND ', $where) . ' ORDER BY created_at DESC';
+    $rows = $wpdb->get_results($sql, ARRAY_A);
+
+    $stats = [];
+    $unassigned = 0;
+    if (is_array($rows)) {
+        foreach ($rows as $r) {
+            $dosen = trim((string) ($r['validator_artikel'] ?? ''));
+            if ($dosen === '') {
+                $unassigned++;
+                continue;
+            }
+            if (!isset($stats[$dosen])) {
+                $stats[$dosen] = [
+                    'dosen'  => $dosen,
+                    'total'  => 0,
+                    'events' => [],
+                ];
+            }
+            $stats[$dosen]['total']++;
+            $stats[$dosen]['events'][] = [
+                'tracking_code' => (string) ($r['tracking_code'] ?? ''),
+                'nim'           => (string) ($r['nim'] ?? ''),
+                'nama'          => (string) ($r['nama'] ?? ''),
+                'angkatan'      => (int) ($r['angkatan'] ?? 0),
+                'judul_artikel' => (string) ($r['judul_artikel'] ?? ''),
+                'link_artikel'  => (string) ($r['link_artikel'] ?? ''),
+                'is_locked'     => !empty($r['is_locked']) ? 1 : 0,
+                'created_at'    => (string) ($r['created_at'] ?? ''),
+            ];
+        }
+    }
+
+    return [
+        'stats'      => $stats,
+        'unassigned' => $unassigned,
+    ];
+}
+}
+
+if (!function_exists('ppb_sipadu_handle_export_validator_csv')) {
+function ppb_sipadu_handle_export_validator_csv() {
+    if (!current_user_can(ppb_sipadu_admin_cap())) {
+        wp_die('Akses ditolak.');
+    }
+    check_admin_referer('ppb_sipadu_export_validator_nonce');
+
+    $v_scope = sanitize_key(wp_unslash($_GET['v_scope'] ?? 'approved'));
+    if (!in_array($v_scope, ['approved', 'all'], true)) $v_scope = 'approved';
+    $v_approved_only = ($v_scope === 'approved');
+    $v_search = trim(sanitize_text_field(wp_unslash($_GET['vs'] ?? '')));
+
+    $v_data = ppb_sipadu_get_validator_counts($v_approved_only);
+    $v_rows = [];
+    foreach ($v_data['stats'] as $st) {
+        if ($v_search !== '' && strpos(mb_strtolower($st['dosen']), mb_strtolower($v_search)) === false) {
+            continue;
+        }
+        $v_rows[] = $st;
+    }
+    usort($v_rows, function ($a, $b) {
+        if ($b['total'] !== $a['total']) return $b['total'] - $a['total'];
+        return strcasecmp($a['dosen'], $b['dosen']);
+    });
+
+    $fname = sprintf('rekap_validator_artikel_%s_%s.csv', $v_approved_only ? 'resmi' : 'semua', date('Ymd_His'));
+    nocache_headers();
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $fname . '"');
+
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['No', 'Nama Dosen Validator', 'Total Artikel Divalidasi', 'Daftar Mahasiswa & Artikel']);
+    foreach ($v_rows as $i => $vr) {
+        $ev_txt = [];
+        foreach ($vr['events'] as $ev) {
+            $tag = !empty($ev['is_locked']) ? '[Resmi]' : '[Pending]';
+            $ev_txt[] = $tag . ' ' . $ev['nim'] . ' - ' . $ev['nama'] . ' (' . $ev['judul_artikel'] . ')';
+        }
+        fputcsv($out, array_map('ppb_sipadu_csv_cell', [
+            $i + 1,
+            $vr['dosen'],
+            (int) $vr['total'],
+            implode('; ', $ev_txt),
+        ]));
+    }
+    fclose($out);
+    exit;
+}
+}
+add_action('admin_post_ppb_sipadu_export_validator_csv', 'ppb_sipadu_handle_export_validator_csv');
 
 if (!function_exists('ppb_sipadu_ajax_test_bridge')) {
 function ppb_sipadu_ajax_test_bridge() {
@@ -2623,6 +2740,7 @@ function ppb_sipadu_import_bk_connect_json($raw_json, $jenis, $dry_run = true) {
                 'audiensi_json'    => wp_json_encode($audiensi, JSON_UNESCAPED_UNICODE),
                 'judul_artikel'    => ($jenis === 'hasil') ? sanitize_text_field((string) ($rec['judul_artikel'] ?? '')) : '',
                 'link_artikel'     => $link_artikel,
+                'validator_artikel' => ($jenis === 'hasil') ? sanitize_text_field((string) ($rec['validator_artikel'] ?? '')) : '',
                 'berkas_json'      => wp_json_encode($berkas, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'status'           => $raw_st,
                 'catatan_admin'    => sanitize_textarea_field((string) ($rec['catatan_admin'] ?? '')),
@@ -2679,7 +2797,7 @@ function ppb_render_sipadu_admin_page() {
     $notice = '';
     $import_result = null;
     $active_tab = sanitize_key(wp_unslash($_GET['tab'] ?? 'hasil'));
-    if (!in_array($active_tab, ['hasil', 'proposal', 'partisipasi', 'import', 'settings'], true)) {
+    if (!in_array($active_tab, ['hasil', 'proposal', 'partisipasi', 'validator', 'import', 'settings'], true)) {
         $active_tab = 'hasil';
     }
 
@@ -2878,6 +2996,9 @@ function ppb_render_sipadu_admin_page() {
             </a>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=partisipasi')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'partisipasi' ? ' is-active' : ''; ?>">
                 📊 Rekap Partisipasi
+            </a>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=validator')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'validator' ? ' is-active' : ''; ?>">
+                👨‍🏫 Rekap Validator
             </a>
             <?php if (current_user_can('manage_options')) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=import')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'import' ? ' is-active' : ''; ?>">
@@ -3177,6 +3298,104 @@ function ppb_render_sipadu_admin_page() {
                 });
             })();
             </script>
+        <?php elseif ($active_tab === 'validator') :
+            $v_scope = sanitize_key(wp_unslash($_GET['v_scope'] ?? 'approved'));
+            if (!in_array($v_scope, ['approved', 'all'], true)) $v_scope = 'approved';
+            $v_approved_only = ($v_scope === 'approved');
+            $v_search = trim(sanitize_text_field(wp_unslash($_GET['vs'] ?? '')));
+            $v_data   = ppb_sipadu_get_validator_counts($v_approved_only);
+            $v_stats  = $v_data['stats'];
+            $v_unass  = (int) $v_data['unassigned'];
+
+            $v_rows = [];
+            $tot_val_articles = 0;
+            foreach ($v_stats as $st) {
+                $tot_val_articles += (int) $st['total'];
+                if ($v_search !== '' && strpos(mb_strtolower($st['dosen']), mb_strtolower($v_search)) === false) {
+                    continue;
+                }
+                $v_rows[] = $st;
+            }
+            usort($v_rows, function ($a, $b) {
+                if ($b['total'] !== $a['total']) return $b['total'] - $a['total'];
+                return strcasecmp($a['dosen'], $b['dosen']);
+            });
+            $val_csv_url = wp_nonce_url(add_query_arg([
+                'action'  => 'ppb_sipadu_export_validator_csv',
+                'v_scope' => $v_scope,
+                'vs'      => $v_search,
+            ], admin_url('admin-post.php')), 'ppb_sipadu_export_validator_nonce');
+        ?>
+            <div class="ppb-spd-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Dosen Validator Tercatat</div><div class="ppb-spd-kpi-val"><?php echo count($v_stats); ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Artikel <?php echo $v_approved_only ? '(Resmi)' : '(Semua)'; ?></div><div class="ppb-spd-kpi-val" style="color:#0D3B22;"><?php echo $tot_val_articles; ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Ujian Hasil Tanpa Validator</div><div class="ppb-spd-kpi-val" style="color:#71717a;"><?php echo $v_unass; ?></div></div>
+            </div>
+
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">Rekap Validator Artikel Publikasi (Dosen)</h2>
+                        <p class="ppb-sc-card-desc">Menghitung berapa banyak artikel mahasiswa pada <strong>Ujian Hasil</strong> yang divalidasi oleh setiap dosen. Default hanya menghitung pengajuan yang sudah <strong>Disetujui &amp; Dikunci Admin</strong>.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body">
+                    <form method="get" action="" class="ppb-spd-filter-bar" style="margin-bottom:14px;">
+                        <input type="hidden" name="page" value="ppb-sipadu-manager">
+                        <input type="hidden" name="tab" value="validator">
+                        <div class="ppb-spd-filter-group">
+                            <input type="search" name="vs" value="<?php echo esc_attr($v_search); ?>" placeholder="Cari nama dosen validator..." class="ppb-sc-input" style="min-width:240px;">
+                            <select name="v_scope" class="ppb-sc-select">
+                                <option value="approved" <?php selected($v_scope, 'approved'); ?>>Hanya Disetujui Admin (Resmi)</option>
+                                <option value="all" <?php selected($v_scope, 'all'); ?>>Semua Status (termasuk Menunggu/Revisi)</option>
+                            </select>
+                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline">Filter</button>
+                        </div>
+                        <a href="<?php echo esc_url($val_csv_url); ?>" class="ppb-sc-btn ppb-sc-btn-gold">📥 Export CSV Validator</a>
+                    </form>
+
+                    <div class="ppb-spd-table-wrap">
+                        <table class="ppb-spd-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:44px;">No</th>
+                                    <th>Nama Dosen Validator</th>
+                                    <th style="text-align:center;">Total Validasi</th>
+                                    <th>Daftar Mahasiswa &amp; Artikel</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php if (empty($v_rows)) : ?>
+                                <tr><td colspan="4" style="text-align:center;padding:30px;color:#71717a;">Belum ada data validator artikel <?php echo $v_approved_only ? 'yang sudah disetujui admin' : 'yang cocok'; ?>.</td></tr>
+                            <?php else : foreach ($v_rows as $vi => $vr) : ?>
+                                <tr>
+                                    <td><?php echo (int) ($vi + 1); ?></td>
+                                    <td style="font-weight:600;"><?php echo esc_html($vr['dosen']); ?></td>
+                                    <td style="text-align:center;"><span class="ppb-spd-chip ok"><?php echo (int) $vr['total']; ?> artikel</span></td>
+                                    <td style="font-size:11.5px;color:#52525b;max-width:460px;">
+                                        <?php
+                                        $fmt_vev = function ($ev) {
+                                            $st_tag = !empty($ev['is_locked']) ? '<span style="color:#15803d;font-weight:600;">[Resmi]</span>' : '<span style="color:#b45309;font-weight:600;">[Pending]</span>';
+                                            $art_lbl = esc_html(wp_trim_words($ev['judul_artikel'] ?: '-', 10));
+                                            $art_html = !empty($ev['link_artikel'])
+                                                ? '<a href="' . esc_url($ev['link_artikel']) . '" target="_blank" rel="noopener">' . $art_lbl . ' ↗</a>'
+                                                : $art_lbl;
+                                            return $st_tag . ' <strong>' . esc_html($ev['nama']) . '</strong> (' . esc_html($ev['nim']) . ') &mdash; ' . $art_html;
+                                        };
+                                        echo implode('<br>', array_map($fmt_vev, array_slice($vr['events'], 0, 5)));
+                                        if (count($vr['events']) > 5) {
+                                            $v_rest = array_map($fmt_vev, array_slice($vr['events'], 5));
+                                            echo '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#0D3B22;font-weight:600;">+ ' . (int) count($v_rest) . ' artikel lainnya</summary><div style="margin-top:4px;">' . implode('<br>', $v_rest) . '</div></details>';
+                                        }
+                                        ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         <?php elseif ($active_tab === 'partisipasi') :
             $p_jenis  = sanitize_key(wp_unslash($_GET['p_jenis'] ?? ''));
             if (!in_array($p_jenis, ['proposal', 'hasil'], true)) $p_jenis = '';
@@ -3483,6 +3702,9 @@ function ppb_render_sipadu_admin_page() {
                                             </div>
                                             <?php if ($jenis === 'hasil' && $r['judul_artikel'] !== '') : ?>
                                             <div style="font-size:11.5px;color:#0D3B22;margin-top:3px;">Artikel: <a href="<?php echo esc_url($r['link_artikel']); ?>" target="_blank" rel="noopener"><?php echo esc_html(wp_trim_words($r['judul_artikel'], 8)); ?> ↗</a></div>
+                                                <?php if (!empty($r['validator_artikel'])) : ?>
+                                                <div style="font-size:11px;color:#52525b;margin-top:2px;">Validator: <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=validator&vs=' . rawurlencode((string) $r['validator_artikel']))); ?>" style="color:#0D3B22;text-decoration:none;font-weight:600;"><?php echo esc_html($r['validator_artikel']); ?></a></div>
+                                                <?php endif; ?>
                                             <?php elseif ($jenis === 'proposal') : ?>
                                             <div style="font-size:11.5px;color:#71717a;margin-top:3px;">Mod: <?php echo esc_html($r['moderator'] ?: '-'); ?> &bull; Not: <?php echo esc_html($not_short_lbl); ?></div>
                                             <?php endif; ?>
@@ -3691,7 +3913,7 @@ function ppb_render_sipadu_admin_page() {
                             '<div><strong>Notulen:</strong> ' + esc(e.notulen_label || e.notulen) + '</div>' +
                             '<div><strong>Penanggap Utama 1 / Penguji 1:</strong> ' + esc(e.penanggap_1) + '</div>' +
                             '<div><strong>Penanggap Utama 2 / Penguji 2:</strong> ' + esc(e.penanggap_2) + '</div>' +
-                            (e.jenis === 'hasil' ? '<div style="grid-column:1/-1;"><strong>Artikel:</strong> ' + esc(e.judul_artikel) + ' &mdash; <a href="' + esc(safeUrl(e.link_artikel)) + '" target="_blank" rel="noopener">Buka Link ↗</a></div>' : '') +
+                            (e.jenis === 'hasil' ? '<div style="grid-column:1/-1;"><strong>Artikel:</strong> ' + esc(e.judul_artikel) + ' &mdash; <a href="' + esc(safeUrl(e.link_artikel)) + '" target="_blank" rel="noopener">Buka Link ↗</a>' + (e.validator_artikel ? '<br><strong>Validator Artikel:</strong> ' + esc(e.validator_artikel) : '') + '</div>' : '') +
                             '<div style="grid-column:1/-1;"><strong>Daftar Audiensi (' + audList.length + ' Orang):</strong>' + audHtml + '</div>' +
                             '</div>' +
                             '<div style="margin-bottom:16px;"><div style="font-weight:600;font-size:13px;margin-bottom:6px;">Berkas Google Drive</div>' + (filesHtml || '<span style="color:#71717a;font-size:12px;">-</span>') + '</div>';
@@ -4349,6 +4571,15 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                                 <input type="url" id="spd-link-artikel" class="ppb-spd-input" placeholder="https://...">
                             </div>
                         </div>
+                        <div class="ppb-spd-field" style="margin-bottom:12px;">
+                            <label>Dosen Validator Artikel <span class="ppb-spd-req">*</span></label>
+                            <select id="spd-validator-artikel" class="ppb-spd-select" data-searchable="1" data-placeholder="Cari &amp; pilih dosen validator artikel...">
+                                <option value="">— Pilih Dosen Validator —</option>
+                                <?php foreach ($dosen_list as $ds) : ?>
+                                    <option value="<?php echo esc_attr($ds['nama']); ?>" data-nip="<?php echo esc_attr($ds['nip']); ?>" data-unit="<?php echo esc_attr($ds['unit']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                         <div id="spd-slot-file-artikel"></div>
                     </div>
 
@@ -4985,6 +5216,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             setSelectValueWithFallback(document.getElementById('spd-penanggap2'), existing ? existing.penanggap_2 : '');
             document.getElementById('spd-judul-artikel').value = existing ? existing.judul_artikel : '';
             document.getElementById('spd-link-artikel').value = existing ? existing.link_artikel : '';
+            setSelectValueWithFallback(document.getElementById('spd-validator-artikel'), existing ? existing.validator_artikel : '');
 
             // Toggle disabled for locked records (exclude combobox search box)
             document.querySelectorAll('#ppb-spd-form input, #ppb-spd-form select, #ppb-spd-form textarea').forEach(function(inp){
@@ -5116,6 +5348,11 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                 showMsg(esc(audErr), 'err');
                 return;
             }
+            var validatorArtVal = String(document.getElementById('spd-validator-artikel').value || '').trim();
+            if (state.jenis === 'hasil' && !validatorArtVal) {
+                showMsg('Pilih <strong>Dosen Validator Artikel</strong> dari daftar dosen.', 'err');
+                return;
+            }
             if (!state.files.pas_foto || !state.files.pas_foto.url) {
                 showMsg('Pas Foto wajib diunggah (atau sertakan link Google Drive).', 'err');
                 return;
@@ -5161,6 +5398,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             fd.append('audiensi_json', JSON.stringify(auds));
             fd.append('judul_artikel', document.getElementById('spd-judul-artikel').value.trim());
             fd.append('link_artikel', document.getElementById('spd-link-artikel').value.trim());
+            fd.append('validator_artikel', state.jenis === 'hasil' ? validatorArtVal : '');
             fd.append('berkas_json', JSON.stringify(berkas));
             if (state.editToken) fd.append('edit_token', state.editToken);
             var otpIn = document.getElementById('spd-otp-code');
