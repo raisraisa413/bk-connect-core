@@ -1741,8 +1741,8 @@ function bk_enqueue_motion_engine_scripts() {
                 if (!navEl.querySelector('.bk-canvas-bottom-card')) {
                     var bottomCard = document.createElement('div');
                     bottomCard.className = 'bk-canvas-bottom-card';
-                    bottomCard.innerHTML = '<a href="https://bk-connect-fipunm.vercel.app/auth" target="_blank" rel="noopener" class="bk-canvas-portal-btn">' +
-                        'Masuk Portal BK Connect &rarr;' +
+                    bottomCard.innerHTML = '<a href="<?php echo esc_url(home_url('/sipadu/')); ?>" class="bk-canvas-portal-btn">' +
+                        'SI-PADU-BK (Pendaftaran Ujian) &rarr;' +
                     '</a>' +
                     '<div style="text-align:center;font-size:10.5px;color:rgba(255,255,255,0.55);line-height:1.5;margin-top:10px;">' +
                         'Jurusan Psikologi Pendidikan dan Bimbingan<br>Fakultas Ilmu Pendidikan &middot; Universitas Negeri Makassar' +

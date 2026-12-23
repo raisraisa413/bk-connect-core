@@ -1770,7 +1770,7 @@ function ppb_render_layanan_settings_page() {
                         <div class="ppb-sc-divider"></div>
 
                         <?php
-                        $sipadu_mode      = get_option('ppb_layanan_sipadu_mode', 'external');
+                        $sipadu_mode      = get_option('ppb_layanan_sipadu_mode', 'local');
                         $sipadu_local_url = get_option('ppb_layanan_sipadu_local_url', home_url('/sipadu/'));
                         ?>
                         <div class="ppb-sc-grid-2">
@@ -2417,19 +2417,18 @@ function ppb_render_layanan_settings_page() {
 
 if (!function_exists('ppb_get_active_sipadu_url')) {
 function ppb_get_active_sipadu_url() {
-    $fallback = 'https://bk-connect-fipunm.vercel.app/sipadu';
-    $mode     = get_option('ppb_layanan_sipadu_mode', 'external');
-    if ($mode === 'local') {
-        $local_raw = (string) get_option('ppb_layanan_sipadu_local_url', home_url('/sipadu/'));
-        $local_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($local_raw) : esc_url_raw($local_raw);
-        if ($local_url !== '') {
-            return $local_url;
+    $default_local = home_url('/sipadu/');
+    $mode          = get_option('ppb_layanan_sipadu_mode', 'local');
+    if ($mode === 'external') {
+        $ext_raw = (string) get_option('ppb_layanan_sipadu_url', '');
+        $ext_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($ext_raw) : esc_url_raw($ext_raw);
+        if ($ext_url !== '') {
+            return $ext_url;
         }
-        return home_url('/sipadu/');
     }
-    $ext_raw = (string) get_option('ppb_layanan_sipadu_url', $fallback);
-    $ext_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($ext_raw) : esc_url_raw($ext_raw);
-    return $ext_url !== '' ? $ext_url : $fallback;
+    $local_raw = (string) get_option('ppb_layanan_sipadu_local_url', $default_local);
+    $local_url = function_exists('ppb_clean_document_url') ? ppb_clean_document_url($local_raw) : esc_url_raw($local_raw);
+    return $local_url !== '' ? $local_url : $default_local;
 }
 }
 

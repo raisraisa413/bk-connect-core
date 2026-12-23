@@ -1971,12 +1971,12 @@ function ppb_shortcode_jadwal_ujian_list() {
                     Pendaftaran Ujian Terintegrasi di Portal SIPADU
                 </h3>
                 <p style="font-size:13px;color:rgba(255,255,255,0.85);line-height:1.6;margin:0;">
-                    Mahasiswa yang telah mendapatkan lembar persetujuan pembimbing dapat mengajukan berkas dan memilih slot ujian secara mandiri melalui modul SIPADU setelah masuk ke akun portal.
+                    Mahasiswa yang telah mendapatkan lembar persetujuan pembimbing dapat mengajukan berkas pendaftaran Ujian Proposal maupun Ujian Hasil secara daring melalui SI-PADU-BK.
                 </p>
             </div>
             <div>
-                <a href="https://bk-connect-fipunm.vercel.app/sipadu" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:9999px;background:#F5B82E;color:#0D3B22;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(245,184,46,0.4);transition:all 0.2s;">
-                    Masuk Portal SIPADU →
+                <a href="<?php echo esc_url(function_exists('ppb_get_active_sipadu_url') ? ppb_get_active_sipadu_url() : home_url('/sipadu/')); ?>" style="display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:9999px;background:#F5B82E;color:#0D3B22;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(245,184,46,0.4);transition:all 0.2s;">
+                    Buka SI-PADU-BK →
                 </a>
             </div>
         </div>
