@@ -2865,6 +2865,13 @@ if (!function_exists('ppb_render_sipadu_portal_shortcode')) {
 function ppb_render_sipadu_portal_shortcode($atts = []) {
     ppb_sipadu_maybe_install_table();
 
+    if (!defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+
+    $atts          = shortcode_atts(['hero' => '1'], $atts, 'ppb_sipadu_portal');
+    $show_hero     = !in_array(strtolower(trim((string) $atts['hero'])), ['0', 'false', 'no'], true);
+
     $settings      = ppb_sipadu_get_settings();
     $has_bridge    = ppb_sipadu_has_bridge($settings);
     $dosen_list    = ppb_sipadu_get_dosen_options();
@@ -2878,63 +2885,266 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
 
     ob_start();
     ?>
-    <div id="ppb-sipadu-app" class="ppb-spd-root">
+    <div id="ppb-sipadu-app" class="ppb-spd-root<?php echo $show_hero ? '' : ' is-embedded'; ?>">
         <style>
-            .ppb-spd-root { --spd-green:#0D3B22; --spd-green-h:#14532d; --spd-gold:#F5B82E; --spd-bg:#FAF8F5; --spd-border:#D4E3D8; font-family:'Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color:#1F2937; max-width:1080px; margin:0 auto; }
-            .ppb-spd-root * { box-sizing:border-box; }
-            .ppb-spd-hero { background:var(--spd-green); color:#fff; border-radius:20px; padding:28px 30px; margin-bottom:22px; position:relative; overflow:hidden; }
-            .ppb-spd-kicker { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--spd-gold); margin-bottom:6px; }
-            .ppb-spd-hero h2 { margin:0 0 6px; font-family:'Fraunces',Georgia,serif; font-size:clamp(24px,3.2vw,34px); color:#fff; line-height:1.2; }
-            .ppb-spd-hero p { margin:0; font-size:14px; color:rgba(255,255,255,.86); max-width:680px; }
-            .ppb-spd-nav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
-            .ppb-spd-tab { padding:10px 18px; border-radius:12px; border:1px solid var(--spd-border); background:#fff; color:#374151; font-weight:600; font-size:13px; cursor:pointer; transition:.15s; }
-            .ppb-spd-tab.is-active { background:var(--spd-green); color:var(--spd-gold); border-color:var(--spd-green); }
-            .ppb-spd-cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; }
-            @media (max-width:860px) { .ppb-spd-cards { grid-template-columns:1fr; } }
-            .ppb-spd-card { background:#fff; border:1px solid var(--spd-border); border-radius:20px; padding:24px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 6px 20px rgba(0,0,0,.04); }
-            .ppb-spd-card.is-locked { background:#f3f4f6; opacity:.78; }
-            .ppb-spd-card-ico { width:48px; height:48px; border-radius:14px; background:#ecfdf5; display:flex; align-items:center; justify-content:center; font-size:22px; margin-bottom:14px; }
-            .ppb-spd-card.is-locked .ppb-spd-card-ico { background:#e5e7eb; }
-            .ppb-spd-card h3 { margin:0 0 8px; font-size:18px; font-weight:700; color:#111827; }
-            .ppb-spd-card p { margin:0 0 18px; font-size:13px; color:#6b7280; line-height:1.6; }
-            .ppb-spd-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:11px 16px; border-radius:12px; border:0; background:var(--spd-green); color:#fff; font-weight:700; font-size:13px; cursor:pointer; text-decoration:none; transition:.15s; }
-            .ppb-spd-btn:hover { background:var(--spd-green-h); color:#fff; }
-            .ppb-spd-btn:disabled { opacity:.55; cursor:not-allowed; }
-            .ppb-spd-btn-outline { background:#fff; color:var(--spd-green); border:1px solid var(--spd-border); }
-            .ppb-spd-btn-outline:hover { background:#f0fdf4; color:var(--spd-green); }
-            .ppb-spd-btn-gold { background:var(--spd-gold); color:#111827; }
-            .ppb-spd-btn-gold:hover { background:#eab308; color:#111827; }
-            .ppb-spd-panel { background:#fff; border:1px solid var(--spd-border); border-radius:20px; padding:26px; box-shadow:0 6px 24px rgba(0,0,0,.04); }
-            .ppb-spd-sec { border-top:1px solid #e5e7eb; padding-top:20px; margin-top:20px; }
-            .ppb-spd-sec h3 { margin:0 0 12px; font-size:15px; font-weight:700; color:var(--spd-green); }
-            .ppb-spd-grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-            .ppb-spd-grid4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
-            @media (max-width:780px) { .ppb-spd-grid2, .ppb-spd-grid4 { grid-template-columns:1fr; } }
-            .ppb-spd-field { display:flex; flex-direction:column; gap:5px; }
-            .ppb-spd-field label { font-size:12px; font-weight:600; color:#4b5563; }
-            .ppb-spd-req { color:#dc2626; }
-            .ppb-spd-input, .ppb-spd-select, .ppb-spd-textarea { width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; background:#f9fafb; font-size:13px; color:#111827; font-family:inherit; }
-            .ppb-spd-input:focus, .ppb-spd-select:focus, .ppb-spd-textarea:focus { outline:none; border-color:var(--spd-green); background:#fff; box-shadow:0 0 0 3px rgba(13,59,34,.12); }
-            .ppb-spd-input:disabled, .ppb-spd-select:disabled, .ppb-spd-textarea:disabled { opacity:.65; cursor:not-allowed; }
-            .ppb-spd-upload { border:2px dashed #cbd5e1; border-radius:14px; padding:14px; background:#f8fafc; }
-            .ppb-spd-upload-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
-            .ppb-spd-upload-status { font-size:12px; color:#166534; margin-top:6px; word-break:break-word; }
-            .ppb-spd-alert { padding:12px 15px; border-radius:12px; font-size:13px; margin-bottom:16px; border:1px solid transparent; }
-            .ppb-spd-alert.err { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
-            .ppb-spd-alert.ok  { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
-            .ppb-spd-alert.info{ background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
-            .ppb-spd-badge-lock { display:inline-block; background:#e5e7eb; color:#4b5563; font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; float:right; }
-            .ppb-spd-multi-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; font-size:12px; margin-top:6px; }
-            .ppb-spd-hide { display:none !important; }
+            .ppb-spd-root {
+                --spd-green: var(--forest, #0D3B22);
+                --spd-green-h: var(--forest-mid, #185333);
+                --spd-gold: var(--gold, #F5B82E);
+                --spd-gold-h: var(--gold-hover, #FCD34D);
+                --spd-bg: var(--bg-canvas, #FAF8F5);
+                --spd-surface: var(--bg-surface, #FFFFFF);
+                --spd-subtle: var(--bg-subtle, #F3F0EA);
+                --spd-sage: var(--bg-sage, #E8F0EA);
+                --spd-sage-soft: var(--bg-sage-soft, #F2F6F3);
+                --spd-border: var(--border, #E6E2DA);
+                --spd-border-sage: var(--border-sage, #D4E3D8);
+                --spd-ink: var(--ink, #111827);
+                --spd-ink-2: var(--ink-2, #374151);
+                --spd-muted: var(--ink-muted, #6B7280);
+                --spd-r-sm: var(--r-sm, 6px);
+                --spd-r-md: var(--r-md, 10px);
+                --spd-r-lg: var(--r-lg, 14px);
+                --spd-shadow-xs: var(--shadow-xs, 0 1px 2px rgba(17, 24, 39, 0.04));
+                --spd-shadow-sm: var(--shadow-sm, 0 4px 16px -4px rgba(13, 59, 34, 0.08));
+                --spd-font-sans: var(--font-sans, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+                --spd-font-display: var(--font-display, 'Fraunces', Georgia, 'Times New Roman', serif);
+                --spd-font-mono: var(--font-mono, 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+                font-family: var(--spd-font-sans);
+                color: var(--spd-ink);
+                max-width: var(--max-w, 1160px);
+                margin: 0 auto;
+                line-height: 1.6;
+            }
+            .ppb-spd-root.is-embedded { max-width: 100%; margin: 0; }
+            .ppb-spd-root * { box-sizing: border-box; }
+            .ppb-spd-hero {
+                background: radial-gradient(ellipse at 88% 15%, rgba(245, 184, 46, 0.14), transparent 52%), var(--spd-green);
+                color: #fff;
+                border-radius: var(--spd-r-lg);
+                border-bottom: 3px solid var(--spd-gold);
+                padding: clamp(24px, 3.5vw, 36px) clamp(22px, 3.5vw, 34px);
+                margin-bottom: 24px;
+                position: relative;
+                overflow: hidden;
+            }
+            .ppb-spd-kicker {
+                display: inline-block;
+                font-family: var(--spd-font-mono);
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: 0.07em;
+                text-transform: uppercase;
+                color: var(--spd-gold);
+                margin-bottom: 8px;
+            }
+            .ppb-spd-hero h2 {
+                margin: 0 0 8px;
+                font-family: var(--spd-font-display);
+                font-weight: 500;
+                letter-spacing: -0.02em;
+                font-size: clamp(24px, 3.2vw, 34px);
+                color: #fff;
+                line-height: 1.2;
+            }
+            .ppb-spd-hero p { margin: 0; font-size: 14.5px; color: rgba(255, 255, 255, 0.84); max-width: 66ch; }
+            .ppb-spd-nav {
+                display: inline-flex;
+                gap: 6px;
+                flex-wrap: wrap;
+                padding: 5px;
+                background: var(--spd-subtle);
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-md);
+                margin-bottom: 22px;
+            }
+            .ppb-spd-tab {
+                padding: 9px 18px;
+                border-radius: calc(var(--spd-r-md) - 3px);
+                border: 1px solid transparent;
+                background: transparent;
+                color: var(--spd-ink-2);
+                font-family: var(--spd-font-sans);
+                font-weight: 600;
+                font-size: 13px;
+                cursor: pointer;
+                transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+            }
+            .ppb-spd-tab:hover { color: var(--spd-green); background: rgba(255, 255, 255, 0.65); }
+            .ppb-spd-tab.is-active {
+                background: var(--spd-green);
+                color: var(--spd-gold);
+                border-color: var(--spd-green);
+                box-shadow: var(--spd-shadow-xs);
+            }
+            .ppb-spd-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+            @media (max-width: 860px) { .ppb-spd-cards { grid-template-columns: 1fr; } }
+            .ppb-spd-card {
+                background: var(--spd-surface);
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-lg);
+                padding: 26px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                box-shadow: var(--spd-shadow-xs);
+                transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            }
+            .ppb-spd-card:not(.is-locked):hover {
+                transform: translateY(-2px);
+                box-shadow: var(--spd-shadow-sm);
+                border-color: var(--spd-border-sage);
+            }
+            .ppb-spd-card.is-locked { background: var(--spd-subtle); border-style: dashed; opacity: 0.85; }
+            .ppb-spd-card-ico {
+                width: 46px;
+                height: 46px;
+                border-radius: var(--spd-r-md);
+                background: var(--spd-sage);
+                border: 1px solid var(--spd-border-sage);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 20px;
+                margin-bottom: 16px;
+            }
+            .ppb-spd-card.is-locked .ppb-spd-card-ico { background: #E5E2DC; border-color: #D5D0C6; }
+            .ppb-spd-card h3 {
+                margin: 0 0 8px;
+                font-family: var(--spd-font-display);
+                font-size: 20px;
+                font-weight: 500;
+                letter-spacing: -0.015em;
+                color: var(--spd-ink);
+                line-height: 1.25;
+            }
+            .ppb-spd-card p { margin: 0 0 20px; font-size: 13.5px; color: var(--spd-muted); line-height: 1.6; }
+            .ppb-spd-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                width: 100%;
+                padding: 11px 18px;
+                border-radius: var(--spd-r-md);
+                border: 1px solid transparent;
+                background: var(--spd-green);
+                color: #fff;
+                font-family: var(--spd-font-sans);
+                font-weight: 600;
+                font-size: 13.5px;
+                cursor: pointer;
+                text-decoration: none;
+                transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+            }
+            .ppb-spd-btn:hover { background: var(--spd-green-h); color: #fff; }
+            .ppb-spd-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+            .ppb-spd-btn-outline { background: var(--spd-surface); color: var(--spd-green); border-color: var(--spd-border-sage); }
+            .ppb-spd-btn-outline:hover { background: var(--spd-sage-soft); border-color: var(--spd-green); color: var(--spd-green); }
+            .ppb-spd-btn-gold { background: var(--spd-gold); color: var(--spd-ink); }
+            .ppb-spd-btn-gold:hover { background: var(--spd-gold-h); color: var(--spd-ink); }
+            .ppb-spd-panel {
+                background: var(--spd-surface);
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-lg);
+                padding: clamp(20px, 3vw, 30px);
+                box-shadow: var(--spd-shadow-xs);
+            }
+            .ppb-spd-panel h2 {
+                font-family: var(--spd-font-display);
+                font-weight: 500;
+                letter-spacing: -0.015em;
+                color: var(--spd-ink);
+            }
+            .ppb-spd-sec { border-top: 1px solid var(--spd-border); padding-top: 22px; margin-top: 22px; }
+            .ppb-spd-sec h3 {
+                margin: 0 0 14px;
+                font-family: var(--spd-font-display);
+                font-size: 17px;
+                font-weight: 500;
+                color: var(--spd-green);
+                letter-spacing: -0.01em;
+            }
+            .ppb-spd-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+            .ppb-spd-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+            @media (max-width: 780px) { .ppb-spd-grid2, .ppb-spd-grid4 { grid-template-columns: 1fr; } }
+            .ppb-spd-field { display: flex; flex-direction: column; gap: 6px; }
+            .ppb-spd-field label { font-size: 12.5px; font-weight: 600; color: var(--spd-ink-2); }
+            .ppb-spd-req { color: #b91c1c; }
+            .ppb-spd-input, .ppb-spd-select, .ppb-spd-textarea {
+                width: 100%;
+                padding: 10px 12px;
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-sm);
+                background: var(--spd-bg);
+                font-size: 13.5px;
+                color: var(--spd-ink);
+                font-family: var(--spd-font-sans);
+                transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .ppb-spd-input:focus, .ppb-spd-select:focus, .ppb-spd-textarea:focus {
+                outline: none;
+                border-color: var(--spd-green);
+                background: var(--spd-surface);
+                box-shadow: 0 0 0 3px rgba(13, 59, 34, 0.10);
+            }
+            .ppb-spd-input:disabled, .ppb-spd-select:disabled, .ppb-spd-textarea:disabled { opacity: 0.65; cursor: not-allowed; }
+            .ppb-spd-upload {
+                border: 1.5px dashed var(--spd-border-sage);
+                border-radius: var(--spd-r-md);
+                padding: 14px;
+                background: var(--spd-sage-soft);
+            }
+            .ppb-spd-upload-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+            .ppb-spd-upload-status { font-size: 12px; color: var(--spd-green); margin-top: 6px; word-break: break-word; }
+            .ppb-spd-alert {
+                padding: 12px 16px;
+                border-radius: var(--spd-r-md);
+                font-size: 13.5px;
+                margin-bottom: 16px;
+                border: 1px solid transparent;
+            }
+            .ppb-spd-alert.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+            .ppb-spd-alert.ok  { background: var(--spd-sage-soft); border-color: var(--spd-border-sage); color: var(--spd-green); }
+            .ppb-spd-alert.info{ background: var(--spd-subtle); border-color: var(--spd-border); border-left: 3px solid var(--spd-gold); color: var(--spd-ink-2); }
+            .ppb-spd-badge-lock {
+                display: inline-block;
+                background: #E5E2DC;
+                color: var(--spd-ink-2);
+                font-family: var(--spd-font-mono);
+                font-size: 10.5px;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                padding: 3px 9px;
+                border-radius: 9999px;
+                float: right;
+            }
+            .ppb-spd-multi-item {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                padding: 8px 11px;
+                background: var(--spd-surface);
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-sm);
+                font-size: 12px;
+                margin-top: 6px;
+            }
+            .ppb-spd-hide { display: none !important; }
+            #ppb-spd-track-code, #spd-nim, #spd-angkatan, #spd-otp-code { font-family: var(--spd-font-mono); }
         </style>
 
+        <?php if ($show_hero) : ?>
         <div class="ppb-spd-hero">
             <span class="ppb-spd-kicker">Sistem Pendataan Terpadu &bull; Prodi BK FIP UNM</span>
             <h2>SI-PADU-BK</h2>
             <p>Lengkapi persyaratan akademik pendaftaran <strong>Ujian Proposal</strong> dan <strong>Ujian Hasil</strong>. Berkas diunggah ke Google Drive jurusan secara otomatis tanpa membebani server website.</p>
         </div>
+        <?php endif; ?>
 
-        <div class="ppb-spd-nav">
+        <div class="ppb-spd-nav" role="tablist" aria-label="Menu SI-PADU-BK">
             <button type="button" class="ppb-spd-tab is-active" data-view="home">🏠 Menu Utama</button>
             <button type="button" class="ppb-spd-tab" data-view="track">🔎 Lacak, Edit &amp; Revisi</button>
         </div>
@@ -3073,12 +3283,12 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                         </div>
 
                         <?php if ($require_otp) : ?>
-                        <div id="spd-otp-wrap" style="margin-top:14px;padding:12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;">
-                            <div style="font-size:12px;font-weight:600;color:#1e40af;margin-bottom:8px;">Verifikasi OTP Email (Wajib untuk pengajuan baru)</div>
+                        <div id="spd-otp-wrap" style="margin-top:14px;padding:12px 14px;border:1px solid var(--spd-border-sage,#D4E3D8);background:var(--spd-sage-soft,#F2F6F3);border-radius:var(--spd-r-md,10px);">
+                            <div style="font-size:12px;font-weight:600;color:var(--spd-green,#0D3B22);margin-bottom:8px;">Verifikasi OTP Email (Wajib untuk pengajuan baru)</div>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                                 <button type="button" class="ppb-spd-btn ppb-spd-btn-outline" id="spd-send-otp-btn" style="width:auto;padding:8px 14px;">Kirim Kode OTP</button>
                                 <input type="text" id="spd-otp-code" class="ppb-spd-input" maxlength="6" placeholder="6 digit OTP" style="max-width:160px;">
-                                <span id="spd-otp-status" style="font-size:12px;color:#1e3a8a;"></span>
+                                <span id="spd-otp-status" style="font-size:12px;color:var(--spd-green,#0D3B22);"></span>
                             </div>
                         </div>
                         <?php endif; ?>
@@ -3695,9 +3905,9 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                                     ? '<div class="ppb-spd-alert err">⚠️ <strong>Perlu Revisi</strong> (buka detail dengan Token Edit / OTP untuk melihat catatan &amp; memperbaiki)</div>'
                                     : '<div class="ppb-spd-alert info">⏳ <strong>Menunggu Review Admin</strong></div>');
                             out.innerHTML = smBadge +
-                                '<div style="border:1px solid #e5e7eb;border-radius:14px;padding:16px;font-size:13px;">' +
+                                '<div style="border:1px solid var(--spd-border,#E6E2DA);background:var(--spd-bg,#FAF8F5);border-radius:var(--spd-r-md,10px);padding:16px;font-size:13px;">' +
                                 '<div><strong>' + esc(sm.nama_masked) + '</strong> (' + esc(sm.nim) + ') &bull; ' + (sm.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + '</div>' +
-                                '<div style="margin:6px 0 12px;color:#6b7280;">Untuk alasan privasi, biodata, link berkas, dan tombol edit disembunyikan. Masukkan <strong>Token Edit</strong> di atas atau minta OTP ke email terdaftar (<code>' + esc(sm.email_masked) + '</code>):</div>' +
+                                '<div style="margin:6px 0 12px;color:var(--spd-muted,#6B7280);">Untuk alasan privasi, biodata, link berkas, dan tombol edit disembunyikan. Masukkan <strong>Token Edit</strong> di atas atau minta OTP ke email terdaftar (<code>' + esc(sm.email_masked) + '</code>):</div>' +
                                 '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
                                 '<button type="button" class="ppb-spd-btn ppb-spd-btn-outline" id="ppb-spd-trk-send-otp" style="width:auto;padding:8px 14px;">Kirim OTP ke Email</button>' +
                                 '<input type="text" id="ppb-spd-trk-otp" class="ppb-spd-input" maxlength="6" placeholder="6 digit OTP" style="max-width:140px;">' +
@@ -3705,7 +3915,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                                 '</div><div id="ppb-spd-trk-otp-msg" style="font-size:12px;margin-top:8px;"></div></div>';
                             document.getElementById('ppb-spd-trk-send-otp').addEventListener('click', function(){
                                 var m = document.getElementById('ppb-spd-trk-otp-msg');
-                                m.style.color = '#1e3a8a';
+                                m.style.color = '#0D3B22';
                                 m.textContent = 'Mengirim OTP...';
                                 var ofd = new FormData();
                                 ofd.append('action', 'ppb_sipadu_send_otp');
