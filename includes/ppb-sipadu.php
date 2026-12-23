@@ -1930,6 +1930,75 @@ function ppb_sipadu_handle_export_csv() {
 }
 add_action('admin_post_ppb_sipadu_export_csv', 'ppb_sipadu_handle_export_csv');
 
+if (!function_exists('ppb_sipadu_handle_export_partisipasi_csv')) {
+function ppb_sipadu_handle_export_partisipasi_csv() {
+    if (!current_user_can(ppb_sipadu_admin_cap())) {
+        wp_die('Akses ditolak.');
+    }
+    check_admin_referer('ppb_sipadu_export_partisipasi_nonce');
+
+    $p_jenis  = sanitize_key(wp_unslash($_GET['p_jenis'] ?? ''));
+    if (!in_array($p_jenis, ['proposal', 'hasil'], true)) $p_jenis = '';
+    $p_scope  = sanitize_key(wp_unslash($_GET['p_scope'] ?? 'approved'));
+    if (!in_array($p_scope, ['approved', 'all'], true)) $p_scope = 'approved';
+    $p_approved_only = ($p_scope === 'approved');
+    $p_search = trim(sanitize_text_field(wp_unslash($_GET['ps'] ?? '')));
+
+    $p_data  = ppb_sipadu_get_participation_counts($p_jenis, '', $p_approved_only);
+    $p_stats = $p_data['stats'];
+    $p_rows  = [];
+    foreach ($p_stats as $nim_k => $st) {
+        $nama_mhs = '';
+        if (function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+            $m = ppb_surat_lookup_mahasiswa_by_nim($nim_k);
+            if (!empty($m['found'])) {
+                $nama_mhs = (string) ($m['nama'] ?? '');
+            }
+        }
+        if ($p_search !== '') {
+            $needle = mb_strtolower($p_search);
+            if (strpos(mb_strtolower($nim_k), $needle) === false && strpos(mb_strtolower($nama_mhs), $needle) === false) {
+                continue;
+            }
+        }
+        $st['nama'] = $nama_mhs;
+        $p_rows[] = $st;
+    }
+    usort($p_rows, function ($a, $b) {
+        if ($b['total'] !== $a['total']) return $b['total'] - $a['total'];
+        return strcmp($a['nim'], $b['nim']);
+    });
+
+    $fname = sprintf('rekap_partisipasi_sipadu_%s_%s.csv', $p_approved_only ? 'resmi' : 'semua', date('Ymd_His'));
+    nocache_headers();
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $fname . '"');
+
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['No', 'NIM', 'Nama Mahasiswa', 'Notulen', 'Audiensi', 'Total', 'Riwayat Ujian']);
+    foreach ($p_rows as $i => $pr) {
+        $ev_txt = [];
+        foreach ($pr['events'] as $ev) {
+            $tag = !empty($ev['is_locked']) ? '[Resmi]' : '[Pending]';
+            $ev_txt[] = $tag . ' ' . $ev['role'] . ' (' . ($ev['jenis'] === 'proposal' ? 'Proposal' : 'Hasil') . ' - ' . $ev['owner_nama'] . ' / ' . $ev['tracking_code'] . ')';
+        }
+        fputcsv($out, array_map('ppb_sipadu_csv_cell', [
+            $i + 1,
+            $pr['nim'],
+            $pr['nama'],
+            (int) $pr['notulen'],
+            (int) $pr['audiensi'],
+            (int) $pr['total'],
+            implode('; ', $ev_txt),
+        ]));
+    }
+    fclose($out);
+    exit;
+}
+}
+add_action('admin_post_ppb_sipadu_export_partisipasi_csv', 'ppb_sipadu_handle_export_partisipasi_csv');
+
 if (!function_exists('ppb_sipadu_ajax_test_bridge')) {
 function ppb_sipadu_ajax_test_bridge() {
     if (!current_user_can('manage_options')) {
@@ -2858,6 +2927,14 @@ function ppb_render_sipadu_admin_page() {
                     </div>
                 </div>
                 <div class="ppb-sc-card-body">
+                    <?php
+                    $part_csv_url = wp_nonce_url(add_query_arg([
+                        'action'  => 'ppb_sipadu_export_partisipasi_csv',
+                        'p_scope' => $p_scope,
+                        'p_jenis' => $p_jenis,
+                        'ps'      => $p_search,
+                    ], admin_url('admin-post.php')), 'ppb_sipadu_export_partisipasi_nonce');
+                    ?>
                     <form method="get" action="" class="ppb-spd-filter-bar" style="margin-bottom:14px;">
                         <input type="hidden" name="page" value="ppb-sipadu-manager">
                         <input type="hidden" name="tab" value="partisipasi">
@@ -2874,6 +2951,7 @@ function ppb_render_sipadu_admin_page() {
                             </select>
                             <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline">Filter</button>
                         </div>
+                        <a href="<?php echo esc_url($part_csv_url); ?>" class="ppb-sc-btn ppb-sc-btn-gold">📥 Export CSV Partisipasi</a>
                     </form>
 
                     <div class="ppb-spd-table-wrap">
@@ -2902,14 +2980,15 @@ function ppb_render_sipadu_admin_page() {
                                     <td style="text-align:center;"><strong><?php echo (int) $pr['total']; ?>×</strong></td>
                                     <td style="font-size:11.5px;color:#52525b;max-width:360px;">
                                         <?php
-                                        $ev_labels = [];
-                                        foreach (array_slice($pr['events'], 0, 5) as $ev) {
+                                        $format_ev = function ($ev) {
                                             $st_tag = !empty($ev['is_locked']) ? '<span style="color:#15803d;font-weight:600;">[Resmi]</span>' : '<span style="color:#b45309;font-weight:600;">[Pending]</span>';
-                                            $ev_labels[] = $st_tag . ' ' . esc_html($ev['role'] . ' (' . ($ev['jenis'] === 'proposal' ? 'Proposal' : 'Hasil') . ' — ' . $ev['owner_nama'] . ')');
-                                        }
-                                        echo implode('<br>', $ev_labels);
+                                            return $st_tag . ' ' . esc_html($ev['role'] . ' (' . ($ev['jenis'] === 'proposal' ? 'Proposal' : 'Hasil') . ' — ' . $ev['owner_nama'] . ')');
+                                        };
+                                        $ev_first = array_map($format_ev, array_slice($pr['events'], 0, 5));
+                                        echo implode('<br>', $ev_first);
                                         if (count($pr['events']) > 5) {
-                                            echo '<br><span style="color:#71717a;">+ ' . (int) (count($pr['events']) - 5) . ' lainnya</span>';
+                                            $ev_rest = array_map($format_ev, array_slice($pr['events'], 5));
+                                            echo '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#0D3B22;font-weight:600;">+ ' . (int) count($ev_rest) . ' riwayat lainnya</summary><div style="margin-top:4px;">' . implode('<br>', $ev_rest) . '</div></details>';
                                         }
                                         ?>
                                     </td>
@@ -3054,6 +3133,18 @@ function ppb_render_sipadu_admin_page() {
                                             <strong><?php echo esc_html($r['nama']); ?></strong><br>
                                             <span style="font-size:12px;color:#52525b;font-family:monospace;"><?php echo esc_html($r['nim']); ?> &bull; <?php echo (int) $r['angkatan']; ?></span><br>
                                             <span style="font-size:11px;color:#71717a;font-family:monospace;"><?php echo esc_html($r['tracking_code']); ?></span>
+                                            <?php
+                                            $own_nim_key = ppb_sipadu_clean_nim($r['nim']);
+                                            $own_p       = $adm_part_counts[$own_nim_key] ?? null;
+                                            $own_not     = is_array($own_p) ? (int) $own_p['notulen'] : 0;
+                                            $own_aud     = is_array($own_p) ? (int) $own_p['audiensi'] : 0;
+                                            $own_url     = admin_url('admin.php?page=ppb-sipadu-manager&tab=partisipasi&ps=' . rawurlencode($own_nim_key));
+                                            ?>
+                                            <div style="margin-top:4px;">
+                                                <a href="<?php echo esc_url($own_url); ?>" style="font-size:11px;color:#0D3B22;text-decoration:none;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:999px;padding:1px 7px;display:inline-block;" title="Lihat riwayat lengkap partisipasi mahasiswa ini">
+                                                    Notulen: <?php echo $own_not; ?>× &bull; Audiensi: <?php echo $own_aud; ?>×
+                                                </a>
+                                            </div>
                                         </td>
                                         <td style="max-width:340px;">
                                             <div style="font-weight:500;margin-bottom:4px;"><?php echo esc_html($r['judul']); ?></div>
