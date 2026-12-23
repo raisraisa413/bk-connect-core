@@ -466,11 +466,14 @@ function ppb_sipadu_is_nim_format($val) {
 }
 
 if (!function_exists('ppb_sipadu_get_participation_counts')) {
-function ppb_sipadu_get_participation_counts($filter_jenis = '', $exclude_tracking_code = '') {
+function ppb_sipadu_get_participation_counts($filter_jenis = '', $exclude_tracking_code = '', $approved_only = true) {
     global $wpdb;
     $table = ppb_sipadu_table_name();
     $where = [];
     $params = [];
+    if ($approved_only) {
+        $where[] = 'is_locked = 1';
+    }
     if ($filter_jenis === 'proposal' || $filter_jenis === 'hasil') {
         $where[]  = 'jenis = %s';
         $params[] = $filter_jenis;
@@ -479,7 +482,7 @@ function ppb_sipadu_get_participation_counts($filter_jenis = '', $exclude_tracki
         $where[]  = 'tracking_code <> %s';
         $params[] = strtoupper(trim((string) $exclude_tracking_code));
     }
-    $sql = "SELECT tracking_code, jenis, nim, nama, notulen, audiensi_json, created_at FROM {$table}";
+    $sql = "SELECT tracking_code, jenis, nim, nama, notulen, audiensi_json, status, is_locked, created_at FROM {$table}";
     if (!empty($where)) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
     }
@@ -490,10 +493,13 @@ function ppb_sipadu_get_participation_counts($filter_jenis = '', $exclude_tracki
     $legacy_non_nim = 0;
     if (is_array($rows)) {
         foreach ($rows as $r) {
+            $is_row_approved = !empty($r['is_locked']);
             $meta = [
                 'tracking_code' => (string) ($r['tracking_code'] ?? ''),
                 'jenis'         => (string) ($r['jenis'] ?? ''),
                 'owner_nama'    => (string) ($r['nama'] ?? ''),
+                'status'        => (string) ($r['status'] ?? ''),
+                'is_locked'     => $is_row_approved ? 1 : 0,
                 'created_at'    => (string) ($r['created_at'] ?? ''),
             ];
 
@@ -544,57 +550,73 @@ function ppb_sipadu_get_participation_counts($filter_jenis = '', $exclude_tracki
 }
 
 if (!function_exists('ppb_sipadu_get_nim_participation')) {
-function ppb_sipadu_get_nim_participation($nim, $exclude_tracking_code = '') {
+function ppb_sipadu_get_nim_participation($nim, $exclude_tracking_code = '', $approved_only = true) {
     global $wpdb;
     $nim_clean = ppb_sipadu_clean_nim($nim);
     if (!ppb_sipadu_is_nim_format($nim_clean)) {
-        return ['notulen' => 0, 'audiensi' => 0, 'total' => 0];
+        return ['notulen' => 0, 'audiensi' => 0, 'total' => 0, 'pending_total' => 0];
     }
     $table = ppb_sipadu_table_name();
     $excl  = strtoupper(trim((string) $exclude_tracking_code));
+    $like_pat = '%' . $wpdb->esc_like($nim_clean) . '%';
+
+    $where_not = ['notulen = %s'];
+    $params_not = [$nim_clean];
+    $where_aud = ['audiensi_json LIKE %s'];
+    $params_aud = [$like_pat];
 
     if ($excl !== '') {
-        $notulen_cnt = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$table} WHERE notulen = %s AND tracking_code <> %s",
-            $nim_clean,
-            $excl
-        ));
-        $like_pat = '%' . $wpdb->esc_like($nim_clean) . '%';
-        $aud_rows = $wpdb->get_col($wpdb->prepare(
-            "SELECT audiensi_json FROM {$table} WHERE audiensi_json LIKE %s AND tracking_code <> %s",
-            $like_pat,
-            $excl
-        ));
-    } else {
-        $notulen_cnt = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$table} WHERE notulen = %s",
-            $nim_clean
-        ));
-        $like_pat = '%' . $wpdb->esc_like($nim_clean) . '%';
-        $aud_rows = $wpdb->get_col($wpdb->prepare(
-            "SELECT audiensi_json FROM {$table} WHERE audiensi_json LIKE %s",
-            $like_pat
-        ));
+        $where_not[]  = 'tracking_code <> %s';
+        $params_not[] = $excl;
+        $where_aud[]  = 'tracking_code <> %s';
+        $params_aud[] = $excl;
     }
 
-    $audiensi_cnt = 0;
+    $not_rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT is_locked FROM {$table} WHERE " . implode(' AND ', $where_not),
+        $params_not
+    ), ARRAY_A);
+    $aud_rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT audiensi_json, is_locked FROM {$table} WHERE " . implode(' AND ', $where_aud),
+        $params_aud
+    ), ARRAY_A);
+
+    $notulen_ok = 0;
+    $notulen_pending = 0;
+    if (is_array($not_rows)) {
+        foreach ($not_rows as $nr) {
+            if (!empty($nr['is_locked'])) $notulen_ok++;
+            else $notulen_pending++;
+        }
+    }
+
+    $audiensi_ok = 0;
+    $audiensi_pending = 0;
     if (is_array($aud_rows)) {
-        foreach ($aud_rows as $aj) {
-            $arr = json_decode((string) $aj, true);
+        foreach ($aud_rows as $ar) {
+            $arr = json_decode((string) ($ar['audiensi_json'] ?? '[]'), true);
             if (!is_array($arr)) continue;
+            $matched = false;
             foreach ($arr as $a) {
                 if (ppb_sipadu_clean_nim((string) $a) === $nim_clean) {
-                    $audiensi_cnt++;
+                    $matched = true;
                     break;
                 }
+            }
+            if ($matched) {
+                if (!empty($ar['is_locked'])) $audiensi_ok++;
+                else $audiensi_pending++;
             }
         }
     }
 
+    $not_cnt = $approved_only ? $notulen_ok : ($notulen_ok + $notulen_pending);
+    $aud_cnt = $approved_only ? $audiensi_ok : ($audiensi_ok + $audiensi_pending);
     return [
-        'notulen'  => $notulen_cnt,
-        'audiensi' => $audiensi_cnt,
-        'total'    => $notulen_cnt + $audiensi_cnt,
+        'notulen'       => $not_cnt,
+        'audiensi'      => $aud_cnt,
+        'total'         => $not_cnt + $aud_cnt,
+        'pending_total' => $notulen_pending + $audiensi_pending,
     ];
 }
 }
@@ -622,7 +644,7 @@ function ppb_sipadu_resolve_participant_label($val, array $all_counts = [], $wit
     if ($with_counts) {
         $c = $all_counts[$clean] ?? null;
         if (is_array($c)) {
-            $label .= sprintf(' (Notulen: %d× · Audiensi: %d×)', (int) $c['notulen'], (int) $c['audiensi']);
+            $label .= sprintf(' (Resmi: Notulen %d× · Audiensi %d×)', (int) $c['notulen'], (int) $c['audiensi']);
         }
     }
     return $label;
@@ -652,7 +674,7 @@ function ppb_sipadu_ajax_lookup_nim() {
         }
     }
 
-    $cnt = ppb_sipadu_get_nim_participation($nim_clean, $excl);
+    $cnt = ppb_sipadu_get_nim_participation($nim_clean, $excl, true);
     wp_send_json_success([
         'nim'              => $nim_clean,
         'found'            => $found,
@@ -661,6 +683,7 @@ function ppb_sipadu_ajax_lookup_nim() {
         'notulen_count'    => (int) $cnt['notulen'],
         'audiensi_count'   => (int) $cnt['audiensi'],
         'total_count'      => (int) $cnt['total'],
+        'pending_total'    => (int) $cnt['pending_total'],
     ]);
 }
 }
@@ -2780,8 +2803,11 @@ function ppb_render_sipadu_admin_page() {
         <?php elseif ($active_tab === 'partisipasi') :
             $p_jenis  = sanitize_key(wp_unslash($_GET['p_jenis'] ?? ''));
             if (!in_array($p_jenis, ['proposal', 'hasil'], true)) $p_jenis = '';
+            $p_scope  = sanitize_key(wp_unslash($_GET['p_scope'] ?? 'approved'));
+            if (!in_array($p_scope, ['approved', 'all'], true)) $p_scope = 'approved';
+            $p_approved_only = ($p_scope === 'approved');
             $p_search = trim(sanitize_text_field(wp_unslash($_GET['ps'] ?? '')));
-            $p_data   = ppb_sipadu_get_participation_counts($p_jenis);
+            $p_data   = ppb_sipadu_get_participation_counts($p_jenis, '', $p_approved_only);
             $p_stats  = $p_data['stats'];
             $p_legacy = (int) $p_data['legacy_non_nim'];
 
@@ -2813,9 +2839,9 @@ function ppb_render_sipadu_admin_page() {
             });
         ?>
             <div class="ppb-spd-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));">
-                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Mahasiswa (NIM) Tercatat</div><div class="ppb-spd-kpi-val"><?php echo count($p_stats); ?></div></div>
-                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Keikutsertaan Notulen</div><div class="ppb-spd-kpi-val" style="color:#0D3B22;"><?php echo $tot_not_slots; ?>×</div></div>
-                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Keikutsertaan Audiensi</div><div class="ppb-spd-kpi-val" style="color:#1d4ed8;"><?php echo $tot_aud_slots; ?>×</div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Mahasiswa (NIM) <?php echo $p_approved_only ? 'Disetujui' : 'Tercatat'; ?></div><div class="ppb-spd-kpi-val"><?php echo count($p_stats); ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Notulen <?php echo $p_approved_only ? '(Resmi)' : '(Semua)'; ?></div><div class="ppb-spd-kpi-val" style="color:#0D3B22;"><?php echo $tot_not_slots; ?>×</div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Audiensi <?php echo $p_approved_only ? '(Resmi)' : '(Semua)'; ?></div><div class="ppb-spd-kpi-val" style="color:#1d4ed8;"><?php echo $tot_aud_slots; ?>×</div></div>
             </div>
 
             <?php if ($p_legacy > 0) : ?>
@@ -2828,7 +2854,7 @@ function ppb_render_sipadu_admin_page() {
                 <div class="ppb-sc-card-header">
                     <div>
                         <h2 class="ppb-sc-card-title">Rekap Partisipasi Notulen &amp; Audiensi (berdasarkan NIM)</h2>
-                        <p class="ppb-sc-card-desc">Menghitung berapa kali setiap mahasiswa tercatat sebagai <strong>Notulen</strong> atau <strong>Audiensi</strong> pada pendaftaran Ujian Proposal dan Ujian Hasil.</p>
+                        <p class="ppb-sc-card-desc">Secara default <strong>hanya pengajuan yang sudah Disetujui &amp; Dikunci Admin</strong> yang dihitung sebagai partisipasi resmi Notulen dan Audiensi.</p>
                     </div>
                 </div>
                 <div class="ppb-sc-card-body">
@@ -2837,6 +2863,10 @@ function ppb_render_sipadu_admin_page() {
                         <input type="hidden" name="tab" value="partisipasi">
                         <div class="ppb-spd-filter-group">
                             <input type="search" name="ps" value="<?php echo esc_attr($p_search); ?>" placeholder="Cari NIM atau nama mahasiswa..." class="ppb-sc-input" style="min-width:240px;">
+                            <select name="p_scope" class="ppb-sc-select">
+                                <option value="approved" <?php selected($p_scope, 'approved'); ?>>Hanya Disetujui Admin (Resmi)</option>
+                                <option value="all" <?php selected($p_scope, 'all'); ?>>Semua Status (termasuk Menunggu/Revisi)</option>
+                            </select>
                             <select name="p_jenis" class="ppb-sc-select">
                                 <option value="">Semua Jenis Ujian</option>
                                 <option value="proposal" <?php selected($p_jenis, 'proposal'); ?>>Ujian Proposal</option>
@@ -2861,7 +2891,7 @@ function ppb_render_sipadu_admin_page() {
                             </thead>
                             <tbody>
                             <?php if (empty($p_rows)) : ?>
-                                <tr><td colspan="7" style="text-align:center;padding:30px;color:#71717a;">Belum ada data partisipasi berbasis NIM yang cocok.</td></tr>
+                                <tr><td colspan="7" style="text-align:center;padding:30px;color:#71717a;">Belum ada data partisipasi <?php echo $p_approved_only ? 'yang sudah disetujui admin' : 'berbasis NIM yang cocok'; ?>.</td></tr>
                             <?php else : foreach ($p_rows as $pi => $pr) : ?>
                                 <tr>
                                     <td><?php echo (int) ($pi + 1); ?></td>
@@ -2870,11 +2900,12 @@ function ppb_render_sipadu_admin_page() {
                                     <td style="text-align:center;"><span class="ppb-spd-chip wait"><?php echo (int) $pr['notulen']; ?>×</span></td>
                                     <td style="text-align:center;"><span class="ppb-spd-chip ok"><?php echo (int) $pr['audiensi']; ?>×</span></td>
                                     <td style="text-align:center;"><strong><?php echo (int) $pr['total']; ?>×</strong></td>
-                                    <td style="font-size:11.5px;color:#52525b;max-width:340px;">
+                                    <td style="font-size:11.5px;color:#52525b;max-width:360px;">
                                         <?php
                                         $ev_labels = [];
                                         foreach (array_slice($pr['events'], 0, 5) as $ev) {
-                                            $ev_labels[] = esc_html($ev['role'] . ' (' . ($ev['jenis'] === 'proposal' ? 'Proposal' : 'Hasil') . ' — ' . $ev['owner_nama'] . ')');
+                                            $st_tag = !empty($ev['is_locked']) ? '<span style="color:#15803d;font-weight:600;">[Resmi]</span>' : '<span style="color:#b45309;font-weight:600;">[Pending]</span>';
+                                            $ev_labels[] = $st_tag . ' ' . esc_html($ev['role'] . ' (' . ($ev['jenis'] === 'proposal' ? 'Proposal' : 'Hasil') . ' — ' . $ev['owner_nama'] . ')');
                                         }
                                         echo implode('<br>', $ev_labels);
                                         if (count($pr['events']) > 5) {
@@ -4344,7 +4375,7 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             var cacheKey = raw + '|' + (state.trackingCode || '');
             function renderRes(d){
                 if (!d) return;
-                var partTxt = 'Notulen: ' + d.notulen_count + '× · Audiensi: ' + d.audiensi_count + '×';
+                var partTxt = 'Resmi: Notulen ' + d.notulen_count + '× · Audiensi ' + d.audiensi_count + '×' + (d.pending_total > 0 ? ' · ' + d.pending_total + ' menunggu review' : '');
                 if (d.found) {
                     setNimHint(hintEl, '✅ ' + d.nama + ' (' + partTxt + ')', 'is-ok');
                 } else if (d.lookup_available) {
