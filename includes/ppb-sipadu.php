@@ -16,6 +16,10 @@ if (!defined('ABSPATH')) {
 
 define('PPB_SIPADU_DB_VERSION', '1.0.2');
 
+if (file_exists(__DIR__ . '/ppb-sipadu-qr.php')) {
+    require_once __DIR__ . '/ppb-sipadu-qr.php';
+}
+
 /* ========================================================================== */
 /* 1. DATABASE, SETTINGS & HELPERS                                            */
 /* ========================================================================== */
@@ -369,6 +373,28 @@ function ppb_sipadu_bukti_url($id, $tracking_code) {
         'code'   => rawurlencode((string) $tracking_code),
         'sig'    => ppb_sipadu_bukti_signature($id, $tracking_code),
     ], admin_url('admin-post.php'));
+}
+}
+
+if (!function_exists('ppb_sipadu_verify_signature')) {
+function ppb_sipadu_verify_signature($id, $tracking_code) {
+    // 24-hex (96-bit) HMAC-SHA256 terpisah domain agar URL QR tetap ringkas & mudah dipindai
+    return substr(
+        hash_hmac('sha256', 'verify|' . (int) $id . '|' . strtoupper(trim((string) $tracking_code)), wp_salt('auth')),
+        0,
+        24
+    );
+}
+}
+
+if (!function_exists('ppb_sipadu_verify_url')) {
+function ppb_sipadu_verify_url($id, $tracking_code) {
+    return add_query_arg([
+        'spd_v' => '1',
+        'id'    => (int) $id,
+        'c'     => rawurlencode(strtoupper(trim((string) $tracking_code))),
+        's'     => ppb_sipadu_verify_signature($id, $tracking_code),
+    ], home_url('/'));
 }
 }
 
@@ -1755,15 +1781,22 @@ function ppb_sipadu_render_bukti_page() {
   table.meta td.val { font-weight: bold; }
   table.meta td.italic { font-style: italic; font-weight: normal; }
   p.body { text-align: justify; margin: 12px 0; }
-  .sign-wrap { display: flex; justify-content: flex-end; margin-top: 48px; }
+  .sign-wrap { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 40px; }
   .sign-box { width: 250px; text-align: left; }
   .sign-space { height: 64px; }
   .sign-name { font-weight: bold; text-decoration: underline; }
-  .foot-code { margin-top: 36px; font-size: 9.5pt; color: #555; border-top: 1px dashed #ccc; padding-top: 8px; display: flex; justify-content: space-between; font-family: monospace; }
+  .qr-verify-box { display: flex; align-items: center; gap: 12px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 8px 10px; background: #fafafa; max-width: 320px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .qr-verify-box svg { display: block; flex-shrink: 0; border: 1px solid #e4e4e7; border-radius: 4px; background: #fff; }
+  .qr-verify-meta { font-size: 8.5pt; line-height: 1.4; color: #3f3f46; }
+  .qr-verify-meta .qr-t { font-size: 8.5pt; font-weight: 700; color: #0D3B22; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px; }
+  .qr-verify-meta .qr-code { font-family: monospace; font-size: 8pt; color: #52525b; margin-top: 3px; word-break: break-all; }
+  .qr-pending-wrap { display: flex; justify-content: flex-start; margin-top: 28px; }
+  .foot-code { margin-top: 28px; font-size: 9pt; color: #555; border-top: 1px dashed #ccc; padding-top: 8px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-family: monospace; }
   @media print {
     body { background: #fff; padding: 0; }
     .toolbar { display: none !important; }
     .sheet { box-shadow: none; padding: 14mm 18mm; min-height: auto; }
+    .qr-verify-box { background: #fff; }
   }
 </style>
 </head>
@@ -1828,12 +1861,30 @@ function ppb_sipadu_render_bukti_page() {
       <tr><td class="lbl"><?php echo esc_html($p2_label); ?></td><td class="col">:</td><td class="val"><?php echo esc_html($row['pembimbing_2'] ?: '-'); ?></td></tr>
     </table>
 
+    <?php
+    $verify_url = ppb_sipadu_verify_url((int) $row['id'], (string) $row['tracking_code']);
+    $verify_sig = ppb_sipadu_verify_signature((int) $row['id'], (string) $row['tracking_code']);
+    $verify_fp  = strtoupper(implode('-', str_split(substr($verify_sig, 0, 12), 4)));
+    $qr_svg     = function_exists('ppb_sipadu_qr_svg') ? ppb_sipadu_qr_svg($verify_url, $is_verified ? 104 : 88, 4) : '';
+    $qr_box_html = '';
+    if ($qr_svg !== '') {
+        $qr_box_html = '<div class="qr-verify-box">'
+            . $qr_svg
+            . '<div class="qr-verify-meta">'
+            . '<div class="qr-t">' . ($is_verified ? 'Verifikasi Keaslian' : 'Cek Status Pengajuan') . '</div>'
+            . '<div>Pindai QR dengan kamera HP untuk memeriksa status resmi langsung dari sistem <strong>SI-PADU-BK</strong>.</div>'
+            . '<div class="qr-code">ID: ' . esc_html($verify_fp) . '</div>'
+            . '</div></div>';
+    }
+    ?>
+
     <?php if ($is_verified) : ?>
       <p class="body">
         Surat keterangan ini diberikan kepada yang bersangkutan sebagai bukti validasi pendataan luaran mahasiswa dan dapat digunakan sebagai salah satu syarat pengajuan <strong><?php echo esc_html($jenis_label); ?></strong> / Bebas Perlengkapan Jurusan.
       </p>
 
       <div class="sign-wrap">
+        <div><?php echo $qr_box_html; ?></div>
         <div class="sign-box">
           <div>Makassar, <?php echo esc_html($tgl_str); ?></div>
           <div>Ketua Jurusan PPB FIP UNM</div>
@@ -1844,10 +1895,13 @@ function ppb_sipadu_render_bukti_page() {
           <?php endif; ?>
         </div>
       </div>
+    <?php elseif ($qr_box_html !== '') : ?>
+      <div class="qr-pending-wrap"><?php echo $qr_box_html; ?></div>
     <?php endif; ?>
 
     <div class="foot-code">
       <span>Kode Tracking: <?php echo esc_html($row['tracking_code']); ?></span>
+      <span>Kode Verifikasi: <?php echo esc_html($verify_fp); ?></span>
       <span>Status Sistem: <?php echo esc_html($status_text); ?></span>
     </div>
   </div>
@@ -1858,6 +1912,167 @@ function ppb_sipadu_render_bukti_page() {
 }
 add_action('admin_post_ppb_sipadu_bukti', 'ppb_sipadu_render_bukti_page');
 add_action('admin_post_nopriv_ppb_sipadu_bukti', 'ppb_sipadu_render_bukti_page');
+
+if (!function_exists('ppb_sipadu_maybe_render_verify_page')) {
+function ppb_sipadu_maybe_render_verify_page() {
+    if (!isset($_GET['spd_v']) || (string) $_GET['spd_v'] !== '1') {
+        return;
+    }
+
+    nocache_headers();
+    if (!headers_sent()) {
+        header('Referrer-Policy: no-referrer');
+        header('X-Robots-Tag: noindex, nofollow');
+    }
+
+    $rate_ok = ppb_sipadu_check_rate_limit('verify_qr', 60, 60);
+    $id      = (int) ($_GET['id'] ?? 0);
+    $code    = strtoupper(trim(sanitize_text_field(wp_unslash($_GET['c'] ?? ''))));
+    $sig     = strtolower(trim(sanitize_text_field(wp_unslash($_GET['s'] ?? ''))));
+
+    $state     = 'invalid'; // invalid | approved | pending | revisi | limited
+    $row       = null;
+    $is_admin  = is_user_logged_in() && current_user_can(ppb_sipadu_admin_cap());
+
+    if (!$rate_ok) {
+        $state = 'limited';
+        status_header(429);
+    } elseif ($id > 0 && $code !== '' && preg_match('/^[a-f0-9]{24}$/', $sig)) {
+        $expected = ppb_sipadu_verify_signature($id, $code);
+        if (hash_equals($expected, $sig)) {
+            global $wpdb;
+            $table = ppb_sipadu_table_name();
+            $found = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d AND tracking_code = %s LIMIT 1", $id, $code), ARRAY_A);
+            if ($found) {
+                $row = $found;
+                if (!empty($row['is_locked'])) {
+                    $state = 'approved';
+                } elseif (($row['status'] ?? '') === 'revisi') {
+                    $state = 'revisi';
+                } else {
+                    $state = 'pending';
+                }
+            }
+        }
+    }
+
+    if ($state === 'invalid') {
+        status_header(404);
+    }
+
+    $settings   = ppb_sipadu_get_settings();
+    $is_s3      = ($row && ($row['jenjang'] ?? '') === 's3' && !empty($settings['label_s3_promotor']));
+    $p1_label   = $is_s3 ? 'Promotor' : 'Pembimbing 1';
+    $p2_label   = $is_s3 ? 'Ko-Promotor' : 'Pembimbing 2';
+    $verify_fp  = ($sig !== '' && preg_match('/^[a-f0-9]{24}$/', $sig)) ? strtoupper(implode('-', str_split(substr($sig, 0, 12), 4))) : '-';
+    $curr_url   = ($id > 0 && $code !== '' && $sig !== '')
+        ? add_query_arg(['spd_v' => '1', 'id' => $id, 'c' => rawurlencode($code), 's' => $sig], home_url('/'))
+        : home_url('/');
+
+    $badge_map = [
+        'approved' => ['cls' => 'is-ok',   'ico' => '✅', 'title' => 'DOKUMEN ASLI & TERVERIFIKASI',     'sub' => 'Surat keterangan ini tercatat resmi di database SI-PADU-BK dan telah disetujui serta dikunci oleh Admin Jurusan.'],
+        'pending'  => ['cls' => 'is-wait', 'ico' => '⏳', 'title' => 'BELUM DIVERIFIKASI (MENUNGGU)',    'sub' => 'Pengajuan ditemukan di sistem, namun BELUM disetujui Admin. Dokumen ini belum sah sebagai Surat Keterangan resmi.'],
+        'revisi'   => ['cls' => 'is-err',  'ico' => '⚠️', 'title' => 'STATUS PERLU REVISI (BELUM SAH)',  'sub' => 'Pengajuan ditemukan di sistem, namun masih diminta revisi oleh Admin dan belum disetujui.'],
+        'limited'  => ['cls' => 'is-wait', 'ico' => '⏱️', 'title' => 'TERLALU BANYAK PERMINTAAN',        'sub' => 'Mohon tunggu sebentar lalu pindai ulang QR code.'],
+        'invalid'  => ['cls' => 'is-err',  'ico' => '❌', 'title' => 'DOKUMEN TIDAK VALID / PALSU',      'sub' => 'Tanda tangan digital tidak cocok atau data pendaftaran tidak ditemukan di database SI-PADU-BK. Jangan terima dokumen ini tanpa konfirmasi ke Jurusan PPB.'],
+    ];
+    $bm = $badge_map[$state];
+    ?><!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verifikasi Surat SI-PADU-BK — Prodi BK FIP UNM</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 14px 40px; background: #FAF8F5; color: #111827; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.55; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  .brand { background: #0D3B22; color: #fff; border-radius: 14px 14px 0 0; border-bottom: 3px solid #F5B82E; padding: 18px 22px; }
+  .brand .k { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #F5B82E; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+  .brand h1 { margin: 4px 0 0; font-family: 'Fraunces', Georgia, serif; font-size: 21px; font-weight: 500; letter-spacing: -0.015em; }
+  .card { background: #fff; border: 1px solid #E6E2DA; border-top: 0; border-radius: 0 0 14px 14px; padding: 22px; box-shadow: 0 8px 24px -8px rgba(13,59,34,0.12); }
+  .status { border-radius: 12px; padding: 16px 18px; margin-bottom: 18px; border: 1px solid transparent; text-align: center; }
+  .status.is-ok { background: #f0fdf4; border-color: #86efac; color: #166534; }
+  .status.is-wait { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .status.is-err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .status .ico { font-size: 32px; line-height: 1; margin-bottom: 8px; }
+  .status .t { font-weight: 800; font-size: 15px; letter-spacing: 0.02em; }
+  .status .s { font-size: 12.5px; margin-top: 6px; line-height: 1.5; opacity: 0.92; }
+  .note { font-size: 12px; color: #6B7280; background: #F3F0EA; border: 1px solid #E6E2DA; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; }
+  .rows { border-top: 1px solid #E6E2DA; }
+  .row { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid #F3F0EA; font-size: 13.5px; }
+  .row .lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6B7280; }
+  .row .val { font-weight: 600; color: #111827; word-break: break-word; }
+  .row .val.mono { font-family: 'IBM Plex Mono', monospace; }
+  .admin-bar { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #D4E3D8; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
+  .btn-primary { background: #0D3B22; color: #fff; }
+  .btn-outline { background: #fff; color: #0D3B22; border-color: #D4E3D8; }
+  .foot { text-align: center; font-size: 11.5px; color: #6B7280; margin-top: 14px; line-height: 1.5; }
+  .foot a { color: #0D3B22; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <div class="k">Jurusan PPB &bull; FIP Universitas Negeri Makassar</div>
+      <h1>Verifikasi Surat SI-PADU-BK</h1>
+    </div>
+    <div class="card">
+      <div class="status <?php echo esc_attr($bm['cls']); ?>">
+        <div class="ico"><?php echo $bm['ico']; ?></div>
+        <div class="t"><?php echo esc_html($bm['title']); ?></div>
+        <div class="s"><?php echo esc_html($bm['sub']); ?></div>
+      </div>
+
+      <?php if ($row) :
+        $jenis_label = ($row['jenis'] === 'hasil') ? 'Ujian Hasil' : 'Ujian Proposal';
+        $tgl_check   = !empty($row['is_locked'])
+            ? date_i18n('d F Y, H:i', strtotime((string) ($row['updated_at'] ?: $row['created_at'])) ?: time())
+            : date_i18n('d F Y, H:i', strtotime((string) ($row['created_at'] ?: 'now')) ?: time());
+      ?>
+        <div class="note">
+          <strong>Panduan Pemeriksa:</strong> Cocokkan <strong>Nama, NIM, dan Judul</strong> di bawah ini dengan kertas/PDF yang diserahkan mahasiswa. Data pribadi sensitif (email, HP, alamat, wali, dan berkas Drive) disembunyikan demi privasi.
+        </div>
+
+        <div class="rows">
+          <div class="row"><span class="lbl">Nama Mahasiswa (Database)</span><span class="val"><?php echo esc_html($row['nama']); ?></span></div>
+          <div class="row"><span class="lbl">NIM</span><span class="val mono"><?php echo esc_html($row['nim']); ?></span></div>
+          <div class="row"><span class="lbl">Program Studi</span><span class="val"><?php echo esc_html($row['prodi']); ?></span></div>
+          <div class="row"><span class="lbl">Jenis Ujian</span><span class="val"><?php echo esc_html($jenis_label); ?></span></div>
+          <div class="row"><span class="lbl"><?php echo $row['jenis'] === 'hasil' ? 'Judul Skripsi / Tesis / Disertasi' : 'Judul Proposal'; ?></span><span class="val" style="font-weight:500;"><?php echo esc_html($row['judul']); ?></span></div>
+          <div class="row"><span class="lbl"><?php echo esc_html($p1_label); ?></span><span class="val"><?php echo esc_html($row['pembimbing_1'] ?: '-'); ?></span></div>
+          <div class="row"><span class="lbl"><?php echo esc_html($p2_label); ?></span><span class="val"><?php echo esc_html($row['pembimbing_2'] ?: '-'); ?></span></div>
+          <div class="row"><span class="lbl">Kode Tracking</span><span class="val mono"><?php echo esc_html($row['tracking_code']); ?></span></div>
+          <div class="row"><span class="lbl">Kode Verifikasi Digital</span><span class="val mono"><?php echo esc_html($verify_fp); ?></span></div>
+          <div class="row"><span class="lbl"><?php echo !empty($row['is_locked']) ? 'Terakhir Diverifikasi / Diperbarui' : 'Tanggal Pengajuan'; ?></span><span class="val"><?php echo esc_html($tgl_check); ?> WITA</span></div>
+        </div>
+
+        <?php if ($is_admin) : ?>
+          <div class="admin-bar">
+            <a class="btn btn-primary" href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=' . rawurlencode((string) $row['jenis']) . '&s=' . rawurlencode((string) $row['nim']))); ?>">Buka di Panel Admin &rarr;</a>
+            <a class="btn btn-outline" href="<?php echo esc_url(ppb_sipadu_bukti_url((int) $row['id'], (string) $row['tracking_code'])); ?>" target="_blank" rel="noopener">Cetak Surat Resmi ↗</a>
+          </div>
+        <?php endif; ?>
+      <?php endif; ?>
+    </div>
+    <div class="foot">
+      Dicek langsung dari database resmi pada <?php echo esc_html(date_i18n('d M Y, H:i')); ?>.<br>
+      <?php if (!$is_admin) : ?>
+        <a href="<?php echo esc_url(wp_login_url($curr_url)); ?>">Login Admin untuk melihat berkas lengkap &rarr;</a>
+      <?php else : ?>
+        <a href="<?php echo esc_url(home_url('/sipadu/')); ?>">&larr; Kembali ke SI-PADU-BK</a>
+      <?php endif; ?>
+    </div>
+  </div>
+</body>
+</html><?php
+    exit;
+}
+}
+add_action('template_redirect', 'ppb_sipadu_maybe_render_verify_page', 1);
 
 /* ========================================================================== */
 /* 4. ADMIN ACTIONS (EXPORT CSV, TEST BRIDGE, STATUS UPDATE, PUBLISH JADWAL)  */
