@@ -453,6 +453,220 @@ function ppb_sipadu_verify_student_identity($nim_input, $nama_input, $settings =
 }
 }
 
+if (!function_exists('ppb_sipadu_clean_nim')) {
+function ppb_sipadu_clean_nim($raw) {
+    return preg_replace('/[^0-9A-Za-z]/', '', trim((string) $raw));
+}
+}
+
+if (!function_exists('ppb_sipadu_is_nim_format')) {
+function ppb_sipadu_is_nim_format($val) {
+    return (bool) preg_match('/^[0-9]{6,20}$/', trim((string) $val));
+}
+}
+
+if (!function_exists('ppb_sipadu_get_participation_counts')) {
+function ppb_sipadu_get_participation_counts($filter_jenis = '', $exclude_tracking_code = '') {
+    global $wpdb;
+    $table = ppb_sipadu_table_name();
+    $where = [];
+    $params = [];
+    if ($filter_jenis === 'proposal' || $filter_jenis === 'hasil') {
+        $where[]  = 'jenis = %s';
+        $params[] = $filter_jenis;
+    }
+    if ($exclude_tracking_code !== '') {
+        $where[]  = 'tracking_code <> %s';
+        $params[] = strtoupper(trim((string) $exclude_tracking_code));
+    }
+    $sql = "SELECT tracking_code, jenis, nim, nama, notulen, audiensi_json, created_at FROM {$table}";
+    if (!empty($where)) {
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $sql .= ' ORDER BY created_at DESC';
+    $rows = empty($params) ? $wpdb->get_results($sql, ARRAY_A) : $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+
+    $stats = [];
+    $legacy_non_nim = 0;
+    if (is_array($rows)) {
+        foreach ($rows as $r) {
+            $meta = [
+                'tracking_code' => (string) ($r['tracking_code'] ?? ''),
+                'jenis'         => (string) ($r['jenis'] ?? ''),
+                'owner_nama'    => (string) ($r['nama'] ?? ''),
+                'created_at'    => (string) ($r['created_at'] ?? ''),
+            ];
+
+            $not_raw = trim((string) ($r['notulen'] ?? ''));
+            if ($not_raw !== '') {
+                $not_clean = ppb_sipadu_clean_nim($not_raw);
+                if (ppb_sipadu_is_nim_format($not_clean)) {
+                    if (!isset($stats[$not_clean])) {
+                        $stats[$not_clean] = ['nim' => $not_clean, 'notulen' => 0, 'audiensi' => 0, 'total' => 0, 'events' => []];
+                    }
+                    $stats[$not_clean]['notulen']++;
+                    $stats[$not_clean]['total']++;
+                    $stats[$not_clean]['events'][] = array_merge($meta, ['role' => 'Notulen']);
+                } else {
+                    $legacy_non_nim++;
+                }
+            }
+
+            $auds = json_decode((string) ($r['audiensi_json'] ?? '[]'), true);
+            if (is_array($auds)) {
+                $seen_in_row = [];
+                foreach ($auds as $a) {
+                    $a_raw = trim((string) $a);
+                    if ($a_raw === '') continue;
+                    $a_clean = ppb_sipadu_clean_nim($a_raw);
+                    if (ppb_sipadu_is_nim_format($a_clean)) {
+                        if (isset($seen_in_row[$a_clean])) continue;
+                        $seen_in_row[$a_clean] = true;
+                        if (!isset($stats[$a_clean])) {
+                            $stats[$a_clean] = ['nim' => $a_clean, 'notulen' => 0, 'audiensi' => 0, 'total' => 0, 'events' => []];
+                        }
+                        $stats[$a_clean]['audiensi']++;
+                        $stats[$a_clean]['total']++;
+                        $stats[$a_clean]['events'][] = array_merge($meta, ['role' => 'Audiensi']);
+                    } else {
+                        $legacy_non_nim++;
+                    }
+                }
+            }
+        }
+    }
+
+    return [
+        'stats'          => $stats,
+        'legacy_non_nim' => $legacy_non_nim,
+    ];
+}
+}
+
+if (!function_exists('ppb_sipadu_get_nim_participation')) {
+function ppb_sipadu_get_nim_participation($nim, $exclude_tracking_code = '') {
+    global $wpdb;
+    $nim_clean = ppb_sipadu_clean_nim($nim);
+    if (!ppb_sipadu_is_nim_format($nim_clean)) {
+        return ['notulen' => 0, 'audiensi' => 0, 'total' => 0];
+    }
+    $table = ppb_sipadu_table_name();
+    $excl  = strtoupper(trim((string) $exclude_tracking_code));
+
+    if ($excl !== '') {
+        $notulen_cnt = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE notulen = %s AND tracking_code <> %s",
+            $nim_clean,
+            $excl
+        ));
+        $like_pat = '%' . $wpdb->esc_like($nim_clean) . '%';
+        $aud_rows = $wpdb->get_col($wpdb->prepare(
+            "SELECT audiensi_json FROM {$table} WHERE audiensi_json LIKE %s AND tracking_code <> %s",
+            $like_pat,
+            $excl
+        ));
+    } else {
+        $notulen_cnt = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE notulen = %s",
+            $nim_clean
+        ));
+        $like_pat = '%' . $wpdb->esc_like($nim_clean) . '%';
+        $aud_rows = $wpdb->get_col($wpdb->prepare(
+            "SELECT audiensi_json FROM {$table} WHERE audiensi_json LIKE %s",
+            $like_pat
+        ));
+    }
+
+    $audiensi_cnt = 0;
+    if (is_array($aud_rows)) {
+        foreach ($aud_rows as $aj) {
+            $arr = json_decode((string) $aj, true);
+            if (!is_array($arr)) continue;
+            foreach ($arr as $a) {
+                if (ppb_sipadu_clean_nim((string) $a) === $nim_clean) {
+                    $audiensi_cnt++;
+                    break;
+                }
+            }
+        }
+    }
+
+    return [
+        'notulen'  => $notulen_cnt,
+        'audiensi' => $audiensi_cnt,
+        'total'    => $notulen_cnt + $audiensi_cnt,
+    ];
+}
+}
+
+if (!function_exists('ppb_sipadu_resolve_participant_label')) {
+function ppb_sipadu_resolve_participant_label($val, array $all_counts = [], $with_counts = false) {
+    $raw = trim((string) $val);
+    if ($raw === '') return '-';
+    $clean = ppb_sipadu_clean_nim($raw);
+    if (!ppb_sipadu_is_nim_format($clean)) {
+        return $raw;
+    }
+    static $name_cache = [];
+    if (!array_key_exists($clean, $name_cache)) {
+        $nama = '';
+        if (function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+            $m = ppb_surat_lookup_mahasiswa_by_nim($clean);
+            if (!empty($m['found']) && !empty($m['nama'])) {
+                $nama = trim((string) $m['nama']);
+            }
+        }
+        $name_cache[$clean] = $nama;
+    }
+    $label = $name_cache[$clean] !== '' ? ($clean . ' — ' . $name_cache[$clean]) : $clean;
+    if ($with_counts) {
+        $c = $all_counts[$clean] ?? null;
+        if (is_array($c)) {
+            $label .= sprintf(' (Notulen: %d× · Audiensi: %d×)', (int) $c['notulen'], (int) $c['audiensi']);
+        }
+    }
+    return $label;
+}
+}
+
+if (!function_exists('ppb_sipadu_ajax_lookup_nim')) {
+function ppb_sipadu_ajax_lookup_nim() {
+    check_ajax_referer('ppb_sipadu_public_nonce', 'nonce');
+    if (!ppb_sipadu_check_rate_limit('lookup_nim', 90, 60)) {
+        wp_send_json_error(['message' => 'Terlalu banyak pencarian NIM. Tunggu sebentar.'], 429);
+    }
+    $nim_clean = ppb_sipadu_clean_nim(wp_unslash($_POST['nim'] ?? ''));
+    $excl      = strtoupper(trim(sanitize_text_field(wp_unslash($_POST['exclude_tracking'] ?? ''))));
+    if (!ppb_sipadu_is_nim_format($nim_clean)) {
+        wp_send_json_error(['message' => 'NIM harus berupa 6–20 digit angka.']);
+    }
+
+    $found  = false;
+    $nama   = '';
+    $lookup_available = function_exists('ppb_surat_lookup_mahasiswa_by_nim');
+    if ($lookup_available) {
+        $mhs = ppb_surat_lookup_mahasiswa_by_nim($nim_clean);
+        if (!empty($mhs['found'])) {
+            $found = true;
+            $nama  = sanitize_text_field((string) ($mhs['nama'] ?? ''));
+        }
+    }
+
+    $cnt = ppb_sipadu_get_nim_participation($nim_clean, $excl);
+    wp_send_json_success([
+        'nim'              => $nim_clean,
+        'found'            => $found,
+        'lookup_available' => $lookup_available,
+        'nama'             => $nama,
+        'notulen_count'    => (int) $cnt['notulen'],
+        'audiensi_count'   => (int) $cnt['audiensi'],
+        'total_count'      => (int) $cnt['total'],
+    ]);
+}
+}
+add_action('wp_ajax_ppb_sipadu_lookup_nim', 'ppb_sipadu_ajax_lookup_nim');
+add_action('wp_ajax_nopriv_ppb_sipadu_lookup_nim', 'ppb_sipadu_ajax_lookup_nim');
+
 if (!function_exists('ppb_sipadu_send_otp_code')) {
 function ppb_sipadu_send_otp_code($nim, $email) {
     $norm  = preg_replace('/[^0-9A-Za-z]/', '', trim((string) $nim));
@@ -1116,23 +1330,83 @@ function ppb_sipadu_ajax_submit() {
     $penanggap_1  = sanitize_text_field(wp_unslash($_POST['penanggap_1'] ?? ''));
     $penanggap_2  = sanitize_text_field(wp_unslash($_POST['penanggap_2'] ?? ''));
 
-    // Validasi pembimbing terhadap direktori dosen (bila tersedia)
+    // Validasi pembimbing & penanggap/penguji terhadap direktori dosen (bila tersedia)
     $dosen_opts = ppb_sipadu_get_dosen_options();
     if (!empty($dosen_opts)) {
         $allowed_dosen = array_map(function ($d) { return (string) $d['nama']; }, $dosen_opts);
         if (!in_array($pembimbing_1, $allowed_dosen, true) || !in_array($pembimbing_2, $allowed_dosen, true)) {
             wp_send_json_error(['message' => 'Pilihan Dosen Pembimbing 1 & 2 harus dipilih dari daftar resmi direktori dosen.'], 400);
         }
+        $legacy_p1 = ($is_update && $existing) ? (string) ($existing['penanggap_1'] ?? '') : '';
+        $legacy_p2 = ($is_update && $existing) ? (string) ($existing['penanggap_2'] ?? '') : '';
+        $ok_p1 = in_array($penanggap_1, $allowed_dosen, true) || ($is_update && $penanggap_1 === $legacy_p1);
+        $ok_p2 = in_array($penanggap_2, $allowed_dosen, true) || ($is_update && $penanggap_2 === $legacy_p2);
+        if (!$ok_p1 || !$ok_p2) {
+            wp_send_json_error(['message' => 'Pilihan Penanggap Utama / Penguji 1 & 2 harus dipilih dari daftar resmi direktori dosen.'], 400);
+        }
     }
 
+    // Validasi Notulen (cukup NIM saja agar keikutsertaan terdata akurat)
+    $legacy_notulen = ($is_update && $existing) ? trim((string) ($existing['notulen'] ?? '')) : '';
+    $notulen_is_legacy_same = ($is_update && $legacy_notulen !== '' && $notulen === $legacy_notulen && !ppb_sipadu_is_nim_format($legacy_notulen));
+    if (!$notulen_is_legacy_same) {
+        $notulen = ppb_sipadu_clean_nim($notulen);
+        if (!ppb_sipadu_is_nim_format($notulen)) {
+            wp_send_json_error(['message' => 'Notulen wajib diisi dengan NIM yang valid (6–20 digit angka).'], 400);
+        }
+        if ($notulen === ppb_sipadu_clean_nim($id_check['nim'])) {
+            wp_send_json_error(['message' => 'NIM Notulen tidak boleh sama dengan NIM pendaftar.'], 400);
+        }
+        if (!empty($settings['require_registered_nim']) && function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+            $not_mhs = ppb_surat_lookup_mahasiswa_by_nim($notulen);
+            if (empty($not_mhs['found'])) {
+                wp_send_json_error(['message' => "NIM Notulen ({$notulen}) tidak ditemukan pada Master Data Mahasiswa."], 400);
+            }
+        }
+    }
+
+    // Validasi Daftar Audiensi (cukup NIM saja, tanpa duplikat)
+    $legacy_aud_arr = [];
+    if ($is_update && $existing) {
+        $la = json_decode((string) ($existing['audiensi_json'] ?? '[]'), true);
+        if (is_array($la)) {
+            $legacy_aud_arr = array_map(function ($v) { return trim((string) $v); }, $la);
+        }
+    }
     $raw_audiensi = json_decode((string) wp_unslash($_POST['audiensi_json'] ?? '[]'), true);
     $audiensi     = [];
+    $seen_aud     = [];
+    $own_nim_cl   = ppb_sipadu_clean_nim($id_check['nim']);
     if (is_array($raw_audiensi)) {
-        foreach ($raw_audiensi as $a) {
-            $clean_a = sanitize_text_field((string) $a);
-            if ($clean_a !== '') {
-                $audiensi[] = $clean_a;
+        foreach ($raw_audiensi as $idx => $a) {
+            $raw_a = trim(sanitize_text_field((string) $a));
+            if ($raw_a === '') continue;
+            $is_legacy_same = ($is_update && !empty($legacy_aud_arr) && in_array($raw_a, $legacy_aud_arr, true) && !ppb_sipadu_is_nim_format($raw_a));
+            if ($is_legacy_same) {
+                $audiensi[] = $raw_a;
+                continue;
             }
+            $clean_a = ppb_sipadu_clean_nim($raw_a);
+            if (!ppb_sipadu_is_nim_format($clean_a)) {
+                wp_send_json_error(['message' => 'Audiensi #' . ($idx + 1) . ' wajib diisi dengan NIM yang valid (6–20 digit angka).'], 400);
+            }
+            if ($clean_a === $own_nim_cl) {
+                wp_send_json_error(['message' => "NIM Audiensi ({$clean_a}) tidak boleh sama dengan NIM pendaftar."], 400);
+            }
+            if (!$notulen_is_legacy_same && $clean_a === $notulen) {
+                wp_send_json_error(['message' => "NIM Audiensi ({$clean_a}) tidak boleh sama dengan NIM Notulen."], 400);
+            }
+            if (isset($seen_aud[$clean_a])) {
+                wp_send_json_error(['message' => "NIM Audiensi {$clean_a} diisi lebih dari satu kali. Setiap audiensi harus berbeda."], 400);
+            }
+            if (!empty($settings['require_registered_nim']) && function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+                $aud_mhs = ppb_surat_lookup_mahasiswa_by_nim($clean_a);
+                if (empty($aud_mhs['found'])) {
+                    wp_send_json_error(['message' => 'NIM Audiensi #' . ($idx + 1) . " ({$clean_a}) tidak ditemukan pada Master Data Mahasiswa."], 400);
+                }
+            }
+            $seen_aud[$clean_a] = true;
+            $audiensi[] = $clean_a;
         }
     }
 
@@ -2031,7 +2305,7 @@ function ppb_render_sipadu_admin_page() {
     $notice = '';
     $import_result = null;
     $active_tab = sanitize_key(wp_unslash($_GET['tab'] ?? 'hasil'));
-    if (!in_array($active_tab, ['hasil', 'proposal', 'import', 'settings'], true)) {
+    if (!in_array($active_tab, ['hasil', 'proposal', 'partisipasi', 'import', 'settings'], true)) {
         $active_tab = 'hasil';
     }
 
@@ -2227,6 +2501,9 @@ function ppb_render_sipadu_admin_page() {
             </a>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=proposal')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'proposal' ? ' is-active' : ''; ?>">
                 📄 Ujian Proposal <?php echo $cnt_prop_wait > 0 ? '<span class="ppb-sc-badge" style="margin-left:6px;">' . $cnt_prop_wait . '</span>' : ''; ?>
+            </a>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=partisipasi')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'partisipasi' ? ' is-active' : ''; ?>">
+                📊 Rekap Partisipasi
             </a>
             <?php if (current_user_can('manage_options')) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-sipadu-manager&tab=import')); ?>" class="ppb-sc-tab-trigger<?php echo $active_tab === 'import' ? ' is-active' : ''; ?>">
@@ -2500,6 +2777,118 @@ function ppb_render_sipadu_admin_page() {
                 });
             })();
             </script>
+        <?php elseif ($active_tab === 'partisipasi') :
+            $p_jenis  = sanitize_key(wp_unslash($_GET['p_jenis'] ?? ''));
+            if (!in_array($p_jenis, ['proposal', 'hasil'], true)) $p_jenis = '';
+            $p_search = trim(sanitize_text_field(wp_unslash($_GET['ps'] ?? '')));
+            $p_data   = ppb_sipadu_get_participation_counts($p_jenis);
+            $p_stats  = $p_data['stats'];
+            $p_legacy = (int) $p_data['legacy_non_nim'];
+
+            $p_rows = [];
+            $tot_not_slots = 0;
+            $tot_aud_slots = 0;
+            foreach ($p_stats as $nim_k => $st) {
+                $nama_mhs = '';
+                if (function_exists('ppb_surat_lookup_mahasiswa_by_nim')) {
+                    $m = ppb_surat_lookup_mahasiswa_by_nim($nim_k);
+                    if (!empty($m['found'])) {
+                        $nama_mhs = (string) ($m['nama'] ?? '');
+                    }
+                }
+                $tot_not_slots += (int) $st['notulen'];
+                $tot_aud_slots += (int) $st['audiensi'];
+                if ($p_search !== '') {
+                    $needle = mb_strtolower($p_search);
+                    if (strpos(mb_strtolower($nim_k), $needle) === false && strpos(mb_strtolower($nama_mhs), $needle) === false) {
+                        continue;
+                    }
+                }
+                $st['nama'] = $nama_mhs;
+                $p_rows[] = $st;
+            }
+            usort($p_rows, function ($a, $b) {
+                if ($b['total'] !== $a['total']) return $b['total'] - $a['total'];
+                return strcmp($a['nim'], $b['nim']);
+            });
+        ?>
+            <div class="ppb-spd-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Mahasiswa (NIM) Tercatat</div><div class="ppb-spd-kpi-val"><?php echo count($p_stats); ?></div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Keikutsertaan Notulen</div><div class="ppb-spd-kpi-val" style="color:#0D3B22;"><?php echo $tot_not_slots; ?>×</div></div>
+                <div class="ppb-spd-kpi"><div class="ppb-spd-kpi-lbl">Total Keikutsertaan Audiensi</div><div class="ppb-spd-kpi-val" style="color:#1d4ed8;"><?php echo $tot_aud_slots; ?>×</div></div>
+            </div>
+
+            <?php if ($p_legacy > 0) : ?>
+                <div class="ppb-sc-alert is-warning">
+                    Terdapat <strong><?php echo $p_legacy; ?></strong> isian lama (non-NIM, biasanya hasil impor nama dari BK-Connect) yang tidak dimasukkan ke hitung statistik NIM.
+                </div>
+            <?php endif; ?>
+
+            <div class="ppb-sc-card">
+                <div class="ppb-sc-card-header">
+                    <div>
+                        <h2 class="ppb-sc-card-title">Rekap Partisipasi Notulen &amp; Audiensi (berdasarkan NIM)</h2>
+                        <p class="ppb-sc-card-desc">Menghitung berapa kali setiap mahasiswa tercatat sebagai <strong>Notulen</strong> atau <strong>Audiensi</strong> pada pendaftaran Ujian Proposal dan Ujian Hasil.</p>
+                    </div>
+                </div>
+                <div class="ppb-sc-card-body">
+                    <form method="get" action="" class="ppb-spd-filter-bar" style="margin-bottom:14px;">
+                        <input type="hidden" name="page" value="ppb-sipadu-manager">
+                        <input type="hidden" name="tab" value="partisipasi">
+                        <div class="ppb-spd-filter-group">
+                            <input type="search" name="ps" value="<?php echo esc_attr($p_search); ?>" placeholder="Cari NIM atau nama mahasiswa..." class="ppb-sc-input" style="min-width:240px;">
+                            <select name="p_jenis" class="ppb-sc-select">
+                                <option value="">Semua Jenis Ujian</option>
+                                <option value="proposal" <?php selected($p_jenis, 'proposal'); ?>>Ujian Proposal</option>
+                                <option value="hasil" <?php selected($p_jenis, 'hasil'); ?>>Ujian Hasil</option>
+                            </select>
+                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline">Filter</button>
+                        </div>
+                    </form>
+
+                    <div class="ppb-spd-table-wrap">
+                        <table class="ppb-spd-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:44px;">No</th>
+                                    <th>NIM</th>
+                                    <th>Nama Mahasiswa</th>
+                                    <th style="text-align:center;">Notulen</th>
+                                    <th style="text-align:center;">Audiensi</th>
+                                    <th style="text-align:center;">Total</th>
+                                    <th>Riwayat Ujian</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php if (empty($p_rows)) : ?>
+                                <tr><td colspan="7" style="text-align:center;padding:30px;color:#71717a;">Belum ada data partisipasi berbasis NIM yang cocok.</td></tr>
+                            <?php else : foreach ($p_rows as $pi => $pr) : ?>
+                                <tr>
+                                    <td><?php echo (int) ($pi + 1); ?></td>
+                                    <td style="font-family:monospace;font-weight:600;"><?php echo esc_html($pr['nim']); ?></td>
+                                    <td><?php echo $pr['nama'] !== '' ? esc_html($pr['nama']) : '<span style="color:#71717a;font-style:italic;">Tidak di Master Mahasiswa</span>'; ?></td>
+                                    <td style="text-align:center;"><span class="ppb-spd-chip wait"><?php echo (int) $pr['notulen']; ?>×</span></td>
+                                    <td style="text-align:center;"><span class="ppb-spd-chip ok"><?php echo (int) $pr['audiensi']; ?>×</span></td>
+                                    <td style="text-align:center;"><strong><?php echo (int) $pr['total']; ?>×</strong></td>
+                                    <td style="font-size:11.5px;color:#52525b;max-width:340px;">
+                                        <?php
+                                        $ev_labels = [];
+                                        foreach (array_slice($pr['events'], 0, 5) as $ev) {
+                                            $ev_labels[] = esc_html($ev['role'] . ' (' . ($ev['jenis'] === 'proposal' ? 'Proposal' : 'Hasil') . ' — ' . $ev['owner_nama'] . ')');
+                                        }
+                                        echo implode('<br>', $ev_labels);
+                                        if (count($pr['events']) > 5) {
+                                            echo '<br><span style="color:#71717a;">+ ' . (int) (count($pr['events']) - 5) . ' lainnya</span>';
+                                        }
+                                        ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         <?php else :
             $jenis = $active_tab;
             $s = trim(sanitize_text_field(wp_unslash($_GET['s'] ?? '')));
@@ -2603,21 +2992,28 @@ function ppb_render_sipadu_admin_page() {
                                 <tbody>
                                 <?php if (empty($rows)) : ?>
                                     <tr><td colspan="6" style="text-align:center; padding:32px; color:#71717a;">Belum ada data pendaftaran <?php echo $jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil'; ?>.</td></tr>
-                                <?php else : foreach ($rows as $r) :
-                                    $client_r = ppb_sipadu_format_row_for_client($r);
-                                    $is_locked = !empty($r['is_locked']);
-                                    $is_rev    = (!$is_locked && $r['status'] === 'revisi');
-                                    $chip_cls  = $is_locked ? 'ok' : ($is_rev ? 'rev' : 'wait');
-                                    $chip_lbl  = $is_locked ? '🔒 Dikunci' : ($is_rev ? '⚠️ Revisi' : '⏳ Menunggu');
-                                    $berkas    = $client_r['berkas'];
-                                    $berkas_cnt = 0;
-                                    foreach ($berkas as $bk => $bv) {
-                                        if ($bk === 'hki_links' || $bk === 'sertifikat_links') {
-                                            $berkas_cnt += is_array($bv) ? count($bv) : 0;
-                                        } elseif (!empty($bv['url'])) {
-                                            $berkas_cnt++;
+                                <?php else :
+                                    $adm_part_counts = ppb_sipadu_get_participation_counts()['stats'];
+                                    foreach ($rows as $r) :
+                                        $client_r = ppb_sipadu_format_row_for_client($r);
+                                        $client_r['notulen_label']   = ppb_sipadu_resolve_participant_label($r['notulen'] ?? '', $adm_part_counts, true);
+                                        $client_r['audiensi_labels'] = array_map(function ($av) use ($adm_part_counts) {
+                                            return ppb_sipadu_resolve_participant_label($av, $adm_part_counts, true);
+                                        }, $client_r['audiensi']);
+                                        $not_short_lbl = ppb_sipadu_resolve_participant_label($r['notulen'] ?? '', $adm_part_counts, false);
+                                        $is_locked = !empty($r['is_locked']);
+                                        $is_rev    = (!$is_locked && $r['status'] === 'revisi');
+                                        $chip_cls  = $is_locked ? 'ok' : ($is_rev ? 'rev' : 'wait');
+                                        $chip_lbl  = $is_locked ? '🔒 Dikunci' : ($is_rev ? '⚠️ Revisi' : '⏳ Menunggu');
+                                        $berkas    = $client_r['berkas'];
+                                        $berkas_cnt = 0;
+                                        foreach ($berkas as $bk => $bv) {
+                                            if ($bk === 'hki_links' || $bk === 'sertifikat_links') {
+                                                $berkas_cnt += is_array($bv) ? count($bv) : 0;
+                                            } elseif (!empty($bv['url'])) {
+                                                $berkas_cnt++;
+                                            }
                                         }
-                                    }
                                 ?>
                                     <tr>
                                         <?php if (current_user_can('manage_options')) : ?>
@@ -2636,7 +3032,7 @@ function ppb_render_sipadu_admin_page() {
                                             <?php if ($jenis === 'hasil' && $r['judul_artikel'] !== '') : ?>
                                             <div style="font-size:11.5px;color:#0D3B22;margin-top:3px;">Artikel: <a href="<?php echo esc_url($r['link_artikel']); ?>" target="_blank" rel="noopener"><?php echo esc_html(wp_trim_words($r['judul_artikel'], 8)); ?> ↗</a></div>
                                             <?php elseif ($jenis === 'proposal') : ?>
-                                            <div style="font-size:11.5px;color:#71717a;margin-top:3px;">Mod: <?php echo esc_html($r['moderator'] ?: '-'); ?> &bull; Not: <?php echo esc_html($r['notulen'] ?: '-'); ?></div>
+                                            <div style="font-size:11.5px;color:#71717a;margin-top:3px;">Mod: <?php echo esc_html($r['moderator'] ?: '-'); ?> &bull; Not: <?php echo esc_html($not_short_lbl); ?></div>
                                             <?php endif; ?>
                                         </td>
                                         <td>
@@ -2763,9 +3159,10 @@ function ppb_render_sipadu_admin_page() {
                         dTitle.textContent = e.nama + ' (' + e.nim + ')';
                         dSub.textContent = (e.jenis === 'proposal' ? 'Ujian Proposal' : 'Ujian Hasil') + ' • ' + e.tracking_code + ' • Angkatan ' + e.angkatan;
 
+                        var audList = (Array.isArray(e.audiensi_labels) && e.audiensi_labels.length) ? e.audiensi_labels : (Array.isArray(e.audiensi) ? e.audiensi : []);
                         var audHtml = '';
-                        if (Array.isArray(e.audiensi) && e.audiensi.length) {
-                            audHtml = '<ol class="ppb-spd-aud-list">' + e.audiensi.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') + '</ol>';
+                        if (audList.length) {
+                            audHtml = '<ol class="ppb-spd-aud-list">' + audList.map(function(a){ return '<li>' + esc(a) + '</li>'; }).join('') + '</ol>';
                         } else {
                             audHtml = '<span style="color:#71717a;font-size:12px;">-</span>';
                         }
@@ -2802,11 +3199,11 @@ function ppb_render_sipadu_admin_page() {
                             '<div><strong>Pembimbing 1:</strong> ' + esc(e.pembimbing_1) + '</div>' +
                             '<div><strong>Pembimbing 2:</strong> ' + esc(e.pembimbing_2) + '</div>' +
                             (e.jenis === 'proposal' ? '<div><strong>Moderator:</strong> ' + esc(e.moderator) + '</div>' : '') +
-                            '<div><strong>Notulen:</strong> ' + esc(e.notulen) + '</div>' +
-                            '<div><strong>Penanggap Utama 1:</strong> ' + esc(e.penanggap_1) + '</div>' +
-                            '<div><strong>Penanggap Utama 2:</strong> ' + esc(e.penanggap_2) + '</div>' +
+                            '<div><strong>Notulen:</strong> ' + esc(e.notulen_label || e.notulen) + '</div>' +
+                            '<div><strong>Penanggap Utama 1 / Penguji 1:</strong> ' + esc(e.penanggap_1) + '</div>' +
+                            '<div><strong>Penanggap Utama 2 / Penguji 2:</strong> ' + esc(e.penanggap_2) + '</div>' +
                             (e.jenis === 'hasil' ? '<div style="grid-column:1/-1;"><strong>Artikel:</strong> ' + esc(e.judul_artikel) + ' &mdash; <a href="' + esc(safeUrl(e.link_artikel)) + '" target="_blank" rel="noopener">Buka Link ↗</a></div>' : '') +
-                            '<div style="grid-column:1/-1;"><strong>Daftar Audiensi (' + (Array.isArray(e.audiensi)?e.audiensi.length:0) + ' Orang):</strong>' + audHtml + '</div>' +
+                            '<div style="grid-column:1/-1;"><strong>Daftar Audiensi (' + audList.length + ' Orang):</strong>' + audHtml + '</div>' +
                             '</div>' +
                             '<div style="margin-bottom:16px;"><div style="font-weight:600;font-size:13px;margin-bottom:6px;">Berkas Google Drive</div>' + (filesHtml || '<span style="color:#71717a;font-size:12px;">-</span>') + '</div>';
 
@@ -3133,7 +3530,88 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                 margin-top: 6px;
             }
             .ppb-spd-hide { display: none !important; }
-            #ppb-spd-track-code, #spd-nim, #spd-angkatan, #spd-otp-code { font-family: var(--spd-font-mono); }
+            #ppb-spd-track-code, #spd-nim, #spd-angkatan, #spd-otp-code, #spd-notulen, .spd-aud-input { font-family: var(--spd-font-mono); }
+
+            /* Searchable Combobox Dropdown */
+            .ppb-spd-ss { position: relative; width: 100%; }
+            .ppb-spd-ss-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden !important; }
+            .ppb-spd-ss-trigger {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 10px 12px;
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-sm);
+                background: var(--spd-bg);
+                font-size: 13.5px;
+                color: var(--spd-ink);
+                font-family: var(--spd-font-sans);
+                text-align: left;
+                cursor: pointer;
+                transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+                min-height: 41px;
+            }
+            .ppb-spd-ss-trigger:hover:not(:disabled) { border-color: var(--spd-border-sage); background: var(--spd-surface); }
+            .ppb-spd-ss.is-open .ppb-spd-ss-trigger,
+            .ppb-spd-ss-trigger:focus { outline: none; border-color: var(--spd-green); background: var(--spd-surface); box-shadow: 0 0 0 3px rgba(13, 59, 34, 0.10); }
+            .ppb-spd-ss-trigger:disabled { opacity: 0.65; cursor: not-allowed; }
+            .ppb-spd-ss-val { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .ppb-spd-ss-val.is-placeholder { color: var(--spd-muted); }
+            .ppb-spd-ss-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--spd-muted); }
+            .ppb-spd-ss-clear { border: 0; background: transparent; color: var(--spd-muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; border-radius: 4px; }
+            .ppb-spd-ss-clear:hover { background: var(--spd-subtle); color: var(--spd-ink); }
+            .ppb-spd-ss-pop {
+                position: absolute;
+                top: calc(100% + 4px);
+                left: 0;
+                right: 0;
+                z-index: 60;
+                background: var(--spd-surface);
+                border: 1px solid var(--spd-border-sage);
+                border-radius: var(--spd-r-md);
+                box-shadow: 0 12px 28px -6px rgba(13, 59, 34, 0.16);
+                display: none;
+                overflow: hidden;
+            }
+            .ppb-spd-ss.is-open .ppb-spd-ss-pop { display: block; }
+            .ppb-spd-ss-search-wrap { padding: 8px; border-bottom: 1px solid var(--spd-border); background: var(--spd-bg); }
+            .ppb-spd-ss-search {
+                width: 100%;
+                padding: 8px 10px;
+                border: 1px solid var(--spd-border);
+                border-radius: var(--spd-r-sm);
+                background: var(--spd-surface);
+                font-size: 13px;
+                font-family: var(--spd-font-sans);
+                color: var(--spd-ink);
+            }
+            .ppb-spd-ss-search:focus { outline: none; border-color: var(--spd-green); }
+            .ppb-spd-ss-list { max-height: 230px; overflow-y: auto; padding: 4px; margin: 0; list-style: none; }
+            .ppb-spd-ss-opt {
+                padding: 8px 10px;
+                border-radius: calc(var(--spd-r-sm) - 1px);
+                cursor: pointer;
+                font-size: 13px;
+                color: var(--spd-ink);
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+            }
+            .ppb-spd-ss-opt small { font-family: var(--spd-font-mono); font-size: 11px; color: var(--spd-muted); }
+            .ppb-spd-ss-opt:hover, .ppb-spd-ss-opt.is-hi { background: var(--spd-sage-soft); color: var(--spd-green); }
+            .ppb-spd-ss-opt.is-selected { background: var(--spd-sage); font-weight: 600; color: var(--spd-green); }
+            .ppb-spd-ss-empty { padding: 12px; text-align: center; font-size: 12.5px; color: var(--spd-muted); }
+
+            /* NIM Participation Hint */
+            .ppb-spd-nim-hint { font-size: 11.5px; margin-top: 3px; line-height: 1.4; min-height: 15px; color: var(--spd-muted); }
+            .ppb-spd-nim-hint.is-ok { color: var(--spd-green); }
+            .ppb-spd-nim-hint.is-warn { color: #b45309; }
+            .ppb-spd-nim-hint.is-err { color: #b91c1c; }
+            .ppb-spd-aud-item { display: flex; align-items: flex-start; gap: 8px; }
+            .ppb-spd-aud-num { font-family: var(--spd-font-mono); font-size: 12px; font-weight: 600; color: var(--spd-muted); width: 24px; padding-top: 11px; flex-shrink: 0; }
+            .ppb-spd-aud-col { flex: 1; min-width: 0; }
         </style>
 
         <?php if ($show_hero) : ?>
@@ -3304,43 +3782,57 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
                         <div class="ppb-spd-grid2" style="margin-bottom:12px;">
                             <div class="ppb-spd-field">
                                 <label><span id="spd-lbl-p1">Pembimbing 1</span> <span class="ppb-spd-req">*</span></label>
-                                <select id="spd-p1" class="ppb-spd-select" required>
+                                <select id="spd-p1" class="ppb-spd-select" data-searchable="1" data-placeholder="Cari &amp; pilih dosen pembimbing 1...">
                                     <option value="">— Pilih Dosen —</option>
                                     <?php foreach ($dosen_list as $ds) : ?>
-                                        <option value="<?php echo esc_attr($ds['nama']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                        <option value="<?php echo esc_attr($ds['nama']); ?>" data-nip="<?php echo esc_attr($ds['nip']); ?>" data-unit="<?php echo esc_attr($ds['unit']); ?>"><?php echo esc_html($ds['nama']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="ppb-spd-field">
                                 <label><span id="spd-lbl-p2">Pembimbing 2</span> <span class="ppb-spd-req">*</span></label>
-                                <select id="spd-p2" class="ppb-spd-select" required>
+                                <select id="spd-p2" class="ppb-spd-select" data-searchable="1" data-placeholder="Cari &amp; pilih dosen pembimbing 2...">
                                     <option value="">— Pilih Dosen —</option>
                                     <?php foreach ($dosen_list as $ds) : ?>
-                                        <option value="<?php echo esc_attr($ds['nama']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                        <option value="<?php echo esc_attr($ds['nama']); ?>" data-nip="<?php echo esc_attr($ds['nip']); ?>" data-unit="<?php echo esc_attr($ds['unit']); ?>"><?php echo esc_html($ds['nama']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
                         </div>
-                        <div id="spd-peserta-grid" class="ppb-spd-grid4" style="margin-bottom:14px;">
+                        <div class="ppb-spd-grid2" style="margin-bottom:12px;">
+                            <div class="ppb-spd-field">
+                                <label>Penanggap Utama 1 / Penguji 1 <span class="ppb-spd-req">*</span></label>
+                                <select id="spd-penanggap1" class="ppb-spd-select" data-searchable="1" data-placeholder="Cari &amp; pilih penguji 1...">
+                                    <option value="">— Pilih Dosen Penguji —</option>
+                                    <?php foreach ($dosen_list as $ds) : ?>
+                                        <option value="<?php echo esc_attr($ds['nama']); ?>" data-nip="<?php echo esc_attr($ds['nip']); ?>" data-unit="<?php echo esc_attr($ds['unit']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="ppb-spd-field">
+                                <label>Penanggap Utama 2 / Penguji 2 <span class="ppb-spd-req">*</span></label>
+                                <select id="spd-penanggap2" class="ppb-spd-select" data-searchable="1" data-placeholder="Cari &amp; pilih penguji 2...">
+                                    <option value="">— Pilih Dosen Penguji —</option>
+                                    <?php foreach ($dosen_list as $ds) : ?>
+                                        <option value="<?php echo esc_attr($ds['nama']); ?>" data-nip="<?php echo esc_attr($ds['nip']); ?>" data-unit="<?php echo esc_attr($ds['unit']); ?>"><?php echo esc_html($ds['nama']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="spd-peserta-grid" class="ppb-spd-grid2" style="margin-bottom:14px;">
                             <div class="ppb-spd-field" id="spd-moderator-wrap">
                                 <label>Moderator <span class="ppb-spd-req">*</span></label>
                                 <input type="text" id="spd-moderator" class="ppb-spd-input" placeholder="Nama Moderator">
                             </div>
                             <div class="ppb-spd-field">
-                                <label>Notulen <span class="ppb-spd-req">*</span></label>
-                                <input type="text" id="spd-notulen" class="ppb-spd-input" required placeholder="Nama Notulen">
-                            </div>
-                            <div class="ppb-spd-field">
-                                <label>Penanggap Utama 1 <span class="ppb-spd-req">*</span></label>
-                                <input type="text" id="spd-penanggap1" class="ppb-spd-input" required placeholder="Nama Penanggap 1">
-                            </div>
-                            <div class="ppb-spd-field">
-                                <label>Penanggap Utama 2 <span class="ppb-spd-req">*</span></label>
-                                <input type="text" id="spd-penanggap2" class="ppb-spd-input" required placeholder="Nama Penanggap 2">
+                                <label>Notulen (Masukkan NIM saja) <span class="ppb-spd-req">*</span></label>
+                                <input type="text" id="spd-notulen" class="ppb-spd-input" inputmode="numeric" autocomplete="off" required placeholder="Contoh: 220404501001">
+                                <div id="spd-notulen-hint" class="ppb-spd-nim-hint">Nama &amp; jumlah keikutsertaan akan muncul otomatis.</div>
                             </div>
                         </div>
                         <div class="ppb-spd-field">
-                            <label><span id="spd-lbl-audiensi">Daftar Audiensi (Wajib 6 Orang)</span> <span class="ppb-spd-req">*</span></label>
+                            <label><span id="spd-lbl-audiensi">Daftar Audiensi (Wajib 6 Orang — NIM saja)</span> <span class="ppb-spd-req">*</span></label>
+                            <div style="font-size:12px;color:var(--spd-muted);margin-bottom:4px;">Cukup ketik <strong>NIM</strong> masing-masing mahasiswa (angka saja, tanpa duplikat &amp; bukan NIM pendaftar/notulen) agar riwayat keikutsertaan terdata otomatis.</div>
                             <div id="spd-audiensi-grid" class="ppb-spd-grid2"></div>
                         </div>
                         <div id="spd-slot-draf" style="margin-top:14px;"></div>
@@ -3622,16 +4114,304 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             });
         }
 
+        // --- Searchable Select Combobox (Zero-dependency) ---
+        var searchableRegistry = [];
+        function closeAllSearchable(exceptWrap){
+            searchableRegistry.forEach(function(item){
+                if (item.wrap !== exceptWrap) item.wrap.classList.remove('is-open');
+            });
+        }
+        function setSelectValueWithFallback(sel, val){
+            var v = String(val || '');
+            var oldDyn = sel.querySelector('option[data-legacy-val="1"]');
+            if (oldDyn) oldDyn.remove();
+            if (v !== '') {
+                var found = false;
+                for (var i = 0; i < sel.options.length; i++) {
+                    if (sel.options[i].value === v) { found = true; break; }
+                }
+                if (!found) {
+                    var opt = document.createElement('option');
+                    opt.value = v;
+                    opt.textContent = v + ' (data lama)';
+                    opt.setAttribute('data-legacy-val', '1');
+                    sel.appendChild(opt);
+                }
+            }
+            sel.value = v;
+        }
+        function initSearchableSelect(sel){
+            if (!sel || sel.getAttribute('data-ss-ready') === '1') return;
+            sel.setAttribute('data-ss-ready', '1');
+
+            var wrap = document.createElement('div');
+            wrap.className = 'ppb-spd-ss';
+            sel.parentNode.insertBefore(wrap, sel);
+            wrap.appendChild(sel);
+            sel.classList.add('ppb-spd-ss-native');
+
+            var placeholder = sel.getAttribute('data-placeholder') || 'Cari & pilih...';
+            var trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'ppb-spd-ss-trigger';
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.innerHTML = '<span class="ppb-spd-ss-val is-placeholder"></span>' +
+                '<span class="ppb-spd-ss-actions">' +
+                '<span class="ppb-spd-ss-clear ppb-spd-hide" role="button" tabindex="-1" title="Hapus pilihan">&times;</span>' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>' +
+                '</span>';
+
+            var pop = document.createElement('div');
+            pop.className = 'ppb-spd-ss-pop';
+            pop.innerHTML = '<div class="ppb-spd-ss-search-wrap"><input type="search" class="ppb-spd-ss-search" autocomplete="off" placeholder="Ketik nama / NIP dosen..."></div><ul class="ppb-spd-ss-list" role="listbox"></ul>';
+
+            wrap.appendChild(trigger);
+            wrap.appendChild(pop);
+
+            var valSpan = trigger.querySelector('.ppb-spd-ss-val');
+            var clearBtn = trigger.querySelector('.ppb-spd-ss-clear');
+            var searchInp = pop.querySelector('.ppb-spd-ss-search');
+            var listEl = pop.querySelector('.ppb-spd-ss-list');
+            var hiIdx = -1;
+
+            function sync(){
+                var opt = sel.options[sel.selectedIndex];
+                var hasVal = !!(opt && opt.value !== '');
+                valSpan.textContent = hasVal ? opt.textContent : placeholder;
+                valSpan.classList.toggle('is-placeholder', !hasVal);
+                clearBtn.classList.toggle('ppb-spd-hide', !hasVal || sel.disabled);
+                trigger.disabled = !!sel.disabled;
+                if (sel.disabled) wrap.classList.remove('is-open');
+            }
+
+            function renderOptions(q){
+                var ql = String(q || '').toLowerCase().trim();
+                listEl.innerHTML = '';
+                hiIdx = -1;
+                var shown = 0;
+                for (var i = 0; i < sel.options.length; i++) {
+                    var o = sel.options[i];
+                    if (o.value === '') continue;
+                    var nip = o.getAttribute('data-nip') || '';
+                    var unit = o.getAttribute('data-unit') || '';
+                    var hay = (o.textContent + ' ' + nip + ' ' + unit).toLowerCase();
+                    if (ql && hay.indexOf(ql) === -1) continue;
+                    var li = document.createElement('li');
+                    li.className = 'ppb-spd-ss-opt' + (o.value === sel.value ? ' is-selected' : '');
+                    li.setAttribute('data-val', o.value);
+                    li.setAttribute('role', 'option');
+                    li.innerHTML = '<span>' + esc(o.textContent) + '</span>' + ((nip || unit) ? '<small>' + esc([nip, unit].filter(Boolean).join(' · ')) + '</small>' : '');
+                    (function(val){
+                        li.addEventListener('mousedown', function(ev){
+                            ev.preventDefault();
+                            sel.value = val;
+                            sel.dispatchEvent(new Event('change', { bubbles: true }));
+                            wrap.classList.remove('is-open');
+                            sync();
+                        });
+                    })(o.value);
+                    listEl.appendChild(li);
+                    shown++;
+                }
+                if (shown === 0) {
+                    listEl.innerHTML = '<li class="ppb-spd-ss-empty">Tidak ditemukan dosen yang cocok.</li>';
+                }
+            }
+
+            function openPop(){
+                if (sel.disabled) return;
+                closeAllSearchable(wrap);
+                wrap.classList.add('is-open');
+                searchInp.value = '';
+                renderOptions('');
+                setTimeout(function(){ searchInp.focus(); }, 10);
+            }
+
+            trigger.addEventListener('click', function(){
+                if (wrap.classList.contains('is-open')) {
+                    wrap.classList.remove('is-open');
+                } else {
+                    openPop();
+                }
+            });
+            clearBtn.addEventListener('click', function(ev){
+                ev.stopPropagation();
+                if (sel.disabled) return;
+                sel.value = '';
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+                sync();
+            });
+            searchInp.addEventListener('input', function(){ renderOptions(searchInp.value); });
+            searchInp.addEventListener('keydown', function(ev){
+                var opts = listEl.querySelectorAll('.ppb-spd-ss-opt');
+                if (ev.key === 'Escape') {
+                    wrap.classList.remove('is-open');
+                    trigger.focus();
+                    return;
+                }
+                if (!opts.length) return;
+                if (ev.key === 'ArrowDown') {
+                    ev.preventDefault();
+                    hiIdx = Math.min(opts.length - 1, hiIdx + 1);
+                } else if (ev.key === 'ArrowUp') {
+                    ev.preventDefault();
+                    hiIdx = Math.max(0, hiIdx - 1);
+                } else if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    var pick = opts[hiIdx >= 0 ? hiIdx : 0];
+                    if (pick) {
+                        sel.value = pick.getAttribute('data-val') || '';
+                        sel.dispatchEvent(new Event('change', { bubbles: true }));
+                        wrap.classList.remove('is-open');
+                        sync();
+                        trigger.focus();
+                    }
+                    return;
+                } else {
+                    return;
+                }
+                opts.forEach(function(el, idx){ el.classList.toggle('is-hi', idx === hiIdx); });
+                if (opts[hiIdx] && opts[hiIdx].scrollIntoView) opts[hiIdx].scrollIntoView({ block: 'nearest' });
+            });
+            sel.addEventListener('change', sync);
+
+            searchableRegistry.push({ sel: sel, wrap: wrap, sync: sync });
+            sync();
+        }
+        function syncAllSearchable(){
+            searchableRegistry.forEach(function(item){ item.sync(); });
+        }
+        document.querySelectorAll('#ppb-sipadu-app select[data-searchable="1"]').forEach(initSearchableSelect);
+        document.addEventListener('click', function(ev){
+            if (!ev.target.closest || !ev.target.closest('.ppb-spd-ss')) {
+                closeAllSearchable(null);
+            }
+        });
+
+        // --- Live NIM Lookup & Duplicate Checker (Notulen & Audiensi) ---
+        var nimLookupCache = {};
+        function isNimDigits(v){ return /^[0-9]{6,20}$/.test(String(v || '').trim()); }
+        function setNimHint(hintEl, text, cls){
+            if (!hintEl) return;
+            hintEl.className = 'ppb-spd-nim-hint' + (cls ? ' ' + cls : '');
+            hintEl.textContent = text || '';
+        }
+        function checkNimDuplicates(){
+            var ownNim = String(document.getElementById('spd-nim').value || '').replace(/\D+/g, '');
+            var notInp = document.getElementById('spd-notulen');
+            var notVal = String(notInp.value || '').trim();
+            var counts = {};
+            document.querySelectorAll('.spd-aud-input').forEach(function(inp){
+                var v = String(inp.value || '').trim();
+                if (isNimDigits(v)) counts[v] = (counts[v] || 0) + 1;
+            });
+            var notHint = document.getElementById('spd-notulen-hint');
+            if (isNimDigits(notVal) && ownNim && notVal === ownNim) {
+                setNimHint(notHint, '⚠️ NIM Notulen tidak boleh sama dengan NIM pendaftar.', 'is-warn');
+            }
+            document.querySelectorAll('.spd-aud-input').forEach(function(inp){
+                var v = String(inp.value || '').trim();
+                var h = inp.parentNode.querySelector('.ppb-spd-nim-hint');
+                if (!isNimDigits(v)) return;
+                if (ownNim && v === ownNim) {
+                    setNimHint(h, '⚠️ Tidak boleh sama dengan NIM pendaftar.', 'is-warn');
+                } else if (isNimDigits(notVal) && v === notVal) {
+                    setNimHint(h, '⚠️ Sama dengan NIM Notulen.', 'is-warn');
+                } else if (counts[v] > 1) {
+                    setNimHint(h, '⚠️ NIM duplikat pada daftar audiensi.', 'is-warn');
+                }
+            });
+        }
+        function lookupNimHint(inputEl, hintEl, roleLabel){
+            var raw = String(inputEl.value || '').trim();
+            if (raw === '') {
+                setNimHint(hintEl, roleLabel === 'Notulen' ? 'Nama & jumlah keikutsertaan akan muncul otomatis.' : '', '');
+                return;
+            }
+            if (!isNimDigits(raw)) {
+                if (state.trackingCode && raw.length > 0 && !/^[0-9]+$/.test(raw)) {
+                    setNimHint(hintEl, 'Data lama (nama). Ubah ke NIM jika diperbarui.', 'is-warn');
+                } else {
+                    setNimHint(hintEl, 'Masukkan NIM berupa 6–20 digit angka.', 'is-warn');
+                }
+                return;
+            }
+            var ownNim = String(document.getElementById('spd-nim').value || '').replace(/\D+/g, '');
+            if (ownNim && raw === ownNim) {
+                setNimHint(hintEl, '⚠️ NIM tidak boleh sama dengan NIM pendaftar.', 'is-warn');
+                return;
+            }
+            var cacheKey = raw + '|' + (state.trackingCode || '');
+            function renderRes(d){
+                if (!d) return;
+                var partTxt = 'Notulen: ' + d.notulen_count + '× · Audiensi: ' + d.audiensi_count + '×';
+                if (d.found) {
+                    setNimHint(hintEl, '✅ ' + d.nama + ' (' + partTxt + ')', 'is-ok');
+                } else if (d.lookup_available) {
+                    setNimHint(hintEl, '❌ NIM tidak ditemukan di Master Mahasiswa (' + partTxt + ')', 'is-err');
+                } else {
+                    setNimHint(hintEl, 'ℹ️ ' + partTxt, 'is-ok');
+                }
+                checkNimDuplicates();
+            }
+            if (nimLookupCache[cacheKey]) {
+                renderRes(nimLookupCache[cacheKey]);
+                return;
+            }
+            setNimHint(hintEl, 'Mengecek NIM...', '');
+            var fd = new FormData();
+            fd.append('action', 'ppb_sipadu_lookup_nim');
+            fd.append('nonce', CFG.nonce);
+            fd.append('nim', raw);
+            fd.append('exclude_tracking', state.trackingCode || '');
+            fetch(CFG.ajaxUrl, { method:'POST', body:fd })
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    if (res && res.success && res.data) {
+                        nimLookupCache[cacheKey] = res.data;
+                        if (String(inputEl.value || '').trim() === raw) renderRes(res.data);
+                    } else {
+                        setNimHint(hintEl, (res && res.data && res.data.message) || 'NIM tidak valid.', 'is-err');
+                    }
+                })
+                .catch(function(){ setNimHint(hintEl, 'Gagal mengecek NIM.', 'is-err'); });
+        }
+        function bindNimInput(inputEl, hintEl, roleLabel){
+            var timer = null;
+            inputEl.addEventListener('input', function(){
+                clearTimeout(timer);
+                var cleaned = String(inputEl.value || '').trim();
+                if (isNimDigits(cleaned) && cleaned.length >= 8) {
+                    timer = setTimeout(function(){ lookupNimHint(inputEl, hintEl, roleLabel); }, 420);
+                } else if (cleaned === '') {
+                    setNimHint(hintEl, '', '');
+                }
+                checkNimDuplicates();
+            });
+            inputEl.addEventListener('blur', function(){
+                clearTimeout(timer);
+                lookupNimHint(inputEl, hintEl, roleLabel);
+            });
+        }
+        bindNimInput(document.getElementById('spd-notulen'), document.getElementById('spd-notulen-hint'), 'Notulen');
+
         function renderAudiensi(count, values){
             var grid = document.getElementById('spd-audiensi-grid');
             grid.innerHTML = '';
             for (var i = 0; i < count; i++) {
                 var val = (values && values[i]) ? values[i] : '';
                 var wrap = document.createElement('div');
-                wrap.style.cssText = 'display:flex;align-items:center;gap:6px;';
-                wrap.innerHTML = '<span style="font-size:12px;font-weight:700;color:#6b7280;width:20px;">' + (i+1) + '.</span>' +
-                    '<input type="text" class="ppb-spd-input spd-aud-input" required placeholder="Nama Audiensi ' + (i+1) + '" value="' + esc(val) + '"' + (state.locked ? ' disabled' : '') + '>';
+                wrap.className = 'ppb-spd-aud-item';
+                wrap.innerHTML = '<span class="ppb-spd-aud-num">' + (i+1) + '.</span>' +
+                    '<div class="ppb-spd-aud-col">' +
+                    '<input type="text" inputmode="numeric" autocomplete="off" class="ppb-spd-input spd-aud-input" required placeholder="NIM Audiensi ' + (i+1) + '" value="' + esc(val) + '"' + (state.locked ? ' disabled' : '') + '>' +
+                    '<div class="ppb-spd-nim-hint"></div>' +
+                    '</div>';
                 grid.appendChild(wrap);
+                var inp = wrap.querySelector('.spd-aud-input');
+                var hnt = wrap.querySelector('.ppb-spd-nim-hint');
+                bindNimInput(inp, hnt, 'Audiensi');
+                if (val) lookupNimHint(inp, hnt, 'Audiensi');
             }
         }
 
@@ -3661,10 +4441,10 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             document.getElementById('spd-tracking-code').value = state.trackingCode;
             var isProp = jenis === 'proposal';
             document.getElementById('ppb-spd-form-title').textContent = isProp ? 'Pendaftaran Ujian Proposal' : 'Pendaftaran Ujian Hasil';
-            document.getElementById('spd-lbl-audiensi').textContent = isProp ? 'Daftar Audiensi (Wajib 6 Orang)' : 'Daftar Audiensi (Wajib 10 Orang)';
+            document.getElementById('spd-lbl-audiensi').textContent = isProp ? 'Daftar Audiensi (Wajib 6 Orang — NIM saja)' : 'Daftar Audiensi (Wajib 10 Orang — NIM saja)';
             document.getElementById('spd-moderator-wrap').classList.toggle('ppb-spd-hide', !isProp);
             document.getElementById('spd-moderator').required = isProp;
-            document.getElementById('spd-peserta-grid').className = isProp ? 'ppb-spd-grid4' : 'ppb-spd-grid2';
+            document.getElementById('spd-peserta-grid').className = isProp ? 'ppb-spd-grid2' : 'ppb-spd-grid2';
 
             document.getElementById('spd-sec-proposal-docs').classList.toggle('ppb-spd-hide', !isProp);
             document.getElementById('spd-sec-hasil-artikel').classList.toggle('ppb-spd-hide', isProp);
@@ -3688,20 +4468,30 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             document.getElementById('spd-hubungan-wali').value = existing ? existing.hubungan_wali : '';
             document.getElementById('spd-kontak-wali').value = existing ? existing.kontak_wali : '';
             document.getElementById('spd-judul').value = existing ? existing.judul : '';
-            document.getElementById('spd-p1').value = existing ? existing.pembimbing_1 : '';
-            document.getElementById('spd-p2').value = existing ? existing.pembimbing_2 : '';
+            setSelectValueWithFallback(document.getElementById('spd-p1'), existing ? existing.pembimbing_1 : '');
+            setSelectValueWithFallback(document.getElementById('spd-p2'), existing ? existing.pembimbing_2 : '');
             document.getElementById('spd-moderator').value = existing ? existing.moderator : '';
             document.getElementById('spd-notulen').value = existing ? existing.notulen : '';
-            document.getElementById('spd-penanggap1').value = existing ? existing.penanggap_1 : '';
-            document.getElementById('spd-penanggap2').value = existing ? existing.penanggap_2 : '';
+            setSelectValueWithFallback(document.getElementById('spd-penanggap1'), existing ? existing.penanggap_1 : '');
+            setSelectValueWithFallback(document.getElementById('spd-penanggap2'), existing ? existing.penanggap_2 : '');
             document.getElementById('spd-judul-artikel').value = existing ? existing.judul_artikel : '';
             document.getElementById('spd-link-artikel').value = existing ? existing.link_artikel : '';
 
-            // Toggle disabled for locked records
+            // Toggle disabled for locked records (exclude combobox search box)
             document.querySelectorAll('#ppb-spd-form input, #ppb-spd-form select, #ppb-spd-form textarea').forEach(function(inp){
-                if (inp.type === 'hidden') return;
+                if (inp.type === 'hidden' || inp.classList.contains('ppb-spd-ss-search')) return;
                 inp.disabled = state.locked || (existing && inp.id === 'spd-nim');
             });
+            syncAllSearchable();
+
+            var notInpEl = document.getElementById('spd-notulen');
+            var notHintEl = document.getElementById('spd-notulen-hint');
+            if (notInpEl.value.trim()) {
+                lookupNimHint(notInpEl, notHintEl, 'Notulen');
+            } else {
+                setNimHint(notHintEl, 'Nama & jumlah keikutsertaan akan muncul otomatis.', '');
+            }
+
             document.getElementById('spd-submit-wrap').classList.toggle('ppb-spd-hide', state.locked);
             document.getElementById('spd-submit-btn').textContent = existing
                 ? (existing.status === 'revisi' ? 'Submit Ulang Revisi' : 'Simpan Perubahan')
@@ -3770,11 +4560,51 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             ev.preventDefault();
             if (state.locked) return;
             var btn = document.getElementById('spd-submit-btn');
+            var ownNim = String(document.getElementById('spd-nim').value || '').replace(/\D+/g, '');
+            var p1v = document.getElementById('spd-p1').value;
+            var p2v = document.getElementById('spd-p2').value;
+            var peng1v = document.getElementById('spd-penanggap1').value;
+            var peng2v = document.getElementById('spd-penanggap2').value;
+            if (!p1v || !p2v || !peng1v || !peng2v) {
+                showMsg('Pilih lengkap <strong>Pembimbing 1, Pembimbing 2, Penguji 1, dan Penguji 2</strong> dari daftar dosen.', 'err');
+                return;
+            }
+            var notVal = String(document.getElementById('spd-notulen').value || '').trim();
+            if (!notVal) {
+                showMsg('NIM <strong>Notulen</strong> wajib diisi.', 'err');
+                return;
+            }
+            if (!state.trackingCode && !isNimDigits(notVal)) {
+                showMsg('<strong>Notulen</strong> cukup diisi dengan <strong>NIM</strong> (6–20 digit angka).', 'err');
+                return;
+            }
+            if (isNimDigits(notVal) && ownNim && notVal === ownNim) {
+                showMsg('NIM <strong>Notulen</strong> tidak boleh sama dengan NIM pendaftar.', 'err');
+                return;
+            }
+
             var auds = [];
-            document.querySelectorAll('.spd-aud-input').forEach(function(i){ auds.push(i.value.trim()); });
+            var seenAud = {};
+            var audErr = '';
+            document.querySelectorAll('.spd-aud-input').forEach(function(i, idx){
+                var v = i.value.trim();
+                auds.push(v);
+                if (!audErr && v !== '' && isNimDigits(v)) {
+                    if (ownNim && v === ownNim) audErr = 'NIM Audiensi #' + (idx+1) + ' tidak boleh sama dengan NIM pendaftar.';
+                    else if (isNimDigits(notVal) && v === notVal) audErr = 'NIM Audiensi #' + (idx+1) + ' tidak boleh sama dengan NIM Notulen.';
+                    else if (seenAud[v]) audErr = 'NIM Audiensi ' + v + ' diisi ganda. Setiap audiensi harus berbeda.';
+                    seenAud[v] = true;
+                } else if (!audErr && v !== '' && !state.trackingCode) {
+                    audErr = 'Audiensi #' + (idx+1) + ' cukup diisi dengan NIM (6–20 digit angka).';
+                }
+            });
             var reqAud = state.jenis === 'hasil' ? 10 : 6;
             if (auds.filter(Boolean).length < reqAud) {
-                showMsg('Lengkapi seluruh daftar audiensi sebanyak <strong>' + reqAud + ' orang</strong>.', 'err');
+                showMsg('Lengkapi seluruh daftar audiensi sebanyak <strong>' + reqAud + ' orang</strong> (masukkan NIM).', 'err');
+                return;
+            }
+            if (audErr) {
+                showMsg(esc(audErr), 'err');
                 return;
             }
             if (!state.files.pas_foto || !state.files.pas_foto.url) {
@@ -3813,12 +4643,12 @@ function ppb_render_sipadu_portal_shortcode($atts = []) {
             fd.append('kontak_wali', document.getElementById('spd-kontak-wali').value.trim());
             fd.append('pas_foto_json', JSON.stringify(state.files.pas_foto));
             fd.append('judul', document.getElementById('spd-judul').value.trim());
-            fd.append('pembimbing_1', document.getElementById('spd-p1').value);
-            fd.append('pembimbing_2', document.getElementById('spd-p2').value);
+            fd.append('pembimbing_1', p1v);
+            fd.append('pembimbing_2', p2v);
             fd.append('moderator', document.getElementById('spd-moderator').value.trim());
-            fd.append('notulen', document.getElementById('spd-notulen').value.trim());
-            fd.append('penanggap_1', document.getElementById('spd-penanggap1').value.trim());
-            fd.append('penanggap_2', document.getElementById('spd-penanggap2').value.trim());
+            fd.append('notulen', notVal);
+            fd.append('penanggap_1', peng1v);
+            fd.append('penanggap_2', peng2v);
             fd.append('audiensi_json', JSON.stringify(auds));
             fd.append('judul_artikel', document.getElementById('spd-judul-artikel').value.trim());
             fd.append('link_artikel', document.getElementById('spd-link-artikel').value.trim());
