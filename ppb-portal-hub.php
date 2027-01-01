@@ -146,10 +146,10 @@ function ppb_get_portal_menu_hierarchy() {
                     'keywords' => 'akreditasi lamdik iapsk 3.0 9 kriteria led dkps 3.0 sertifikat unggul s1 s2 s3 arsip sk cpns pppk',
                 ),
                 array(
-                    'label'    => '📊 Pusat Data, Sheet & Grafik Akreditasi',
-                    'url'      => admin_url('admin.php?page=ppb-lamdik-data-center'),
+                    'label'    => '⚡ Bulk Snapshot, Sheet & Grafik LAMDIK',
+                    'url'      => admin_url('admin.php?page=ppb-lamdik-data-center&tab=matriks'),
                     'slug'     => 'ppb-lamdik-data-center',
-                    'keywords' => 'snapshot override ideal data khusus akreditasi bkd ewmp tracer study keuangan rekognisi ami ppepp cpl google sheet grafik chart dkps',
+                    'keywords' => 'bulk snapshot massal snapshot override ideal data khusus akreditasi bkd ewmp tracer study keuangan rekognisi ami ppepp cpl google sheet grafik chart dkps',
                 ),
                 array(
                     'label'    => '📂 Dokumen Mutu (Google Drive)',
@@ -2913,6 +2913,7 @@ function ppb_render_portal_hub_dashboard() {
                 </div>
                 <div class="ppb-card-btns">
                     <a href="<?php echo admin_url('admin.php?page=ppb-lamdik-settings'); ?>" class="ppb-btn ppb-btn-primary">🏅 Link Drive LAMDIK (<?php echo esc_html($lamdik_filled); ?>/<?php echo esc_html($lamdik_total_slots ?? 27); ?>)</a>
+                    <a href="<?php echo admin_url('admin.php?page=ppb-lamdik-data-center&tab=matriks'); ?>" class="ppb-btn ppb-btn-secondary">⚡ Bulk Snapshot &amp; Grafik</a>
                     <a href="<?php echo esc_url(home_url('/akreditasi/')); ?>" target="_blank" class="ppb-btn ppb-btn-secondary">↗ Hub Akreditasi</a>
                 </div>
             </div>

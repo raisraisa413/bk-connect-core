@@ -151,6 +151,138 @@ function ppb_render_lamdik_data_center_page() {
                 }
                 $notice_html = '<div class="ppb-sc-alert ppb-sc-callout" style="border-color:#86efac;background:#f0fdf4;color:#166534;">✅ Berhasil menyalin data aktual ke <strong>' . (int) $cnt . '</strong> sel Snapshot Override.</div>';
 
+            } elseif ($action === 'bulk_snapshot') {
+                $force_tab = 'matriks';
+                $bulk_op     = sanitize_key(wp_unslash($_POST['bulk_op'] ?? 'enable_snapshot'));
+                $bulk_scope  = sanitize_text_field(wp_unslash($_POST['bulk_scope'] ?? 'selected'));
+                $bulk_preset = sanitize_key(wp_unslash($_POST['bulk_preset'] ?? ''));
+                $bulk_custom = sanitize_text_field(wp_unslash($_POST['bulk_custom_label'] ?? ''));
+                $bulk_note   = sanitize_textarea_field(wp_unslash($_POST['bulk_note_public'] ?? ''));
+                $bulk_reason = sanitize_text_field(wp_unslash($_POST['bulk_reason'] ?? 'Aksi Bulk Snapshot via WP Admin'));
+                $push_after  = !empty($_POST['bulk_push_sheet']);
+
+                if ($bulk_preset !== '' && !isset($presets[$bulk_preset])) {
+                    $bulk_preset = 'snapshot_curated';
+                }
+
+                // Tentukan daftar target sel [module, unit]
+                $targets = array();
+                if ($bulk_scope === 'all') {
+                    foreach ($modules as $mk => $mm) {
+                        foreach ($prodi_map as $ps => $pm) {
+                            $targets[] = array($mk, $ps);
+                        }
+                    }
+                } elseif (strpos($bulk_scope, 'unit:') === 0) {
+                    $u_tgt = ppb_lamdik_normalize_unit(substr($bulk_scope, 5), false);
+                    if (isset($prodi_map[$u_tgt])) {
+                        foreach ($modules as $mk => $mm) {
+                            $targets[] = array($mk, $u_tgt);
+                        }
+                    }
+                } elseif (strpos($bulk_scope, 'module:') === 0) {
+                    $m_tgt = sanitize_key(substr($bulk_scope, 7));
+                    if (isset($modules[$m_tgt])) {
+                        foreach ($prodi_map as $ps => $pm) {
+                            $targets[] = array($m_tgt, $ps);
+                        }
+                    }
+                } else {
+                    $raw_cells = isset($_POST['bulk_cells']) && is_array($_POST['bulk_cells']) ? wp_unslash($_POST['bulk_cells']) : array();
+                    foreach ($raw_cells as $cell_str) {
+                        $parts = explode('::', (string) $cell_str);
+                        if (count($parts) !== 2) continue;
+                        $mk = sanitize_key($parts[0]);
+                        $ps = ppb_lamdik_normalize_unit($parts[1], false);
+                        if (isset($modules[$mk]) && isset($prodi_map[$ps])) {
+                            $targets[] = array($mk, $ps);
+                        }
+                    }
+                }
+
+                if (empty($targets)) {
+                    $notice_html = '<div class="ppb-sc-alert ppb-sc-callout ppb-sc-callout-warning">⚠️ Belum ada sel modul &times; prodi yang dipilih. Centang kotak di matriks atau gunakan tombol <strong>Aktifkan Semua / per Prodi</strong>.</div>';
+                } else {
+                    $cfg      = ppb_lamdik_get_analytics_config();
+                    $all_snap = ppb_lamdik_get_snapshots_raw();
+                    $login    = 'system';
+                    if (function_exists('wp_get_current_user')) {
+                        $u_obj = wp_get_current_user();
+                        if ($u_obj && !empty($u_obj->user_login)) $login = $u_obj->user_login;
+                    }
+                    $now = function_exists('current_time') ? current_time('mysql') : gmdate('Y-m-d H:i:s');
+                    $affected = 0;
+
+                    foreach ($targets as $pair) {
+                        list($mk, $ps) = $pair;
+                        $cur_meta = $cfg['snapshot_meta'][$mk][$ps] ?? array(
+                            'status_preset' => 'snapshot_curated',
+                            'custom_label'  => '',
+                            'note_public'   => '',
+                            'note_internal' => '',
+                            'updated_at'    => '',
+                            'updated_by'    => '',
+                        );
+
+                        if ($bulk_op === 'set_live') {
+                            $cfg['mode_matrix'][$mk][$ps] = 'live';
+                        } elseif ($bulk_op === 'enable_snapshot') {
+                            if (empty($all_snap[$mk][$ps])) {
+                                $live = ppb_lamdik_collect_live_data($mk, $ps);
+                                $all_snap[$mk][$ps] = $live['metrics'];
+                            }
+                            $cfg['mode_matrix'][$mk][$ps] = 'snapshot';
+                        } elseif ($bulk_op === 'copy_and_enable') {
+                            $live = ppb_lamdik_collect_live_data($mk, $ps);
+                            $all_snap[$mk][$ps] = $live['metrics'];
+                            $cfg['mode_matrix'][$mk][$ps] = 'snapshot';
+                        } elseif ($bulk_op === 'copy_only') {
+                            $live = ppb_lamdik_collect_live_data($mk, $ps);
+                            $all_snap[$mk][$ps] = $live['metrics'];
+                        }
+
+                        if ($bulk_op !== 'set_live') {
+                            if ($bulk_preset !== '') {
+                                $cur_meta['status_preset'] = $bulk_preset;
+                            }
+                            if ($bulk_custom !== '') {
+                                $cur_meta['custom_label'] = $bulk_custom;
+                            }
+                            if ($bulk_note !== '') {
+                                $cur_meta['note_public'] = $bulk_note;
+                            }
+                            $cur_meta['updated_at'] = $now;
+                            $cur_meta['updated_by'] = $login;
+                            $cfg['snapshot_meta'][$mk][$ps] = $cur_meta;
+                        }
+                        $affected++;
+                    }
+
+                    update_option(PPB_LAMDIK_OPT_SNAPSHOTS, $all_snap, false);
+                    ppb_lamdik_save_analytics_config($cfg);
+
+                    $op_labels = array(
+                        'enable_snapshot' => 'Aktifkan Mode Snapshot (salin live bila kosong)',
+                        'copy_and_enable' => 'Salin Ulang Live → Snapshot & Aktifkan',
+                        'copy_only'       => 'Salin Ulang Live → Snapshot saja',
+                        'set_live'        => 'Kembalikan ke Live Aktual',
+                        'update_label'    => 'Ubah Label Badge Snapshot',
+                    );
+                    $op_txt = $op_labels[$bulk_op] ?? $bulk_op;
+                    ppb_lamdik_log_audit('bulk_snapshot', 'dashboard', 'all', $op_txt . ' (' . $affected . ' sel)', $bulk_reason, 'wp_admin', $affected);
+
+                    $msg = '✅ <strong>Bulk Snapshot selesai!</strong> ' . esc_html($op_txt) . ' pada <strong>' . (int) $affected . '</strong> sel.';
+                    if ($push_after && function_exists('ppb_lamdik_gsheet_push')) {
+                        $pr = ppb_lamdik_gsheet_push(array('SNAPSHOT_OVERRIDE'), false, 'Bulk Snapshot & Push ke Sheet');
+                        if (!empty($pr['ok'])) {
+                            $msg .= ' 🚀 Tab <code>SNAPSHOT_OVERRIDE</code> ikut di-push ke Google Sheet (Rev #' . (int) ($pr['sheet_revision'] ?? 0) . ').';
+                        } else {
+                            $msg .= ' ⚠️ Push ke Sheet ditunda: ' . esc_html($pr['error'] ?? 'gagal');
+                        }
+                    }
+                    $notice_html = '<div class="ppb-sc-alert ppb-sc-callout" style="border-color:#86efac;background:#f0fdf4;color:#166534;">' . $msg . '</div>';
+                }
+
             } elseif ($action === 'save_snapshot' || $action === 'save_snapshot_push') {
                 $force_tab = 'editor';
                 $mkey = $sel_module;
@@ -388,19 +520,120 @@ function ppb_render_lamdik_data_center_page() {
                 <button type="button" class="ppb-sc-tab-trigger" data-sc-tab-trigger="audit">🕒 Log Audit</button>
             </div>
 
-            <!-- ============ TAB 1: MATRIKS MODE ============ -->
+            <!-- ============ TAB 1: MATRIKS MODE & BULK SNAPSHOT ============ -->
             <div class="ppb-sc-tab-panel is-active" data-sc-tab-panel="matriks">
+                <!-- PANEL AKSI MASSAL (BULK SNAPSHOT) -->
+                <div class="ppb-sc-card" style="margin-bottom:16px;border-color:#0D3B22;">
+                    <div class="ppb-sc-card-header" style="background:#FAF8F5;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+                        <div>
+                            <h2 class="ppb-sc-card-title">⚡ Bulk Snapshot (Aksi Massal Cepat)</h2>
+                            <p class="ppb-sc-card-desc">Aktifkan mode <strong>Snapshot Override</strong> untuk seluruh modul/prodi sekaligus, kembalikan ke <strong>Live Aktual</strong>, atau centang sel tertentu di tabel bawah.</p>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                            <form method="post" onsubmit="return confirm('Aktifkan mode Snapshot Override untuk SEMUA modul & prodi? (Sel yang masih kosong otomatis disalin dari data aktual)');">
+                                <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
+                                <input type="hidden" name="ppb_ldc_action" value="bulk_snapshot" />
+                                <input type="hidden" name="bulk_scope" value="all" />
+                                <input type="hidden" name="bulk_op" value="enable_snapshot" />
+                                <input type="hidden" name="bulk_preset" value="snapshot_curated" />
+                                <input type="hidden" name="bulk_reason" value="Bulk aktifkan Snapshot untuk semua modul & prodi" />
+                                <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">⚡ Aktifkan Snapshot Semua</button>
+                            </form>
+                            <form method="post" onsubmit="return confirm('Kembalikan SEMUA modul & prodi ke mode Live Aktual Sistem?');">
+                                <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
+                                <input type="hidden" name="ppb_ldc_action" value="bulk_snapshot" />
+                                <input type="hidden" name="bulk_scope" value="all" />
+                                <input type="hidden" name="bulk_op" value="set_live" />
+                                <input type="hidden" name="bulk_reason" value="Bulk kembalikan semua modul & prodi ke Live Aktual" />
+                                <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">✅ Semua ke Live Aktual</button>
+                            </form>
+                            <form method="post" onsubmit="return confirm('Salin ulang seluruh nilai aktual saat ini ke semua sel Snapshot Override? Data sistem aktual tetap aman.');">
+                                <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
+                                <input type="hidden" name="ppb_ldc_action" value="copy_all_live" />
+                                <button type="submit" class="ppb-sc-btn ppb-sc-btn-gold ppb-sc-btn-sm">📋 Salin Semua Live &rarr; Snapshot</button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="ppb-sc-card-body">
+                        <!-- Aksi cepat per Jenjang / Prodi -->
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--shadcn-border,#e4e4e7);">
+                            <span class="ppb-sc-hint" style="font-weight:700;color:#09090b;">Pintasan per Prodi:</span>
+                            <?php foreach ($prodi_map as $ps => $pm) : $pkode = $pm['kode'] ?? strtoupper($ps); ?>
+                                <form method="post" style="display:inline;" onsubmit="return confirm('Aktifkan Snapshot Override untuk seluruh modul <?php echo esc_js($pkode); ?>?');">
+                                    <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
+                                    <input type="hidden" name="ppb_ldc_action" value="bulk_snapshot" />
+                                    <input type="hidden" name="bulk_scope" value="unit:<?php echo esc_attr($ps); ?>" />
+                                    <input type="hidden" name="bulk_op" value="enable_snapshot" />
+                                    <input type="hidden" name="bulk_reason" value="Bulk aktifkan Snapshot untuk semua modul <?php echo esc_attr($pkode); ?>" />
+                                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" style="font-size:11.5px;">📌 Snapshot <?php echo esc_html($pkode); ?></button>
+                                </form>
+                                <form method="post" style="display:inline;" onsubmit="return confirm('Kembalikan seluruh modul <?php echo esc_js($pkode); ?> ke Live Aktual?');">
+                                    <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
+                                    <input type="hidden" name="ppb_ldc_action" value="bulk_snapshot" />
+                                    <input type="hidden" name="bulk_scope" value="unit:<?php echo esc_attr($ps); ?>" />
+                                    <input type="hidden" name="bulk_op" value="set_live" />
+                                    <input type="hidden" name="bulk_reason" value="Bulk Live Aktual untuk semua modul <?php echo esc_attr($pkode); ?>" />
+                                    <button type="submit" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" style="font-size:11px;">Live <?php echo esc_html($pkode); ?></button>
+                                </form>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <!-- Form Bulk Kustom (mengikat checkbox sel matriks lewat atribut HTML5 form="ppb-ldc-bulk-form") -->
+                        <form id="ppb-ldc-bulk-form" method="post">
+                            <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
+                            <input type="hidden" name="ppb_ldc_action" value="bulk_snapshot" />
+                            <input type="hidden" name="bulk_scope" value="selected" />
+                            <div class="ppb-sc-grid-4" style="align-items:end;margin-bottom:10px;">
+                                <div class="ppb-sc-field">
+                                    <label class="ppb-sc-label">Aksi untuk Sel Terpilih (<span id="ppb-ldc-bulk-count">0</span>)</label>
+                                    <select name="bulk_op" class="ppb-sc-select">
+                                        <option value="enable_snapshot">📌 Aktifkan Snapshot (salin live jika kosong)</option>
+                                        <option value="copy_and_enable">📋 Salin Ulang Live &rarr; Snapshot &amp; Aktifkan</option>
+                                        <option value="copy_only">🔄 Salin Ulang Live &rarr; Snapshot saja</option>
+                                        <option value="set_live">✅ Kembalikan ke Live Aktual</option>
+                                        <option value="update_label">🏷️ Ubah Label Badge &amp; Catatan saja</option>
+                                    </select>
+                                </div>
+                                <div class="ppb-sc-field">
+                                    <label class="ppb-sc-label">Preset Label Badge</label>
+                                    <select name="bulk_preset" class="ppb-sc-select">
+                                        <option value="">— Pertahankan label lama —</option>
+                                        <?php foreach ($presets as $pk => $pv) : if ($pk === 'live_system') continue; ?>
+                                            <option value="<?php echo esc_attr($pk); ?>"><?php echo esc_html($pv['label']); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="ppb-sc-field">
+                                    <label class="ppb-sc-label">Label Kustom / Catatan Publik</label>
+                                    <input type="text" name="bulk_custom_label" class="ppb-sc-input" placeholder="Opsional (mis. Data Borang 2026)" />
+                                </div>
+                                <div class="ppb-sc-field">
+                                    <label class="ppb-sc-label">Alasan (Log Audit)</label>
+                                    <input type="text" name="bulk_reason" class="ppb-sc-input" placeholder="Mis. Persiapan asesmen lapangan" />
+                                </div>
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                                    <button type="button" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm" id="ppb-ldc-check-all">☑ Centang Semua</button>
+                                    <button type="button" class="ppb-sc-btn ppb-sc-btn-ghost ppb-sc-btn-sm" id="ppb-ldc-uncheck-all">☐ Kosongkan</button>
+                                    <?php if ($gs_ready) : ?>
+                                        <label style="font-size:12px;margin-left:8px;display:inline-flex;align-items:center;gap:5px;">
+                                            <input type="checkbox" name="bulk_push_sheet" value="1" /> 🚀 Sekaligus Push ke Google Sheet
+                                        </label>
+                                    <?php endif; ?>
+                                </div>
+                                <button type="submit" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">⚡ Terapkan ke Sel Terpilih</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
                 <div class="ppb-sc-card">
                     <div class="ppb-sc-card-header" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
                         <div>
                             <h2 class="ppb-sc-card-title">Matriks Sumber Data (8 Modul &times; <?php echo count($prodi_map); ?> Program Studi)</h2>
-                            <p class="ppb-sc-card-desc">Pilih <strong>Aktual Sistem</strong> untuk mengambil angka live dari database, atau <strong>Snapshot Override</strong> untuk menampilkan data ideal/terkurasi khusus akreditasi.</p>
+                            <p class="ppb-sc-card-desc">Centang kotak pada tiap sel untuk aksi <strong>Bulk Snapshot</strong>, atau ubah satu per satu menggunakan tombol di dalam sel.</p>
                         </div>
-                        <form method="post" onsubmit="return confirm('Salin seluruh nilai aktual saat ini ke semua sel Snapshot Override? Data sistem aktual tetap aman.');">
-                            <?php wp_nonce_field('ppb_ldc_nonce_action', 'ppb_ldc_nonce'); ?>
-                            <input type="hidden" name="ppb_ldc_action" value="copy_all_live" />
-                            <button type="submit" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">📋 Salin Semua Aktual &rarr; Snapshot</button>
-                        </form>
                     </div>
                     <div class="ppb-sc-card-body">
                         <div class="ppb-sc-table-wrap">
@@ -410,7 +643,12 @@ function ppb_render_lamdik_data_center_page() {
                                         <th>Modul LAMDIK</th>
                                         <th>Kriteria</th>
                                         <?php foreach ($prodi_map as $ps => $pm) : ?>
-                                            <th><?php echo esc_html($pm['kode'] ?? strtoupper($ps)); ?> — <?php echo esc_html($pm['tab_label'] ?? strtoupper($ps)); ?></th>
+                                            <th>
+                                                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                                                    <input type="checkbox" class="ppb-ldc-col-toggle" data-unit="<?php echo esc_attr($ps); ?>" title="Pilih seluruh kolom <?php echo esc_attr(strtoupper($ps)); ?>" />
+                                                    <span><?php echo esc_html($pm['kode'] ?? strtoupper($ps)); ?> — <?php echo esc_html($pm['tab_label'] ?? strtoupper($ps)); ?></span>
+                                                </label>
+                                            </th>
                                         <?php endforeach; ?>
                                         <th>Halaman Publik</th>
                                     </tr>
@@ -419,8 +657,13 @@ function ppb_render_lamdik_data_center_page() {
                                     <?php foreach ($modules as $mk => $mm) : ?>
                                         <tr>
                                             <td>
-                                                <strong><?php echo esc_html($mm['icon'] . ' ' . $mm['short']); ?></strong>
-                                                <div class="ppb-sc-hint" style="font-size:11px;"><?php echo esc_html($mm['desc']); ?></div>
+                                                <label style="display:inline-flex;align-items:flex-start;gap:6px;cursor:pointer;">
+                                                    <input type="checkbox" class="ppb-ldc-row-toggle" data-module="<?php echo esc_attr($mk); ?>" style="margin-top:3px;" title="Pilih seluruh baris <?php echo esc_attr($mm['short']); ?>" />
+                                                    <span>
+                                                        <strong><?php echo esc_html($mm['icon'] . ' ' . $mm['short']); ?></strong>
+                                                        <div class="ppb-sc-hint" style="font-size:11px;"><?php echo esc_html($mm['desc']); ?></div>
+                                                    </span>
+                                                </label>
                                             </td>
                                             <td><span class="ppb-sc-badge ppb-sc-badge-outline ppb-sc-mono"><?php echo esc_html($mm['kriteria']); ?></span></td>
                                             <?php foreach ($prodi_map as $ps => $pm) :
@@ -431,9 +674,11 @@ function ppb_render_lamdik_data_center_page() {
                                                 $is_snap = ($mode === 'snapshot');
                                                 $smeta = $cfg['snapshot_meta'][$mk][$ps] ?? array();
                                                 $preset_lbl = $presets[$smeta['status_preset'] ?? 'snapshot_curated']['label'] ?? 'Snapshot';
+                                                $cell_val = $mk . '::' . $ps;
                                             ?>
-                                                <td style="vertical-align:top;min-width:190px;">
+                                                <td style="vertical-align:top;min-width:195px;">
                                                     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;">
+                                                        <input type="checkbox" form="ppb-ldc-bulk-form" name="bulk_cells[]" value="<?php echo esc_attr($cell_val); ?>" class="ppb-ldc-cell-chk" data-module="<?php echo esc_attr($mk); ?>" data-unit="<?php echo esc_attr($ps); ?>" title="Pilih <?php echo esc_attr($mm['short'] . ' ' . strtoupper($ps)); ?>" />
                                                         <span class="ppb-sc-badge <?php echo $is_snap ? 'ppb-sc-badge-warning' : 'ppb-sc-badge-success'; ?>">
                                                             <?php echo $is_snap ? 'Snapshot' : 'Live Aktual'; ?>
                                                         </span>
@@ -476,6 +721,43 @@ function ppb_render_lamdik_data_center_page() {
                         </div>
                     </div>
                 </div>
+                <script>
+                (function(){
+                    var countEl = document.getElementById('ppb-ldc-bulk-count');
+                    function syncCount(){
+                        var n = document.querySelectorAll('.ppb-ldc-cell-chk:checked').length;
+                        if (countEl) countEl.textContent = String(n);
+                    }
+                    document.querySelectorAll('.ppb-ldc-cell-chk').forEach(function(cb){
+                        cb.addEventListener('change', syncCount);
+                    });
+                    var btnAll = document.getElementById('ppb-ldc-check-all');
+                    if (btnAll) btnAll.addEventListener('click', function(){
+                        document.querySelectorAll('.ppb-ldc-cell-chk,.ppb-ldc-row-toggle,.ppb-ldc-col-toggle').forEach(function(c){ c.checked = true; });
+                        syncCount();
+                    });
+                    var btnNone = document.getElementById('ppb-ldc-uncheck-all');
+                    if (btnNone) btnNone.addEventListener('click', function(){
+                        document.querySelectorAll('.ppb-ldc-cell-chk,.ppb-ldc-row-toggle,.ppb-ldc-col-toggle').forEach(function(c){ c.checked = false; });
+                        syncCount();
+                    });
+                    document.querySelectorAll('.ppb-ldc-row-toggle').forEach(function(rt){
+                        rt.addEventListener('change', function(){
+                            var m = rt.getAttribute('data-module');
+                            document.querySelectorAll('.ppb-ldc-cell-chk[data-module="' + m + '"]').forEach(function(c){ c.checked = rt.checked; });
+                            syncCount();
+                        });
+                    });
+                    document.querySelectorAll('.ppb-ldc-col-toggle').forEach(function(ct){
+                        ct.addEventListener('change', function(){
+                            var u = ct.getAttribute('data-unit');
+                            document.querySelectorAll('.ppb-ldc-cell-chk[data-unit="' + u + '"]').forEach(function(c){ c.checked = ct.checked; });
+                            syncCount();
+                        });
+                    });
+                    syncCount();
+                })();
+                </script>
             </div>
 
             <!-- ============ TAB 2: EDITOR SNAPSHOT & SELISIH ============ -->

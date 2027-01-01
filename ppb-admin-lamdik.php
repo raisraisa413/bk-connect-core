@@ -829,7 +829,7 @@ function ppb_render_lamdik_admin_page() {
                 </p>
             </div>
             <div class="ppb-sc-page-actions">
-                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-lamdik-data-center')); ?>" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">📊 Pusat Data, Sheet &amp; Grafik</a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-lamdik-data-center&tab=matriks')); ?>" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">⚡ Bulk Snapshot, Sheet &amp; Grafik</a>
                 <a href="<?php echo esc_url(home_url('/akreditasi/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-gold ppb-sc-btn-sm">↗ Lihat /akreditasi/</a>
                 <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-unit-registry')); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">🏛️ Kelola Prodi Jurusan</a>
             </div>
