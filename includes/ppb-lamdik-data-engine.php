@@ -1651,7 +1651,8 @@ function ppb_lamdik_get_effective_module_data($module, $unit_slug = 'all') {
             $snap_meta = $cfg['snapshot_meta'][$module][$unit] ?? $snap_meta;
         }
     } else {
-        // Mode 'all': cek apakah salah satu prodi memakai snapshot
+        // Mode 'all': gabungkan nilai efektif per prodi (snapshot jika aktif, live jika tidak)
+        // sehingga snapshot parsial (mis. hanya S1) tetap tercermin konsisten di agregat Jurusan.
         $snap_units = array();
         foreach ($prodi_map as $ps => $pm) {
             if (($cfg['mode_matrix'][$module][$ps] ?? 'live') === 'snapshot' && !empty($all_snap[$module][$ps])) {
@@ -1662,21 +1663,45 @@ function ppb_lamdik_get_effective_module_data($module, $unit_slug = 'all') {
             $is_snapshot = true;
             $first_u = strtolower($snap_units[0]);
             $snap_meta = $cfg['snapshot_meta'][$module][$first_u] ?? array('status_preset' => 'snapshot_curated');
-            $snap_meta['custom_label'] = ($snap_meta['custom_label'] ?? '') ?: ('Sebagian Snapshot (' . implode(', ', $snap_units) . ')');
-            // Override angka agregat bila semua prodi memakai snapshot
-            if (count($snap_units) === count($prodi_map)) {
-                foreach ($metrics as $mk => $lv) {
-                    $vals = array();
-                    foreach ($prodi_map as $ps => $pm) {
-                        if (isset($all_snap[$module][$ps][$mk])) {
-                            $vals[] = (float) $all_snap[$module][$ps][$mk];
-                        }
+            if (count($snap_units) < count($prodi_map)) {
+                $snap_meta['custom_label'] = ($snap_meta['custom_label'] ?? '') ?: ('Sebagian Snapshot (' . implode(', ', $snap_units) . ')');
+            }
+
+            $sum_keys = array(
+                'total_mhs_aktif', 'jumlah_dtps',
+                'publikasi_scopus', 'publikasi_sinta', 'publikasi_lain',
+                'jumlah_penelitian', 'jumlah_pkm', 'jumlah_buku', 'jumlah_hki',
+                'prestasi_mhs', 'karya_inovasi_mhs',
+                'total_pagu_rp', 'total_realisasi_rp',
+                'rekognisi_dosen', 'rekognisi_mhs', 'praktisi_mengajar', 'kerjasama_aktif',
+                'mitra_internasional', 'mitra_nasional',
+                'jumlah_temuan', 'jumlah_kts', 'dokumen_mutu_aktif',
+            );
+
+            // Kumpulkan nilai efektif per prodi
+            $per_prodi_eff = array();
+            foreach ($prodi_map as $ps => $pm) {
+                $p_live = ppb_lamdik_collect_live_data($module, $ps);
+                $p_mode = $cfg['mode_matrix'][$module][$ps] ?? 'live';
+                $p_metrics = $p_live['metrics'];
+                if ($p_mode === 'snapshot' && !empty($all_snap[$module][$ps]) && is_array($all_snap[$module][$ps])) {
+                    foreach ($all_snap[$module][$ps] as $mk_p => $mv_p) {
+                        $p_metrics[$mk_p] = $mv_p;
                     }
-                    if (!empty($vals)) {
-                        $mdef = ppb_lamdik_get_module_registry()[$module]['metrics'][$mk] ?? array();
-                        $is_sum = in_array($mdef['type'] ?? '', array('int', 'currency'), true) && strpos($mk, 'dtps') === false && strpos($mk, 'mhs') === false;
-                        $metrics[$mk] = $is_sum ? array_sum($vals) : round(array_sum($vals) / count($vals), 2);
+                }
+                $per_prodi_eff[$ps] = $p_metrics;
+            }
+
+            foreach ($metrics as $mk => $lv) {
+                $vals = array();
+                foreach ($per_prodi_eff as $ps => $pm_vals) {
+                    if (isset($pm_vals[$mk]) && is_numeric($pm_vals[$mk])) {
+                        $vals[] = (float) $pm_vals[$mk];
                     }
+                }
+                if (!empty($vals)) {
+                    $is_sum = in_array($mk, $sum_keys, true);
+                    $metrics[$mk] = $is_sum ? round(array_sum($vals), 2) : round(array_sum($vals) / count($vals), 2);
                 }
             }
         }

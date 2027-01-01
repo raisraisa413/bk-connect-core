@@ -2375,13 +2375,22 @@ function ppb_shortcode_tracer_study_view() {
             $opt_ts_puas    = $st['ts_kepuasan_sangat_baik'] ?? '84.5';
             $opt_ts_link    = $st['ts_drive_laporan_link'] ?? '';
             $opt_ts_analisis= $st['ts_catatan_analisis'] ?? '';
+            $opt_ts_3_6     = '26.23';
+            $opt_ts_gt6     = '9.02';
             $ts_badge_html  = '';
             if (function_exists('ppb_lamdik_get_effective_module_data')) {
                 $eff_ts = ppb_lamdik_get_effective_module_data('tracer_study', $pu_slug);
                 $opt_ts_resp    = (string) ($eff_ts['metrics']['response_rate_pct'] ?? $opt_ts_resp);
                 $opt_ts_tunggu  = (string) ($eff_ts['metrics']['tunggu_lt_3bln_pct'] ?? $opt_ts_tunggu);
+                $opt_ts_3_6     = (string) ($eff_ts['metrics']['tunggu_3_6bln_pct'] ?? $opt_ts_3_6);
+                $opt_ts_gt6     = (string) ($eff_ts['metrics']['tunggu_gt_6bln_pct'] ?? $opt_ts_gt6);
                 $opt_ts_selaras = (string) ($eff_ts['metrics']['keselarasan_tinggi_pct'] ?? $opt_ts_selaras);
                 $opt_ts_puas    = (string) ($eff_ts['metrics']['kepuasan_pengguna_sangat_baik'] ?? $opt_ts_puas);
+                if (!empty($eff_ts['note_public'])) {
+                    $opt_ts_analisis = $eff_ts['note_public'];
+                } elseif (!empty($eff_ts['breakdown']['catatan'])) {
+                    $opt_ts_analisis = $eff_ts['breakdown']['catatan'];
+                }
                 if (!empty($eff_ts['breakdown']['laporan_url'])) $opt_ts_link = $eff_ts['breakdown']['laporan_url'];
                 if (!empty($eff_ts['breakdown']['profesi']) && is_array($eff_ts['breakdown']['profesi'])) {
                     $colors = ['#0D3B22', '#059669', '#2563eb', '#7c3aed', '#94a3b8'];
@@ -2480,12 +2489,12 @@ function ppb_shortcode_tracer_study_view() {
                             </div>
                             <div style="background:#dbeafe;border:1px solid #bfdbfe;border-radius:6px;padding:14px;text-align:center;">
                                 <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#1e40af;display:block;margin-bottom:4px;">3 - 6 Bulan</span>
-                                <span style="font-family:'Fraunces',Georgia,serif;font-size:24px;font-weight:700;color:#1e3a8a;display:block;">26.23%</span>
+                                <span style="font-family:'Fraunces',Georgia,serif;font-size:24px;font-weight:700;color:#1e3a8a;display:block;"><?php echo esc_html($opt_ts_3_6); ?>%</span>
                                 <span style="font-size:10px;color:#1e40af;">Proses seleksi</span>
                             </div>
                             <div style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:6px;padding:14px;text-align:center;">
                                 <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#475569;display:block;margin-bottom:4px;">&gt; 6 Bulan</span>
-                                <span style="font-family:'Fraunces',Georgia,serif;font-size:24px;font-weight:700;color:#0f172a;display:block;">9.02%</span>
+                                <span style="font-family:'Fraunces',Georgia,serif;font-size:24px;font-weight:700;color:#0f172a;display:block;"><?php echo esc_html($opt_ts_gt6); ?>%</span>
                                 <span style="font-size:10px;color:#475569;">Persiapan karir</span>
                             </div>
                         </div>
@@ -2940,6 +2949,17 @@ function ppb_kemahasiswaan_statistik_sync_content($content) {
     $persen_3t   = trim((string) ($s1_stats['persen_3t'] ?? get_option('ppb_km_persen_3t', '24.8')));
     $rasio       = trim((string) ($s1_stats['rasio_dosen'] ?? get_option('ppb_km_rasio_dosen', '1 : 28')));
 
+    // Sinkronkan ke resolver efektif LAMDIK (Snapshot Override / Google Sheet / Live)
+    $eff_cs_s1  = function_exists('ppb_lamdik_get_effective_module_data') ? ppb_lamdik_get_effective_module_data('capaian_studi', 's1') : null;
+    $eff_bkd_s1 = function_exists('ppb_lamdik_get_effective_module_data') ? ppb_lamdik_get_effective_module_data('bkd', 's1') : null;
+    if ($eff_cs_s1 && !empty($eff_cs_s1['is_snapshot'])) {
+        if (isset($eff_cs_s1['metrics']['total_mhs_aktif'])) $total_aktif = (string) (int) round((float) $eff_cs_s1['metrics']['total_mhs_aktif']);
+        if (isset($eff_cs_s1['metrics']['ktw_pct'])) $lulus_tw = number_format((float) $eff_cs_s1['metrics']['ktw_pct'], 1, '.', '');
+    }
+    if ($eff_bkd_s1 && !empty($eff_bkd_s1['is_snapshot']) && !empty($eff_bkd_s1['metrics']['rasio_dtps_mhs'])) {
+        $rasio = '1 : ' . number_format((float) $eff_bkd_s1['metrics']['rasio_dtps_mhs'], 1, '.', '');
+    }
+
     if ($total_aktif !== '') {
         $content = str_replace('Total 468 Mhs', 'Total ' . esc_html($total_aktif) . ' Mhs', $content);
     }
@@ -2958,9 +2978,32 @@ function ppb_kemahasiswaan_statistik_sync_content($content) {
     if (!empty($stats_units) && strpos($content, 'id="ppb-km-jenjang-panel"') === false) {
         $prodi_units = function_exists('ppb_get_prodi_units') ? ppb_get_prodi_units(true) : [];
         $active_unit = function_exists('ppb_resolve_active_unit_slug') ? ppb_resolve_active_unit_slug(array_keys($prodi_units), 's1') : 's1';
+
+        $eff_per_unit = [];
         $sum_mhs = 0;
-        foreach ($stats_units as $su) {
-            $sum_mhs += (int) preg_replace('/[^0-9]/', '', (string) ($su['total_aktif'] ?? '0'));
+        foreach ($prodi_units as $pu_slug => $pu_row) {
+            $st_u = $stats_units[$pu_slug] ?? [];
+            $u_mhs   = (string) ($st_u['total_aktif'] ?? '0');
+            $u_ktw   = rtrim((string) ($st_u['lulus_tepat_waktu'] ?? '0'), ' %');
+            $u_3t    = rtrim((string) ($st_u['persen_3t'] ?? '0'), ' %');
+            $u_rasio = (string) ($st_u['rasio_dosen'] ?? '-');
+            $u_ipk   = (string) ($st_u['ipk_rata'] ?? '3.70');
+            $u_badge = '';
+            if (function_exists('ppb_lamdik_get_effective_module_data')) {
+                $ecs = ppb_lamdik_get_effective_module_data('capaian_studi', $pu_slug);
+                $ebk = ppb_lamdik_get_effective_module_data('bkd', $pu_slug);
+                if (!empty($ecs['is_snapshot'])) {
+                    if (isset($ecs['metrics']['total_mhs_aktif'])) $u_mhs = (string) (int) round((float) $ecs['metrics']['total_mhs_aktif']);
+                    if (isset($ecs['metrics']['ktw_pct'])) $u_ktw = number_format((float) $ecs['metrics']['ktw_pct'], 1, '.', '');
+                    if (isset($ecs['metrics']['ipk_rata'])) $u_ipk = number_format((float) $ecs['metrics']['ipk_rata'], 2, '.', '');
+                    $u_badge = $ecs['badge_label'] ?? '';
+                }
+                if (!empty($ebk['is_snapshot']) && !empty($ebk['metrics']['rasio_dtps_mhs'])) {
+                    $u_rasio = '1 : ' . number_format((float) $ebk['metrics']['rasio_dtps_mhs'], 1, '.', '');
+                }
+            }
+            $sum_mhs += (int) preg_replace('/[^0-9]/', '', $u_mhs);
+            $eff_per_unit[$pu_slug] = compact('u_mhs', 'u_ktw', 'u_3t', 'u_rasio', 'u_ipk', 'u_badge');
         }
 
         ob_start();
@@ -2982,28 +3025,28 @@ function ppb_kemahasiswaan_statistik_sync_content($content) {
 
             <?php foreach ($prodi_units as $pu_slug => $pu_row) :
                 $is_u = ($active_unit === $pu_slug);
-                $st   = $stats_units[$pu_slug] ?? [];
+                $ep   = $eff_per_unit[$pu_slug];
             ?>
             <div class="ppb-km-stat-pane" data-km-stat-pane="<?php echo esc_attr($pu_slug); ?>" style="display:<?php echo $is_u ? 'grid' : 'none'; ?>;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:14px;">
                 <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">Mahasiswa Aktif</span>
-                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#0D3B22;"><?php echo esc_html($st['total_aktif'] ?? '0'); ?></strong>
+                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#0D3B22;"><?php echo esc_html($ep['u_mhs']); ?></strong>
                 </div>
                 <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">Lulus Tepat Waktu</span>
-                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#059669;"><?php echo esc_html(rtrim((string) ($st['lulus_tepat_waktu'] ?? '0'), ' %')); ?>%</strong>
+                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#059669;"><?php echo esc_html($ep['u_ktw']); ?>%</strong>
                 </div>
                 <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">Asal Daerah 3T</span>
-                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#d97706;"><?php echo esc_html(rtrim((string) ($st['persen_3t'] ?? '0'), ' %')); ?>%</strong>
+                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#d97706;"><?php echo esc_html($ep['u_3t']); ?>%</strong>
                 </div>
                 <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">Rasio Dosen : Mhs</span>
-                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#0D3B22;"><?php echo esc_html($st['rasio_dosen'] ?? '-'); ?></strong>
+                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#0D3B22;"><?php echo esc_html($ep['u_rasio']); ?></strong>
                 </div>
                 <div style="background:#FAF8F5;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;display:block;margin-bottom:4px;">IPK Rata-Rata</span>
-                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#1d4ed8;"><?php echo esc_html($st['ipk_rata'] ?? '3.70'); ?></strong>
+                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:26px;color:#1d4ed8;"><?php echo esc_html($ep['u_ipk']); ?></strong>
                 </div>
             </div>
             <?php endforeach; ?>

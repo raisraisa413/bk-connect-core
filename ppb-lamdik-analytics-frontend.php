@@ -73,7 +73,7 @@ add_action('wp_enqueue_scripts', function() {
         return;
     }
     $path = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
-    if (preg_match('#(akreditasi|kemahasiswaan/alumni|kemahasiswaan/statistik|akademik/statistik)#i', $path)) {
+    if (preg_match('#(?:^|/)(akreditasi|kemahasiswaan/(?:alumni|statistik|prestasi|karya|penerimaan)|akademik/statistik|profil(?:/(?:struktur|dosen|kerjasama-tridharma|kepakaran-dosen|buku-dosen))?|mis-pnbp|jurnal-bk|survei)(?:/|$)#i', $path)) {
         ppb_lamdik_enqueue_analytics_assets();
     }
 }, 20);
@@ -873,59 +873,288 @@ add_filter('template_include', function($template) {
 }, 99);
 
 /* ========================================================================== */
-/* 6. ENRICHMENT GRAFIK INTERAKTIF PADA HALAMAN STATISTIK LAMA                */
+/* 6. SINKRONISASI GLOBAL SINGLE-SOURCE-OF-TRUTH KE SEMUA HALAMAN PUBLIK      */
 /* ========================================================================== */
 
-add_filter('the_content', function($content) {
-    if (is_admin() || !is_string($content)) return $content;
-    $req = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
-    $is_ak_stat = (bool) preg_match('#(?:^|/)akademik/statistik/?$#i', $req);
-    $is_km_stat = (bool) preg_match('#(?:^|/)kemahasiswaan/statistik/?$#i', $req);
-    if (!$is_ak_stat && !$is_km_stat) return $content;
-    if (strpos($content, 'id="ppb-la-stat-enrich"') !== false) return $content;
-
-    ppb_lamdik_enqueue_analytics_assets();
-    $cs  = ppb_lamdik_get_effective_module_data('capaian_studi', 'all');
-    $lua = ppb_lamdik_get_effective_module_data('luaran', 'all');
-    $ser = $cs['series'];
-    $cpl = $cs['breakdown']['cpl'] ?? array();
-    $lser = $lua['series'];
-
+if (!function_exists('ppb_lamdik_render_compact_sync_strip')) {
+function ppb_lamdik_render_compact_sync_strip($strip_id, $eff, $title, $items, $cta_url = '', $cta_label = 'Lihat Grafik Lengkap') {
+    $variant = $eff['badge_variant'] ?? 'success';
+    $label   = $eff['badge_label'] ?? 'Aktual Sistem';
+    $icon    = ($variant === 'success') ? '✅' : (($variant === 'warning') ? '📌' : (($variant === 'info') ? '📈' : '📝'));
     ob_start();
     ?>
-    <section id="ppb-la-stat-enrich" class="ppb-la-container" style="margin:28px auto 40px;">
-        <?php echo ppb_lamdik_render_source_banner($cs); ?>
-        <div class="ppb-la-grid-2">
-            <?php
-            echo ppb_lamdik_render_chart_card('la_stat_ktw', 'Tren KTW & Keberhasilan Studi (TS-2 s.d. TS)', 'Visualisasi interaktif menggantikan progress bar statis', array(
-                'kind' => 'line', 'suggestedMax' => 100, 'labels' => $ser['labels'] ?? array(),
-                'datasets' => array(
-                    array('label' => 'KTW (%)', 'data' => $ser['ktw'] ?? array(), 'borderColor' => '#0D3B22', 'backgroundColor' => 'rgba(13,59,34,0.1)', 'fill' => true, 'tension' => 0.35),
-                    array('label' => 'Keberhasilan Studi (%)', 'data' => $ser['keberhasilan'] ?? array(), 'borderColor' => '#059669', 'tension' => 0.35),
-                ),
-            ));
-            if ($is_ak_stat) {
-                echo ppb_lamdik_render_chart_card('la_stat_pub', 'Tren Produktivitas Publikasi Dosen', 'Scopus, SINTA & Prosiding', array(
-                    'kind' => 'bar', 'labels' => $lser['labels'] ?? array(),
-                    'datasets' => array(
-                        array('label' => 'Scopus / WoS', 'data' => $lser['scopus'] ?? array(), 'backgroundColor' => '#0D3B22'),
-                        array('label' => 'SINTA 1–6', 'data' => $lser['sinta'] ?? array(), 'backgroundColor' => '#059669'),
-                        array('label' => 'Lainnya', 'data' => $lser['lain'] ?? array(), 'backgroundColor' => '#F5B82E'),
-                    ),
-                ));
-            } else {
-                echo ppb_lamdik_render_chart_card('la_stat_cpl', 'Profil Ketercapaian 4 Aspek CPL', 'Sikap, Pengetahuan, Keterampilan Umum & Khusus', array(
-                    'kind' => 'radar', 'min' => 0, 'max' => 100, 'labels' => array_keys($cpl),
-                    'datasets' => array(array('label' => 'Capaian (%)', 'data' => array_values($cpl), 'borderColor' => '#0D3B22', 'backgroundColor' => 'rgba(13,59,34,0.2)', 'borderWidth' => 2)),
-                ));
-            }
-            ?>
-        </div>
-        <div style="text-align:right;margin-top:8px;">
-            <a href="<?php echo esc_url(home_url('/akreditasi/capaian-studi/')); ?>" class="ppb-la-btn ppb-la-btn-primary">📊 Lihat Analisis Lengkap Capaian Studi &amp; CPL &rarr;</a>
+    <section id="<?php echo esc_attr($strip_id); ?>" class="ppb-la-container" style="margin:24px auto 34px;">
+        <div class="ppb-la-card" style="border:1.5px solid #D4E3D8;">
+            <div class="ppb-la-card-header" style="background:#FAF8F5;align-items:center;">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                    <span class="ppb-la-badge ppb-la-badge-<?php echo esc_attr($variant); ?>"><?php echo esc_html($icon . ' ' . $label); ?></span>
+                    <strong style="font-family:'Fraunces',Georgia,serif;font-size:16.5px;color:#0D3B22;"><?php echo esc_html($title); ?></strong>
+                    <?php if (!empty($eff['note_public'])) : ?>
+                        <span style="font-size:12px;color:#64748B;">· <?php echo esc_html($eff['note_public']); ?></span>
+                    <?php endif; ?>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                    <?php if (!empty($eff['updated_at'])) : ?>
+                        <span class="ppb-la-mono" style="font-size:11px;color:#64748B;">Update: <?php echo esc_html($eff['updated_at']); ?></span>
+                    <?php endif; ?>
+                    <?php if ($cta_url !== '') : ?>
+                        <a href="<?php echo esc_url($cta_url); ?>" class="ppb-la-btn ppb-la-btn-primary ppb-la-btn-sm"><?php echo esc_html($cta_label); ?> &rarr;</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="ppb-la-card-body">
+                <div class="ppb-la-kpi-grid" style="margin-bottom:0;">
+                    <?php foreach ($items as $it) : ?>
+                        <div class="ppb-la-kpi-card" style="box-shadow:none;padding:14px 16px;">
+                            <span class="ppb-la-kpi-label"><?php echo esc_html($it['label']); ?></span>
+                            <span class="ppb-la-kpi-value" style="font-size:22px;"><?php echo esc_html($it['value']); ?></span>
+                            <?php if (!empty($it['sub'])) : ?>
+                                <span class="ppb-la-kpi-sub"><?php echo esc_html($it['sub']); ?></span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
         </div>
     </section>
     <?php
-    $content .= ob_get_clean();
+    return ob_get_clean();
+}
+}
+
+add_filter('the_content', function($content) {
+    if (is_admin() || !is_string($content) || $content === '') return $content;
+    if (!function_exists('ppb_lamdik_get_effective_module_data')) return $content;
+
+    $req = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+    $slug_path = function_exists('ppb_get_current_page_slug_path') ? trim((string) ppb_get_current_page_slug_path(), '/') : '';
+    $match = function($pattern) use ($req, $slug_path) {
+        return (bool) (preg_match($pattern, $req) || ($slug_path !== '' && preg_match($pattern, $slug_path)));
+    };
+
+    $is_ak_stat  = $match('#(?:^|/)akademik/statistik/?$#i');
+    $is_km_stat  = $match('#(?:^|/)kemahasiswaan/statistik/?$#i');
+    $is_akred    = $match('#(?:^|/)akreditasi/?$#i');
+    $is_profil   = $match('#(?:^|/)profil/?$#i');
+    $is_struktur = $match('#(?:^|/)profil/struktur/?$#i');
+    $is_dosen    = $match('#(?:^|/)profil/dosen/?$#i');
+    $is_kerjasama= $match('#(?:^|/)profil/kerjasama-tridharma/?$#i');
+    $is_kepakar  = $match('#(?:^|/)profil/kepakaran-dosen/?$#i');
+    $is_buku     = $match('#(?:^|/)profil/buku-dosen/?$#i');
+    $is_pnbp     = ($match('#(?:^|/)mis-pnbp/?$#i') || strpos($content, 'ppb-mis-pnbp-wrapper') !== false);
+    $is_jurnal   = $match('#(?:^|/)jurnal-bk/?$#i');
+    $is_prestasi = $match('#(?:^|/)kemahasiswaan/prestasi/?$#i');
+    $is_karya    = $match('#(?:^|/)kemahasiswaan/karya/?$#i');
+    $is_maba     = $match('#(?:^|/)kemahasiswaan/penerimaan/?$#i');
+    $is_survei   = $match('#(?:^|/)survei/?$#i');
+
+    if (!$is_ak_stat && !$is_km_stat && !$is_akred && !$is_profil && !$is_struktur && !$is_dosen
+        && !$is_kerjasama && !$is_kepakar && !$is_buku && !$is_pnbp && !$is_jurnal
+        && !$is_prestasi && !$is_karya && !$is_maba && !$is_survei) {
+        return $content;
+    }
+
+    ppb_lamdik_enqueue_analytics_assets();
+
+    // 1. /akademik/statistik/ & /kemahasiswaan/statistik/ -> Sync angka statis + Chart.js interaktif
+    if ($is_ak_stat || $is_km_stat) {
+        $cs   = ppb_lamdik_get_effective_module_data('capaian_studi', 'all');
+        $lua  = ppb_lamdik_get_effective_module_data('luaran', 'all');
+        $m_cs = $cs['metrics'];
+
+        if ($is_ak_stat) {
+            if (!empty($m_cs['total_mhs_aktif'])) {
+                $content = str_replace('Total 412 Mhs', 'Total ' . number_format_i18n((int) round((float) $m_cs['total_mhs_aktif'])) . ' Mhs', $content);
+            }
+            if (!empty($m_cs['keberhasilan_studi_pct']) && !empty($cs['is_snapshot'])) {
+                $content = str_replace('94.2%', number_format((float) $m_cs['keberhasilan_studi_pct'], 1, '.', '') . '%', $content);
+            }
+        }
+
+        if (strpos($content, 'id="ppb-la-stat-enrich"') === false) {
+            $ser  = $cs['series'];
+            $cpl  = $cs['breakdown']['cpl'] ?? array();
+            $lser = $lua['series'];
+
+            ob_start();
+            ?>
+            <section id="ppb-la-stat-enrich" class="ppb-la-container" style="margin:28px auto 40px;">
+                <?php echo ppb_lamdik_render_source_banner($cs); ?>
+                <div class="ppb-la-grid-2">
+                    <?php
+                    echo ppb_lamdik_render_chart_card('la_stat_ktw', 'Tren KTW & Keberhasilan Studi (TS-2 s.d. TS)', 'Tersinkronisasi langsung dengan Pusat Data Akreditasi LAMDIK', array(
+                        'kind' => 'line', 'suggestedMax' => 100, 'labels' => $ser['labels'] ?? array(),
+                        'datasets' => array(
+                            array('label' => 'KTW (%)', 'data' => $ser['ktw'] ?? array(), 'borderColor' => '#0D3B22', 'backgroundColor' => 'rgba(13,59,34,0.1)', 'fill' => true, 'tension' => 0.35),
+                            array('label' => 'Keberhasilan Studi (%)', 'data' => $ser['keberhasilan'] ?? array(), 'borderColor' => '#059669', 'tension' => 0.35),
+                        ),
+                    ));
+                    if ($is_ak_stat) {
+                        echo ppb_lamdik_render_chart_card('la_stat_pub', 'Tren Produktivitas Publikasi Dosen', 'Scopus, SINTA & Prosiding', array(
+                            'kind' => 'bar', 'labels' => $lser['labels'] ?? array(),
+                            'datasets' => array(
+                                array('label' => 'Scopus / WoS', 'data' => $lser['scopus'] ?? array(), 'backgroundColor' => '#0D3B22'),
+                                array('label' => 'SINTA 1–6', 'data' => $lser['sinta'] ?? array(), 'backgroundColor' => '#059669'),
+                                array('label' => 'Lainnya', 'data' => $lser['lain'] ?? array(), 'backgroundColor' => '#F5B82E'),
+                            ),
+                        ));
+                    } else {
+                        echo ppb_lamdik_render_chart_card('la_stat_cpl', 'Profil Ketercapaian 4 Aspek CPL', 'Sikap, Pengetahuan, Keterampilan Umum & Khusus', array(
+                            'kind' => 'radar', 'min' => 0, 'max' => 100, 'labels' => array_keys($cpl),
+                            'datasets' => array(array('label' => 'Capaian (%)', 'data' => array_values($cpl), 'borderColor' => '#0D3B22', 'backgroundColor' => 'rgba(13,59,34,0.2)', 'borderWidth' => 2)),
+                        ));
+                    }
+                    ?>
+                </div>
+                <div style="text-align:right;margin-top:8px;">
+                    <a href="<?php echo esc_url(home_url('/akreditasi/capaian-studi/')); ?>" class="ppb-la-btn ppb-la-btn-primary">📊 Lihat Analisis Lengkap Capaian Studi &amp; CPL &rarr;</a>
+                </div>
+            </section>
+            <?php
+            $content .= ob_get_clean();
+        }
+    }
+
+    // 2. /akreditasi/ -> Sync angka statis 94.2% bila Snapshot capaian_studi aktif
+    if ($is_akred && strpos($content, '94.2%') !== false) {
+        $cs = ppb_lamdik_get_effective_module_data('capaian_studi', 'all');
+        if (!empty($cs['is_snapshot']) && !empty($cs['metrics']['keberhasilan_studi_pct'])) {
+            $content = str_replace('94.2%', number_format((float) $cs['metrics']['keberhasilan_studi_pct'], 1, '.', '') . '%', $content);
+        }
+    }
+
+    // 3. /profil/, /profil/struktur/, /profil/dosen/ -> Sync strip BKD & Rasio DTPS
+    if (($is_profil || $is_struktur || $is_dosen) && strpos($content, 'id="ppb-la-sync-bkd"') === false) {
+        $bkd = ppb_lamdik_get_effective_module_data('bkd', 'all');
+        $mb  = $bkd['metrics'];
+        if (($is_profil || $is_struktur) && !empty($bkd['is_snapshot']) && !empty($mb['jumlah_dtps'])) {
+            $content = preg_replace('/Profil\s+\d+\s+dosen\s+tetap/i', 'Profil ' . (int) round((float) $mb['jumlah_dtps']) . ' dosen tetap', $content);
+        }
+        $content .= ppb_lamdik_render_compact_sync_strip(
+            'ppb-la-sync-bkd',
+            $bkd,
+            'Ringkasan SDM, BKD / EWMP & Rasio DTPS (Tersinkronisasi)',
+            array(
+                array('label' => 'Jumlah DTPS', 'value' => (string) (int) round((float) ($mb['jumlah_dtps'] ?? 0)), 'sub' => 'Dosen tetap terdata'),
+                array('label' => 'Rata-rata SKS BKD', 'value' => number_format((float) ($mb['rata_sks_ewmp'] ?? 0), 2, ',', '.') . ' SKS', 'sub' => 'Standar 12–16 SKS'),
+                array('label' => 'Rasio Mhs : DTPS', 'value' => '1 : ' . number_format((float) ($mb['rasio_dtps_mhs'] ?? 0), 1, ',', '.'), 'sub' => 'Beban pembimbingan ideal'),
+                array('label' => 'DTPS S3 / Guru Besar', 'value' => number_format((float) ($mb['persen_doktor_gb'] ?? 0), 1, ',', '.') . '%', 'sub' => 'Kualifikasi akademik'),
+            ),
+            home_url('/akreditasi/bkd/'),
+            'Grafik BKD & Rasio'
+        );
+    }
+
+    // 4. /profil/kerjasama-tridharma/ -> Sync strip Rekognisi & Mitra
+    if ($is_kerjasama && strpos($content, 'id="ppb-la-sync-rekognisi"') === false) {
+        $rek = ppb_lamdik_get_effective_module_data('rekognisi_mitra', 'all');
+        $mr  = $rek['metrics'];
+        if (!empty($rek['is_snapshot']) && !empty($mr['kerjasama_aktif'])) {
+            $content = str_replace('35+ SMA/SMK/SMP Mitra', (int) round((float) $mr['kerjasama_aktif']) . ' Mitra Aktif (termasuk SMA/SMK/SMP Mitra)', $content);
+        }
+        $content .= ppb_lamdik_render_compact_sync_strip(
+            'ppb-la-sync-rekognisi',
+            $rek,
+            'Ringkasan Kerjasama, Praktisi & Rekognisi (Tersinkronisasi)',
+            array(
+                array('label' => 'Kerjasama MoA/IA Aktif', 'value' => (string) (int) round((float) ($mr['kerjasama_aktif'] ?? 0)), 'sub' => 'Lembaga & sekolah mitra'),
+                array('label' => 'Mitra Internasional', 'value' => (string) (int) round((float) ($mr['mitra_internasional'] ?? 0)), 'sub' => 'Jejaring luar negeri'),
+                array('label' => 'Praktisi Mengajar', 'value' => (string) (int) round((float) ($mr['praktisi_mengajar'] ?? 0)), 'sub' => 'Sesi dosen praktisi'),
+                array('label' => 'Rekognisi Dosen & Mhs', 'value' => (string) (int) round((float) (($mr['rekognisi_dosen'] ?? 0) + ($mr['rekognisi_mhs'] ?? 0))), 'sub' => 'Nasional & internasional'),
+            ),
+            home_url('/akreditasi/rekognisi-mitra/'),
+            'Grafik Rekognisi & Mitra'
+        );
+    }
+
+    // 5. /profil/kepakaran-dosen/, /profil/buku-dosen/, /jurnal-bk/, /mis-pnbp/ -> Sync strip Luaran & Keuangan
+    if (($is_kepakar || $is_buku || $is_jurnal || $is_pnbp) && strpos($content, 'id="ppb-la-sync-luaran"') === false) {
+        $lua = ppb_lamdik_get_effective_module_data('luaran', 'all');
+        $ml  = $lua['metrics'];
+        $items = array(
+            array('label' => 'Publikasi Scopus / WoS', 'value' => (string) (int) round((float) ($ml['publikasi_scopus'] ?? 0)), 'sub' => number_format((float) ($ml['scopus_per_dtps'] ?? 0), 2, ',', '.') . ' / DTPS'),
+            array('label' => 'Publikasi SINTA 1–6', 'value' => (string) (int) round((float) ($ml['publikasi_sinta'] ?? 0)), 'sub' => number_format((float) ($ml['sinta_per_dtps'] ?? 0), 2, ',', '.') . ' / DTPS'),
+            array('label' => 'Penelitian & PkM', 'value' => (string) (int) round((float) (($ml['jumlah_penelitian'] ?? 0) + ($ml['jumlah_pkm'] ?? 0))), 'sub' => (int) ($ml['jumlah_penelitian'] ?? 0) . ' Riset · ' . (int) ($ml['jumlah_pkm'] ?? 0) . ' PkM'),
+            array('label' => 'Buku & HKI', 'value' => (string) (int) round((float) (($ml['jumlah_buku'] ?? 0) + ($ml['jumlah_hki'] ?? 0))), 'sub' => (int) ($ml['jumlah_buku'] ?? 0) . ' Buku · ' . (int) ($ml['jumlah_hki'] ?? 0) . ' HKI'),
+        );
+        $content .= ppb_lamdik_render_compact_sync_strip(
+            'ppb-la-sync-luaran',
+            $lua,
+            'Rekap Produktivitas Luaran & Publikasi (Tersinkronisasi)',
+            $items,
+            home_url('/akreditasi/luaran/'),
+            'Grafik Luaran & Inovasi'
+        );
+        if ($is_pnbp) {
+            $keu = ppb_lamdik_get_effective_module_data('keuangan', 'all');
+            $mk  = $keu['metrics'];
+            $content .= ppb_lamdik_render_compact_sync_strip(
+                'ppb-la-sync-keuangan',
+                $keu,
+                'Ringkasan Pendanaan Riset & PkM Tridharma (Tersinkronisasi)',
+                array(
+                    array('label' => 'Total Realisasi TS', 'value' => 'Rp ' . number_format((float) ($mk['total_realisasi_rp'] ?? 0), 0, ',', '.'), 'sub' => 'Serapan ' . number_format((float) ($mk['serapan_pct'] ?? 0), 1, ',', '.') . '%'),
+                    array('label' => 'Dana Riset / DTPS', 'value' => 'Rp ' . number_format((float) ($mk['dana_penelitian_dtps'] ?? 0), 0, ',', '.'), 'sub' => 'Per tahun'),
+                    array('label' => 'Dana PkM / DTPS', 'value' => 'Rp ' . number_format((float) ($mk['dana_pkm_dtps'] ?? 0), 0, ',', '.'), 'sub' => 'Per tahun'),
+                ),
+                home_url('/akreditasi/keuangan/'),
+                'Grafik Keuangan Tridharma'
+            );
+        }
+    }
+
+    // 6. /kemahasiswaan/prestasi/ & /kemahasiswaan/karya/ -> Sync strip Prestasi & Karya
+    if (($is_prestasi || $is_karya) && strpos($content, 'id="ppb-la-sync-luaran-mhs"') === false) {
+        $lua = ppb_lamdik_get_effective_module_data('luaran', 'all');
+        $ml  = $lua['metrics'];
+        $content .= ppb_lamdik_render_compact_sync_strip(
+            'ppb-la-sync-luaran-mhs',
+            $lua,
+            'Ringkasan Prestasi & Karya Inovasi Mahasiswa (Tersinkronisasi)',
+            array(
+                array('label' => 'Prestasi Mahasiswa', 'value' => (string) (int) round((float) ($ml['prestasi_mhs'] ?? 0)), 'sub' => 'Lokal / Nasional / Internasional'),
+                array('label' => 'Karya Inovasi Mahasiswa', 'value' => (string) (int) round((float) ($ml['karya_inovasi_mhs'] ?? 0)), 'sub' => 'Produk & media BK'),
+            ),
+            home_url('/akreditasi/luaran/'),
+            'Grafik Luaran Mahasiswa'
+        );
+    }
+
+    // 7. /kemahasiswaan/penerimaan/ -> Sync strip Mahasiswa Aktif & KTW
+    if ($is_maba && strpos($content, 'id="ppb-la-sync-maba"') === false) {
+        $cs = ppb_lamdik_get_effective_module_data('capaian_studi', 'all');
+        $mc = $cs['metrics'];
+        $content .= ppb_lamdik_render_compact_sync_strip(
+            'ppb-la-sync-maba',
+            $cs,
+            'Ringkasan Daya Serap & Capaian Studi (Tersinkronisasi)',
+            array(
+                array('label' => 'Mahasiswa Aktif', 'value' => number_format_i18n((int) round((float) ($mc['total_mhs_aktif'] ?? 0))), 'sub' => 'Lintas S1, S2 & S3'),
+                array('label' => 'Kelulusan Tepat Waktu', 'value' => number_format((float) ($mc['ktw_pct'] ?? 0), 1, ',', '.') . '%', 'sub' => 'Target ≥ 50%'),
+                array('label' => 'IPK Rata-rata', 'value' => number_format((float) ($mc['ipk_rata'] ?? 0), 2, ',', '.'), 'sub' => 'Skala 4.00'),
+            ),
+            home_url('/akreditasi/capaian-studi/'),
+            'Grafik Capaian Studi'
+        );
+    }
+
+    // 8. /survei/ -> Sync strip IKM & AMI GPM
+    if ($is_survei && strpos($content, 'id="ppb-la-sync-survei"') === false) {
+        $ami = ppb_lamdik_get_effective_module_data('ami_ppepp', 'all');
+        $ma  = $ami['metrics'];
+        $content .= ppb_lamdik_render_compact_sync_strip(
+            'ppb-la-sync-survei',
+            $ami,
+            'Ringkasan IKM GPM & Audit Mutu Internal (Tersinkronisasi)',
+            array(
+                array('label' => 'Indeks Kepuasan (IKM)', 'value' => number_format((float) ($ma['ikm_skor'] ?? 0), 2, ',', '.') . ' / 4', 'sub' => number_format((float) ($ma['ikm_pct'] ?? 0), 1, ',', '.') . '% kepuasan'),
+                array('label' => 'Skor AMI Rata-rata', 'value' => number_format((float) ($ma['rata_skor_ami'] ?? 0), 2, ',', '.') . ' / 4', 'sub' => 'Lintas K1–K9'),
+                array('label' => 'Progres RTL', 'value' => number_format((float) ($ma['tindak_lanjut_pct'] ?? 0), 1, ',', '.') . '%', 'sub' => 'Tindak lanjut mutu'),
+            ),
+            home_url('/akreditasi/ami-ppepp/'),
+            'Grafik AMI & PPEPP'
+        );
+    }
+
     return $content;
-}, 12);
+}, 13);
