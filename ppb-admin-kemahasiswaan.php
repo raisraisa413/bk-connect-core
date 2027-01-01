@@ -1296,6 +1296,7 @@ function ppb_render_kemahasiswaan_settings_page() {
         </nav>
 
         <?php echo $notice; ?>
+        <?php if (function_exists('ppb_lamdik_render_admin_override_notice')) echo ppb_lamdik_render_admin_override_notice(array('tracer_study', 'capaian_studi')); ?>
 
         <?php if ($active_tab === 'statistik') : ?>
             <div data-sc-tabs data-sc-persist="ppb_km_stat_sub" <?php echo $force_stat_sub !== '' ? 'data-sc-force-tab="' . esc_attr($force_stat_sub) . '"' : ''; ?>>
@@ -2374,9 +2375,33 @@ function ppb_shortcode_tracer_study_view() {
             $opt_ts_puas    = $st['ts_kepuasan_sangat_baik'] ?? '84.5';
             $opt_ts_link    = $st['ts_drive_laporan_link'] ?? '';
             $opt_ts_analisis= $st['ts_catatan_analisis'] ?? '';
-            $profesi        = $profesi_by_unit[$pu_slug] ?? $profesi_by_unit['s1'];
+            $ts_badge_html  = '';
+            if (function_exists('ppb_lamdik_get_effective_module_data')) {
+                $eff_ts = ppb_lamdik_get_effective_module_data('tracer_study', $pu_slug);
+                $opt_ts_resp    = (string) ($eff_ts['metrics']['response_rate_pct'] ?? $opt_ts_resp);
+                $opt_ts_tunggu  = (string) ($eff_ts['metrics']['tunggu_lt_3bln_pct'] ?? $opt_ts_tunggu);
+                $opt_ts_selaras = (string) ($eff_ts['metrics']['keselarasan_tinggi_pct'] ?? $opt_ts_selaras);
+                $opt_ts_puas    = (string) ($eff_ts['metrics']['kepuasan_pengguna_sangat_baik'] ?? $opt_ts_puas);
+                if (!empty($eff_ts['breakdown']['laporan_url'])) $opt_ts_link = $eff_ts['breakdown']['laporan_url'];
+                if (!empty($eff_ts['breakdown']['profesi']) && is_array($eff_ts['breakdown']['profesi'])) {
+                    $colors = ['#0D3B22', '#059669', '#2563eb', '#7c3aed', '#94a3b8'];
+                    $profesi_dyn = [];
+                    foreach ($eff_ts['breakdown']['profesi'] as $pi => $pr) {
+                        $profesi_dyn[] = [$pr['label'] ?? 'Lainnya', (float) ($pr['pct'] ?? 0), $colors[$pi % count($colors)]];
+                    }
+                    $profesi = $profesi_dyn;
+                } else {
+                    $profesi = $profesi_by_unit[$pu_slug] ?? $profesi_by_unit['s1'];
+                }
+                if (function_exists('ppb_lamdik_render_source_banner')) {
+                    $ts_badge_html = ppb_lamdik_render_source_banner($eff_ts);
+                }
+            } else {
+                $profesi = $profesi_by_unit[$pu_slug] ?? $profesi_by_unit['s1'];
+            }
         ?>
         <div class="ppb-ts-unit-pane" data-ts-unit-pane="<?php echo esc_attr($pu_slug); ?>" style="display:<?php echo $is_u ? 'block' : 'none'; ?>;">
+            <?php echo $ts_badge_html; ?>
             <!-- 4 Key Metrics Cards -->
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:20px;margin-bottom:32px;">
                 <div style="background:#ffffff;border:1px solid #E2E8F0;border-radius:8px;padding:24px;box-shadow:0 6px 18px rgba(13,59,34,0.04);">

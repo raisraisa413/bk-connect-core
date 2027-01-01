@@ -945,6 +945,7 @@ function ppb_akademik_render_settings_page() {
         </nav>
 
         <?php echo $notice; ?>
+        <?php if (function_exists('ppb_lamdik_render_admin_override_notice')) echo ppb_lamdik_render_admin_override_notice(array('luaran', 'keuangan', 'rekognisi_mitra')); ?>
 
         <?php if ($active_tab === 'tautan') :
             $unit_links_all = ppb_akademik_get_links_by_unit();

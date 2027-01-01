@@ -79,6 +79,9 @@ function ppb_excel_get_dataset_count($key) {
         case 'template_dok':
             return (int) (wp_count_posts('ppb_template_dok')->publish ?? 0);
     }
+    if (strpos((string) $key, 'lamdik_') === 0 && function_exists('ppb_lamdik_get_records')) {
+        return count(ppb_lamdik_get_records(substr((string) $key, 7)));
+    }
     return 0;
 }
 }
@@ -434,6 +437,22 @@ function ppb_excel_fetch_assoc_rows($dataset_key) {
                 );
             }
             return $out;
+    }
+    if (strpos((string) $key, 'lamdik_') === 0 && function_exists('ppb_lamdik_get_records') && function_exists('ppb_lamdik_get_record_schemas')) {
+        $rk = substr((string) $key, 7);
+        $schemas = ppb_lamdik_get_record_schemas();
+        if (isset($schemas[$rk])) {
+            $cols = array_keys($schemas[$rk]['columns']);
+            $out = array();
+            foreach (ppb_lamdik_get_records($rk) as $rec) {
+                $row = array();
+                foreach ($cols as $ck) {
+                    $row[$ck] = $rec[$ck] ?? '';
+                }
+                $out[] = $row;
+            }
+            return $out;
+        }
     }
     return array();
 }
@@ -1664,6 +1683,38 @@ function ppb_excel_import_dataset($dataset_key, $parsed_input, $mode = 'upsert')
             $res = ppb_excel_import_matkul($mapped, $mode);
         } elseif ($dataset_key === 'dosen') {
             $res = ppb_excel_import_dosen($mapped, $mode);
+        } elseif (($schema['storage_type'] ?? '') === 'lamdik_record') {
+            $rk = (string) ($schema['record_key'] ?? substr($dataset_key, 7));
+            $existing = ($mode === 'upsert' && function_exists('ppb_lamdik_get_records')) ? ppb_lamdik_get_records($rk) : array();
+            $by_id = array();
+            foreach ($existing as $er) {
+                if (!empty($er['id'])) $by_id[$er['id']] = $er;
+            }
+            $added = 0; $updated = 0; $skipped = 0;
+            foreach ($mapped['rows'] as $i => $row) {
+                $row['is_seed_draft'] = false;
+                $clean = function_exists('ppb_lamdik_sanitize_record_row') ? ppb_lamdik_sanitize_record_row($rk, $row, $i) : null;
+                if ($clean === null) { $skipped++; continue; }
+                if ($mode === 'upsert' && isset($by_id[$clean['id']])) {
+                    $by_id[$clean['id']] = $clean;
+                    $updated++;
+                } else {
+                    $by_id[$clean['id']] = $clean;
+                    $added++;
+                }
+            }
+            $final_rows = array_values($by_id);
+            if (function_exists('ppb_lamdik_save_records')) {
+                ppb_lamdik_save_records($rk, $final_rows, true, 'excel_import', 'Impor Excel/CSV (' . $mode . '): +' . $added . ' baru, ~' . $updated . ' diperbarui');
+            }
+            $res = array(
+                'added'    => $added,
+                'updated'  => $updated,
+                'removed'  => ($mode === 'replace') ? count($existing) : 0,
+                'skipped'  => $skipped,
+                'total'    => count($final_rows),
+                'warnings' => array(),
+            );
         } elseif (($schema['storage_type'] ?? '') === 'cpt') {
             $res = ppb_excel_import_cpt($dataset_key, $schema, $mapped, $mode);
         } else {

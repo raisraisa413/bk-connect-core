@@ -829,12 +829,14 @@ function ppb_render_lamdik_admin_page() {
                 </p>
             </div>
             <div class="ppb-sc-page-actions">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-lamdik-data-center')); ?>" class="ppb-sc-btn ppb-sc-btn-primary ppb-sc-btn-sm">📊 Pusat Data, Sheet &amp; Grafik</a>
                 <a href="<?php echo esc_url(home_url('/akreditasi/')); ?>" target="_blank" class="ppb-sc-btn ppb-sc-btn-gold ppb-sc-btn-sm">↗ Lihat /akreditasi/</a>
                 <a href="<?php echo esc_url(admin_url('admin.php?page=ppb-unit-registry')); ?>" class="ppb-sc-btn ppb-sc-btn-outline ppb-sc-btn-sm">🏛️ Kelola Prodi Jurusan</a>
             </div>
         </div>
 
         <?php echo $notice; ?>
+        <?php if (function_exists('ppb_lamdik_render_admin_override_notice')) echo ppb_lamdik_render_admin_override_notice(array('dashboard', 'bkd', 'tracer_study', 'luaran', 'keuangan', 'rekognisi_mitra', 'ami_ppepp', 'capaian_studi')); ?>
 
         <div class="ppb-sc-tabs-list" id="ppb-lamdik-admin-tabs" role="tablist">
             <button type="button" class="ppb-sc-tab-trigger ppb-lam-tab-btn <?php echo $active_tab === 'jurusan' ? 'is-active' : ''; ?>" data-lam-tab="jurusan">
@@ -1333,6 +1335,14 @@ function ppb_render_lamdik_hub_html($atts = array()) {
     ob_start();
     ?>
     <div id="ppb-lamdik-hub-root" data-base-url="<?php echo esc_attr(trailingslashit($base_akreditasi_url)); ?>">
+        <?php
+        if (function_exists('ppb_lamdik_render_subnav')) {
+            echo '<div style="margin:0 0 18px;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">' . ppb_lamdik_render_subnav('') . '</div>';
+        }
+        if (function_exists('ppb_lamdik_render_hub_summary_card')) {
+            echo ppb_lamdik_render_hub_summary_card();
+        }
+        ?>
         <!-- Switcher Jenjang S1 / S2 / S3 (+ Prodi Baru) -->
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:#ffffff;border:1px solid #D4E3D8;border-radius:16px;padding:14px 18px;margin-bottom:22px;box-shadow:0 4px 16px rgba(13,59,34,0.04);">
             <div>
@@ -1859,6 +1869,9 @@ add_filter('the_content', function($content) {
 
         if (!empty($jur['upm_portal_url'])) {
             $content = str_replace('href="https://bpm.unm.ac.id/"', 'href="' . esc_url($jur['upm_portal_url']) . '"', $content);
+        }
+        if (function_exists('ppb_lamdik_render_upm_ami_block') && strpos($content, 'id="la_upm_radar"') === false) {
+            $content .= ppb_lamdik_render_upm_ami_block();
         }
     }
 

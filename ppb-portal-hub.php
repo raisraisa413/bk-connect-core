@@ -136,7 +136,7 @@ function ppb_get_portal_menu_hierarchy() {
             'icon'        => '🏅',
             'slug'        => 'ppb-lamdik-settings',
             'url'         => admin_url('admin.php?page=ppb-lamdik-settings'),
-            'match_pages' => array('ppb-lamdik-settings', 'ppb-survei-manager'),
+            'match_pages' => array('ppb-lamdik-settings', 'ppb-lamdik-data-center', 'ppb-survei-manager'),
             'match_cpts'  => array('ppb_dokumen'),
             'children'    => array(
                 array(
@@ -144,6 +144,12 @@ function ppb_get_portal_menu_hierarchy() {
                     'url'      => admin_url('admin.php?page=ppb-lamdik-settings'),
                     'slug'     => 'ppb-lamdik-settings',
                     'keywords' => 'akreditasi lamdik iapsk 3.0 9 kriteria led dkps 3.0 sertifikat unggul s1 s2 s3 arsip sk cpns pppk',
+                ),
+                array(
+                    'label'    => '📊 Pusat Data, Sheet & Grafik Akreditasi',
+                    'url'      => admin_url('admin.php?page=ppb-lamdik-data-center'),
+                    'slug'     => 'ppb-lamdik-data-center',
+                    'keywords' => 'snapshot override ideal data khusus akreditasi bkd ewmp tracer study keuangan rekognisi ami ppepp cpl google sheet grafik chart dkps',
                 ),
                 array(
                     'label'    => '📂 Dokumen Mutu (Google Drive)',
@@ -409,6 +415,15 @@ function ppb_register_portal_hub_menu() {
         'edit_posts',
         'ppb-survei-manager',
         'ppb_render_survei_admin_page'
+    );
+
+    add_submenu_page(
+        'ppb-portal-hub',
+        'Pusat Data, Snapshot Override, Google Sheets & Grafik LAMDIK',
+        '📊 Data & Grafik LAMDIK',
+        'manage_options',
+        'ppb-lamdik-data-center',
+        'ppb_render_lamdik_data_center_page'
     );
 
     add_submenu_page(

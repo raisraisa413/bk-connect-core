@@ -210,7 +210,7 @@ function ppb_excel_resolve_dosen_list($raw_value, &$unresolved = array()) {
 
 if (!function_exists('ppb_excel_get_datasets')) {
 function ppb_excel_get_datasets() {
-    return array(
+    $base_datasets = array(
         'matkul' => array(
             'key'           => 'matkul',
             'label'         => 'Mata Kuliah OBE & Dosen Pengampu',
@@ -694,6 +694,48 @@ function ppb_excel_get_datasets() {
             ),
         ),
     );
+
+    if (function_exists('ppb_lamdik_get_record_schemas')) {
+        $lamdik_schemas = ppb_lamdik_get_record_schemas();
+        $lamdik_seeds   = function_exists('ppb_lamdik_get_default_seed_rows') ? ppb_lamdik_get_default_seed_rows() : array();
+        $lamdik_icons   = array(
+            'bkd'           => '👨‍🏫',
+            'tracer'        => '🎯',
+            'keuangan'      => '💰',
+            'rekognisi'     => '🤝',
+            'ami'           => '🛡️',
+            'capaian_studi' => '🎓',
+        );
+        foreach ($lamdik_schemas as $rk => $sm) {
+            $dkey = 'lamdik_' . $rk;
+            $cols = array();
+            foreach ($sm['columns'] as $ck => $cm) {
+                $cols[] = array(
+                    'key'     => $ck,
+                    'label'   => $cm['label'],
+                    'aliases' => array(strtolower($ck), strtolower($cm['label'])),
+                );
+            }
+            $sample = !empty($lamdik_seeds[$rk][0]) ? array($lamdik_seeds[$rk][0]) : array();
+            $datasets_extra[$dkey] = array(
+                'key'           => $dkey,
+                'label'         => 'LAMDIK: ' . $sm['label'],
+                'icon'          => $lamdik_icons[$rk] ?? '📊',
+                'group'         => 'Akreditasi LAMDIK 3.0',
+                'storage_type'  => 'lamdik_record',
+                'record_key'    => $rk,
+                'capability'    => 'manage_options',
+                'allow_replace' => true,
+                'admin_url'     => 'admin.php?page=ppb-lamdik-data-center&tab=records&sel_record=' . $rk,
+                'description'   => 'Dataset terstruktur untuk tab Google Sheet ' . $sm['sheet_tab'] . ' dan halaman publik /akreditasi/. Impor otomatis melepas tanda Draft Seed.',
+                'columns'       => $cols,
+                'sample_rows'   => $sample,
+            );
+        }
+        return array_merge($base_datasets, $datasets_extra);
+    }
+
+    return $base_datasets;
 }
 }
 

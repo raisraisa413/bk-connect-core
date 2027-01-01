@@ -532,6 +532,7 @@ function ppb_render_survei_admin_page() {
         </div>
 
         <?php echo $notice; ?>
+        <?php if (function_exists('ppb_lamdik_render_admin_override_notice')) echo ppb_lamdik_render_admin_override_notice(array('ami_ppepp')); ?>
 
         <!-- KPI Ringkas GPM -->
         <div class="ppb-sc-kpi-grid">
